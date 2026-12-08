@@ -8,8 +8,8 @@ import net.enthusia.staff.paper.aireview.AiReviewModels.CorrectionStatus;
 import net.enthusia.staff.paper.aireview.AiReviewModels.EventDetails;
 import net.enthusia.staff.paper.aireview.AiReviewModels.ReviewItem;
 import net.enthusia.staff.paper.aireview.AiReviewModels.ReviewPriority;
+import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.inventory.Inventory;
@@ -321,10 +321,10 @@ final class AiReviewGuiRenderer {
     private static ItemStack item(Material material, String name, List<String> lore) {
         ItemStack item = ItemStack.of(material);
         ItemMeta meta = item.getItemMeta();
-        meta.displayName(Component.text(name, NamedTextColor.WHITE));
+        meta.displayName(Component.text(name, StaffMessageStyle.THEME_CREAM));
         meta.lore(lore.stream()
                 .limit(24)
-                .map(line -> Component.text(AiReviewPresentation.bounded(line, 220), NamedTextColor.GRAY))
+                .map(line -> Component.text(AiReviewPresentation.bounded(line, 220), StaffMessageStyle.THEME_MUTED))
                 .toList());
         item.setItemMeta(meta);
         return item;

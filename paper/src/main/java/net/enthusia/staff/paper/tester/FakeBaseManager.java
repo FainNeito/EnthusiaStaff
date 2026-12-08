@@ -235,7 +235,7 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
             return;
         }
         message(operation.staffId, FakeBasePresentation.controls(
-                "Fake base shown to " + target.getName() + " for 5 minutes.", target.getName(), NamedTextColor.AQUA));
+                "Fake base shown to " + target.getName() + " for 5 minutes.", target.getName(), StaffMessageStyle.THEME_COPPER));
     }
 
     private String activationUnavailableReason(Player target, FakeBaseOperation operation) {
@@ -374,7 +374,7 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
         }
         audits.recordBestEffort(audits.event(operation.operationId, staff.getUniqueId(), operation.targetId,
                 FakeBaseAuditAction.TELEPORTED, "COMMITTED", "STAFF_TELEPORT"));
-        staff.sendMessage(StaffMessageStyle.style(Component.text("Viewing the target's client-only fake base.", NamedTextColor.AQUA)));
+        staff.sendMessage(StaffMessageStyle.style(Component.text("Viewing the target's client-only fake base.", StaffMessageStyle.THEME_COPPER)));
     }
 
     private boolean successfulViewerTeleport(Player staff, FakeBaseOperation operation, Boolean moved, Throwable failure) {

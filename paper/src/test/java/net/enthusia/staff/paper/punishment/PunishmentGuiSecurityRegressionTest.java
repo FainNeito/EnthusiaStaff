@@ -83,7 +83,7 @@ class PunishmentGuiSecurityRegressionTest {
         String method = method(source, "private void renderHistory(", "private void renderHeader(");
 
         assertTrue(method.contains(
-                "button(Material.ARROW, \"Back\", NamedTextColor.AQUA)"
+                "button(Material.ARROW, \"Back\","
         ));
         assertFalse(method.contains("Back · Categories"));
     }

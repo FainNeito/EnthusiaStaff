@@ -2,6 +2,7 @@ package net.enthusia.staff.paper.enforcement;
 
 import java.time.Duration;
 import net.enthusia.staff.common.CaseId;
+import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -27,7 +28,7 @@ final class StaffWarningPresentation {
                 .append(Component.text("You have received a warning for: ", NamedTextColor.RED, TextDecoration.BOLD))
                 .append(Component.text(reason, NamedTextColor.YELLOW, TextDecoration.BOLD))
                 .append(Component.newline())
-                .append(Component.text("Case: " + caseId, NamedTextColor.AQUA))
+                .append(Component.text("Case: " + caseId, StaffMessageStyle.THEME_COPPER))
                 .append(Component.newline())
                 .append(Component.text("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", NamedTextColor.GOLD, TextDecoration.BOLD))
                 .append(Component.newline());

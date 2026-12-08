@@ -6,6 +6,7 @@ author: P2wn
 description: Enthusia Network staff and moderation runtime for Paper
 load: POSTWORLD
 softdepend:
+  - UnlimitedNameTags
   - voicechat
   - ViaVersion
   - floodgate
@@ -327,7 +328,6 @@ permissions:
       enthusiastaff.alerts: true
       enthusiastaff.freeze: true
       enthusiastaff.freeze.chat: true
-      enthusiastaff.staffmode: true
       enthusiastaff.stafftools.teleport: true
       enthusiastaff.stafftools.spectate: true
       enthusiastaff.stafftools.menu: true
@@ -370,6 +370,7 @@ permissions:
     default: false
     children:
       enthusiastaff.rank.helper: true
+      enthusiastaff.staffmode: true
       enthusiastaff.vanish: true
       enthusiastaff.history.view-sensitive: true
       enthusiastaff.punishment.requests.review: true

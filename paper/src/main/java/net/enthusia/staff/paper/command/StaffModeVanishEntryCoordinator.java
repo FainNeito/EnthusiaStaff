@@ -124,10 +124,10 @@ public final class StaffModeVanishEntryCoordinator {
             return;
         }
         StaffRank rank = PaperStaffRankResolver.resolve(player::hasPermission).orElse(null);
-        if (rank == null) {
+        if (rank == null || !rank.canUseStaffMode()) {
             pendingEntries.remove(playerId);
             player.sendMessage(StaffMessageStyle.style(Component.text(
-                    "An explicit EnthusiaStaff rank is required before entering staff mode."
+                    "Staff Mode requires the Moderator, Developer, Admin, or Founder rank."
             )));
             return;
         }

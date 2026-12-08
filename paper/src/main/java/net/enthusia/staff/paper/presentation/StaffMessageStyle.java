@@ -9,9 +9,11 @@ import net.kyori.adventure.text.format.TextColor;
 
 /** Shared, restrained Adventure styling for player-facing Staff chat output. */
 public final class StaffMessageStyle {
-    private static final TextColor THEME_GOLD = TextColor.color(0xFFCF1F);
-    private static final TextColor THEME_CREAM = TextColor.color(0xFFF6E0);
-    private static final TextColor THEME_COPPER = TextColor.color(0xF2B66D);
+    public static final TextColor THEME_GOLD = TextColor.color(0xFFCF1F);
+    public static final TextColor THEME_CREAM = TextColor.color(0xFFF6E0);
+    public static final TextColor THEME_COPPER = TextColor.color(0xF2B66D);
+    public static final TextColor THEME_MUTED = TextColor.color(0xBFAF97);
+    public static final TextColor THEME_CRIMSON = TextColor.color(0xF25C54);
     private static final String SEPARATOR = " — ";
 
     private StaffMessageStyle() {

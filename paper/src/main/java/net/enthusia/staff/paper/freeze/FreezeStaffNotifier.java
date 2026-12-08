@@ -6,6 +6,7 @@ import net.enthusia.staff.domain.auth.Actor;
 import net.enthusia.staff.domain.player.PlayerIdentity;
 import net.enthusia.staff.domain.player.PlayerNames;
 import net.enthusia.staff.paper.auth.PaperStaffRankResolver;
+import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
@@ -44,7 +45,7 @@ public final class FreezeStaffNotifier implements FreezeAlertSink {
         Component message = Component.text("[Freeze] ", NamedTextColor.GOLD)
                 .append(Component.text(targetName, NamedTextColor.YELLOW))
                 .append(Component.text(frozen ? " frozen by " : " unfrozen by ", NamedTextColor.GRAY))
-                .append(Component.text(actor.displayName(), NamedTextColor.AQUA))
+                .append(Component.text(actor.displayName(), StaffMessageStyle.THEME_COPPER))
                 .append(Component.text(" — " + reason, NamedTextColor.GRAY));
         if (target.currentUsername().isEmpty()) {
             return message;

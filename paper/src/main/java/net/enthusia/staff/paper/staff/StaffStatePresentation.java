@@ -5,6 +5,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.enthusia.staff.paper.presentation.FrontierStaffPresentation;
 import net.enthusia.staff.paper.visibility.VanishManager;
+import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -79,16 +80,16 @@ public final class StaffStatePresentation implements Listener {
 
     static Component indicator(boolean staffActive, boolean vanished) {
         if (!staffActive) {
-            return Component.text("VANISH", NamedTextColor.AQUA, TextDecoration.BOLD)
-                    .append(Component.text("  ", NamedTextColor.DARK_GRAY))
+            return Component.text("VANISH", StaffMessageStyle.THEME_COPPER, TextDecoration.BOLD)
+                    .append(Component.text("  ", StaffMessageStyle.THEME_MUTED))
                     .append(Component.text("ON", NamedTextColor.GREEN, TextDecoration.BOLD));
         }
-        return Component.text("STAFF MODE", NamedTextColor.AQUA, TextDecoration.BOLD)
-                .append(Component.text("  •  ", NamedTextColor.DARK_GRAY))
-                .append(Component.text("VANISH ", NamedTextColor.GRAY))
+        return Component.text("STAFF MODE", StaffMessageStyle.THEME_COPPER, TextDecoration.BOLD)
+                .append(Component.text("  •  ", StaffMessageStyle.THEME_MUTED))
+                .append(Component.text("VANISH ", StaffMessageStyle.THEME_MUTED))
                 .append(Component.text(
                         vanished ? "ON" : "OFF",
-                        vanished ? NamedTextColor.GREEN : NamedTextColor.GOLD,
+                        vanished ? NamedTextColor.GREEN : StaffMessageStyle.THEME_GOLD,
                         TextDecoration.BOLD
                 ));
     }

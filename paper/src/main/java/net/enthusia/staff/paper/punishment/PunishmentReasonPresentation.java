@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.enthusia.staff.domain.ports.ReasonPolicyRepository;
+import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 
@@ -50,7 +51,7 @@ final class PunishmentReasonPresentation {
     }
 
     private static void addAlias(List<Component> lore) {
-        lore.add(Component.text("This saved reason was renamed.", NamedTextColor.AQUA));
+        lore.add(Component.text("This saved reason was renamed.", StaffMessageStyle.THEME_COPPER));
         lore.add(Component.text("The current reason will be used.", NamedTextColor.GRAY));
     }
 

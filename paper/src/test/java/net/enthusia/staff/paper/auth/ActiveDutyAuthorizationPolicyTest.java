@@ -42,7 +42,8 @@ class ActiveDutyAuthorizationPolicyTest {
         Actor helper = new Actor(STAFF_ID, "Helper", StaffRank.HELPER);
         Actor mod = new Actor(STAFF_ID, "Mod", StaffRank.MOD);
 
-        assertFalse(policy.permits(helper, ModerationAction.REQUEST_POLICY_SANCTION));
+        assertTrue(policy.permits(helper, ModerationAction.REQUEST_POLICY_SANCTION));
+        assertTrue(policy.permits(helper, ACTION));
         assertFalse(policy.permits(mod, ACTION));
 
         required.set(false);
@@ -52,7 +53,8 @@ class ActiveDutyAuthorizationPolicyTest {
         assertTrue(policy.permits(mod, ModerationAction.APPROVE_POLICY_SANCTION));
 
         required.set(true);
-        assertFalse(policy.permits(helper, ModerationAction.REQUEST_POLICY_SANCTION));
+        assertTrue(policy.permits(helper, ModerationAction.REQUEST_POLICY_SANCTION));
+        assertTrue(policy.permits(helper, ACTION));
         assertFalse(policy.permits(mod, ModerationAction.APPROVE_POLICY_SANCTION));
     }
 

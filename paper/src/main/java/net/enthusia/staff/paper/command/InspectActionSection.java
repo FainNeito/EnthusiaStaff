@@ -3,6 +3,7 @@ package net.enthusia.staff.paper.command;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Predicate;
+import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
@@ -53,7 +54,7 @@ final class InspectActionSection {
 
     private static Component append(Component line, String label, String command) {
         return line.append(Component.space()).append(
-                Component.text('[' + label + ']', NamedTextColor.AQUA)
+                Component.text('[' + label + ']', StaffMessageStyle.THEME_COPPER)
                         .clickEvent(ClickEvent.runCommand(command))
                         .hoverEvent(HoverEvent.showText(Component.text(command, NamedTextColor.GRAY)))
         );

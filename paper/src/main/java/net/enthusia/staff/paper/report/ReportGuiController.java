@@ -289,7 +289,7 @@ public final class ReportGuiController implements Listener {
 
     private static Component evidenceLink(UUID reportId, String kind, int count) {
         Component link = Component.text(kind + " (" + count + ")", count == 0
-                ? NamedTextColor.DARK_GRAY : NamedTextColor.AQUA);
+                ? NamedTextColor.DARK_GRAY : StaffMessageStyle.THEME_COPPER);
         return count == 0 ? link
                 : link.clickEvent(ClickEvent.runCommand("/reports evidence " + reportId + " " + kind));
     }
