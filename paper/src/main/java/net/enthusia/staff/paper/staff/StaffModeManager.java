@@ -590,12 +590,7 @@ public final class StaffModeManager implements Listener {
     private void recoverFromStorage(UUID playerId, StaffRank rankSnapshot, Object recoveryAttempt) {
         StaffSessionStore loaded = store.get();
         if (loaded == null) {
-            if (recoveryGate.retry(playerId, recoveryAttempt)) {
-                if (storageNotReadyNotices.add(playerId)) {
-                    message(playerId, "Staff session storage is not ready; recovery will keep retrying while you stay online.");
-                }
-                scheduleRecoveryRetry(playerId);
-            }
+            retryWhenStorageAvailable(playerId, recoveryAttempt);
             return;
         }
         storageNotReadyNotices.remove(playerId);
@@ -615,6 +610,15 @@ public final class StaffModeManager implements Listener {
             recoveryGate.retry(playerId, recoveryAttempt);
             plugin.getLogger().log(Level.SEVERE, "Staff session recovery failed", exception);
             message(playerId, "Your staff session could not be recovered automatically; contact an administrator.");
+        }
+    }
+
+    private void retryWhenStorageAvailable(UUID playerId, Object recoveryAttempt) {
+        if (recoveryGate.retry(playerId, recoveryAttempt)) {
+            if (storageNotReadyNotices.add(playerId)) {
+                message(playerId, "Staff session storage is not ready; recovery will keep retrying while you stay online.");
+            }
+            scheduleRecoveryRetry(playerId);
         }
     }
 

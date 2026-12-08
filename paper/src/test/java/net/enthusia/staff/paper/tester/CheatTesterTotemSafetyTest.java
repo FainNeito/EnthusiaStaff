@@ -53,7 +53,7 @@ class CheatTesterTotemSafetyTest {
     }
 
     @SuppressWarnings("deprecation")
-    private static final class Stack extends ItemStack {
+    private static final class Stack extends ItemStack implements Cloneable {
         private final Material material;
         Stack(Material material) { this.material = material; }
         @Override public Material getType() { return material; }

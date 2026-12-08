@@ -29,17 +29,11 @@ class StaffModeWorldTriggerTest {
         for (Material material : List.of(Material.OAK_PRESSURE_PLATE, Material.STONE_PRESSURE_PLATE,
                 Material.LIGHT_WEIGHTED_PRESSURE_PLATE, Material.HEAVY_WEIGHTED_PRESSURE_PLATE,
                 Material.TRIPWIRE, Material.SCULK_SHRIEKER)) {
-            PlayerInteractEvent event = new PlayerInteractEvent(fixture.player, Action.PHYSICAL, null,
-                    block(material), BlockFace.UP);
-            listener.onInteract(event);
-            assertEquals(Event.Result.DENY, event.useInteractedBlock(), material.name());
+            assertBlockedInteraction(listener, fixture.player, Action.PHYSICAL, material);
         }
 
         for (Material material : List.of(Material.LEVER, Material.OAK_BUTTON, Material.STONE_BUTTON)) {
-            PlayerInteractEvent event = new PlayerInteractEvent(fixture.player, Action.RIGHT_CLICK_BLOCK, null,
-                    block(material), BlockFace.UP);
-            listener.onInteract(event);
-            assertEquals(Event.Result.DENY, event.useInteractedBlock(), material.name());
+            assertBlockedInteraction(listener, fixture.player, Action.RIGHT_CLICK_BLOCK, material);
         }
 
         PlayerInteractEvent door = new PlayerInteractEvent(fixture.player, Action.RIGHT_CLICK_BLOCK, null,
@@ -69,9 +63,7 @@ class StaffModeWorldTriggerTest {
         for (Material material : List.of(Material.SCULK_SENSOR, Material.CALIBRATED_SCULK_SENSOR,
                 Material.SCULK_SHRIEKER)) {
             for (Entity source : List.of(fixture.player, arrow)) {
-                BlockReceiveGameEvent event = new BlockReceiveGameEvent(null, block(material), source);
-                listener.onSculkVibration(event);
-                assertTrue(event.isCancelled(), material.name());
+                assertBlockedVibration(listener, material, source);
             }
         }
         BlockReceiveGameEvent ambient = new BlockReceiveGameEvent(null, block(Material.SCULK_SENSOR), null);
@@ -92,6 +84,20 @@ class StaffModeWorldTriggerTest {
         EntityInteractEvent ordinaryArrow = new EntityInteractEvent(arrow, block(Material.OAK_BUTTON));
         listener.onProjectileTrigger(ordinaryArrow);
         assertFalse(ordinaryArrow.isCancelled());
+    }
+
+    private static void assertBlockedInteraction(StaffModeWorldInteractionListener listener,
+            org.bukkit.entity.Player player, Action action, Material material) {
+        PlayerInteractEvent event = new PlayerInteractEvent(player, action, null, block(material), BlockFace.UP);
+        listener.onInteract(event);
+        assertEquals(Event.Result.DENY, event.useInteractedBlock(), material.name());
+    }
+
+    private static void assertBlockedVibration(StaffModeWorldInteractionListener listener,
+            Material material, Entity source) {
+        BlockReceiveGameEvent event = new BlockReceiveGameEvent(null, block(material), source);
+        listener.onSculkVibration(event);
+        assertTrue(event.isCancelled(), material.name());
     }
 
     private static Block block(Material material) {

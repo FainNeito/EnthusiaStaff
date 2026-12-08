@@ -181,11 +181,7 @@ class VelocityAdministrationCommandTest {
                                 assertEquals(target, args[0]);
                                 return relationships;
                             }));
-            var constructor = Class.forName(EnthusiaStaffVelocityPlugin.class.getName() + "$AltsCommand")
-                    .getDeclaredConstructor(EnthusiaStaffVelocityPlugin.class);
-            assertTrue(constructor.trySetAccessible());
-            ((SimpleCommand) constructor.newInstance(plugin)).execute(new TestInvocation(source, "alts",
-                    new String[]{"Target"}));
+            plugin.new AltsCommand().execute(new TestInvocation(source, "alts", new String[]{"Target"}));
             executor.shutdown();
             assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
         }

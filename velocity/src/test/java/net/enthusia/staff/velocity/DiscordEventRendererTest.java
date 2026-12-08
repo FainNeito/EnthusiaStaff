@@ -13,6 +13,7 @@ import net.enthusia.staff.domain.player.PlayerPlatform;
 import org.junit.jupiter.api.Test;
 
 final class DiscordEventRendererTest {
+    private static final String JSON_STRING_OBJECT_END = "\"}";
     private static final String JAVA_PLAYER_ID = "8667ba71-b85a-4004-af54-457a9734eed7";
     private static final String REPORTS = "reports";
     private static final String PUNISHMENTS = "punishments";
@@ -183,7 +184,7 @@ final class DiscordEventRendererTest {
         DiscordEventRenderer resolved = new DiscordEventRenderer(key -> Optional.of(
                 identity(id, "Alex", PlayerPlatform.JAVA)));
         String payload = "{\"targetId\":\"" + id + "\",\"staffId\":\"" + id + "\","
-                + "\"actorId\":\"" + id + "\"}";
+                + "\"actorId\":\"" + id + JSON_STRING_OBJECT_END;
 
         for (String destination : new String[]{ALERTS, STAFF_LOGS}) {
             String rendered = resolved.render(message(destination, "ALT_EVASION_REVIEW", payload));
@@ -231,7 +232,7 @@ final class DiscordEventRendererTest {
         String rendered = renderer.render(message(
                 PUNISHMENTS,
                 "PLAYER_FROZEN",
-                "{\"reason\":\"" + reason + "\"}"
+                "{\"reason\":\"" + reason + JSON_STRING_OBJECT_END
         ));
 
         String reasonField = rendered.lines().filter(line -> line.startsWith("reason=")).findFirst().orElseThrow();
@@ -246,7 +247,7 @@ final class DiscordEventRendererTest {
         String rendered = renderer.render(message(
                 STAFF_LOGS,
                 "PLAYER_FROZEN",
-                "{\"reason\":\"" + reason + "\"}"
+                "{\"reason\":\"" + reason + JSON_STRING_OBJECT_END
         ));
 
         assertTrue(rendered.endsWith("reason=" + normalizedTail));
@@ -284,7 +285,7 @@ final class DiscordEventRendererTest {
                 IllegalArgumentException.class,
                 () -> renderer.render(message(REPORTS, REPORT_CREATED, "[1,2,3]"))
         );
-        String oversized = "{\"reportId\":\"" + "x".repeat(16_500) + "\"}";
+        String oversized = "{\"reportId\":\"" + "x".repeat(16_500) + JSON_STRING_OBJECT_END;
         assertThrows(
                 IllegalArgumentException.class,
                 () -> renderer.render(message(REPORTS, REPORT_CREATED, oversized))

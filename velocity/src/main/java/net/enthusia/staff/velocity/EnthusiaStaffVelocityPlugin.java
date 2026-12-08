@@ -2139,7 +2139,7 @@ public final class EnthusiaStaffVelocityPlugin {
         return active;
     }
 
-    private final class AltsCommand implements SimpleCommand {
+    final class AltsCommand implements SimpleCommand {
         @Override
         public CompletableFuture<List<String>> suggestAsync(Invocation invocation) {
             String[] args = invocation.arguments();

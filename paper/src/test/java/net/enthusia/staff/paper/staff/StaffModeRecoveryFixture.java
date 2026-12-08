@@ -160,6 +160,12 @@ final class StaffModeRecoveryFixture {
         };
     }
 
+    void clearInventory() {
+        java.util.Arrays.fill(contents, null);
+        entityTasks.addLast(() -> player.setItemOnCursor(null));
+        runEntityTasks();
+    }
+
     Object playerCall(Method method, Object[] args) {
         return switch (method.getName()) {
             case "getUniqueId" -> PLAYER_ID;

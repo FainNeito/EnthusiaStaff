@@ -39,10 +39,7 @@ class StaffOrphanToolRecoveryTest {
     void unrelatedPersistentInvulnerabilityIsPreserved() {
         StaffModeRecoveryFixture fixture = new StaffModeRecoveryFixture();
         fixture.invulnerable = true;
-        fixture.contents[0] = null;
-        fixture.contents[39] = null;
-        fixture.contents[40] = null;
-        fixture.cursor = null;
+        fixture.clearInventory();
 
         fixture.manager.recover(PLAYER_ID, null);
         fixture.workers.runNext();
@@ -57,10 +54,7 @@ class StaffOrphanToolRecoveryTest {
         StaffModeRecoveryFixture fixture = new StaffModeRecoveryFixture();
         fixture.moderator = true;
         fixture.invulnerable = true;
-        fixture.contents[0] = null;
-        fixture.contents[39] = null;
-        fixture.contents[40] = null;
-        fixture.cursor = null;
+        fixture.clearInventory();
 
         fixture.manager.recover(PLAYER_ID, null);
         fixture.workers.runNext();
