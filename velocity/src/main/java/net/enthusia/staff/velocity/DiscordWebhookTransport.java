@@ -96,6 +96,10 @@ interface DiscordWebhookTransport {
             this.alertRoleId = alertRoleId;
         }
 
+        private static final String FIELD_NAME = "name";
+
+        private static final String INLINE_FIELD = "inline";
+
         @Override
         public Delivery send(DiscordWebhookRoute route, String content) {
             return send(route, content, true);
@@ -158,9 +162,9 @@ interface DiscordWebhookTransport {
                     continue;
                 }
                 ObjectNode field = fields.addObject();
-                field.put("name", report ? reportFieldLabel(name) : prettyTitle(name));
+                field.put(FIELD_NAME, report ? reportFieldLabel(name) : prettyTitle(name));
                 field.put("value", value.length() > 950 ? value.substring(0, 949) + "…" : value);
-                field.put("inline", report ? reportCompact(name) : isCompact(name));
+                field.put(INLINE_FIELD, report ? reportCompact(name) : isCompact(name));
             }
             return body;
         }
@@ -182,12 +186,12 @@ interface DiscordWebhookTransport {
 
         private static void addPunishmentValue(ObjectNode embed, ArrayNode fields, String name, String value) {
             switch (name) {
-                case "player" -> embed.putObject("author").put("name", value);
+                case "player" -> embed.putObject("author").put(FIELD_NAME, value);
                 case "reason" -> embed.put("description", value);
                 case "outcome" -> fields.addObject()
-                        .put("name", "Outcome").put("value", value).put("inline", true);
+                        .put(FIELD_NAME, "Outcome").put("value", value).put(INLINE_FIELD, true);
                 case "actor" -> fields.addObject()
-                        .put("name", "Staff").put("value", value).put("inline", true);
+                        .put(FIELD_NAME, "Staff").put("value", value).put(INLINE_FIELD, true);
                 case "ends" -> addExpirationField(fields, value);
                 case "avatarId" -> addPlayerAvatar(embed, value);
                 case "when" -> addEventTimestamp(embed, value);
@@ -222,9 +226,9 @@ interface DiscordWebhookTransport {
         private static void addExpirationField(ArrayNode fields, String raw) {
             try {
                 long epochSeconds = Instant.parse(raw).getEpochSecond();
-                fields.addObject().put("name", "Ends").put("value", "<t:" + epochSeconds + ":f>").put("inline", true);
+                fields.addObject().put(FIELD_NAME, "Ends").put("value", "<t:" + epochSeconds + ":f>").put(INLINE_FIELD, true);
             } catch (DateTimeParseException invalid) {
-                // A malformed legacy expiration does not belong in the card.
+                return; // A malformed legacy expiration does not belong in the card.
             }
         }
 

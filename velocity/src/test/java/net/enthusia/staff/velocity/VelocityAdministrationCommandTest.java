@@ -169,13 +169,13 @@ class VelocityAdministrationCommandTest {
         var source = new RecordingSource(Set.of("enthusiastaff.alts.view"));
         try (var executor = Executors.newSingleThreadExecutor()) {
             setPluginField(plugin, "workers", executor);
-            setPluginField(plugin, "playerDirectory", Proxy.newProxyInstance(PlayerDirectory.class.getClassLoader(),
+            setPluginField(plugin, "playerDirectory", Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(),
                     new Class<?>[]{PlayerDirectory.class}, (proxy, method, args) -> {
                         assertEquals("find", method.getName());
                         return Optional.ofNullable(directory.get(args[0]));
                     }));
             setPluginField(plugin, "networkIdentityStore",
-                    Proxy.newProxyInstance(NetworkIdentityStore.class.getClassLoader(),
+                    Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(),
                             new Class<?>[]{NetworkIdentityStore.class}, (proxy, method, args) -> {
                                 assertEquals("relationships", method.getName());
                                 assertEquals(target, args[0]);
@@ -183,7 +183,7 @@ class VelocityAdministrationCommandTest {
                             }));
             var constructor = Class.forName(EnthusiaStaffVelocityPlugin.class.getName() + "$AltsCommand")
                     .getDeclaredConstructor(EnthusiaStaffVelocityPlugin.class);
-            constructor.setAccessible(true);
+            assertTrue(constructor.trySetAccessible());
             ((SimpleCommand) constructor.newInstance(plugin)).execute(new TestInvocation(source, "alts",
                     new String[]{"Target"}));
             executor.shutdown();
@@ -198,7 +198,7 @@ class VelocityAdministrationCommandTest {
     private static void setPluginField(EnthusiaStaffVelocityPlugin plugin, String name, Object value)
             throws ReflectiveOperationException {
         var field = EnthusiaStaffVelocityPlugin.class.getDeclaredField(name);
-        field.setAccessible(true);
+        assertTrue(field.trySetAccessible());
         field.set(plugin, value);
     }
 

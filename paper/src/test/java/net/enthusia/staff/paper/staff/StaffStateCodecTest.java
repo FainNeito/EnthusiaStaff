@@ -7,11 +7,13 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.entity.Player;
 import java.lang.reflect.Proxy;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 final class StaffStateCodecTest {
     @Test
     void deadPlayerCannotBeCapturedAsAStaffSnapshot() {
-        Player player = (Player) Proxy.newProxyInstance(Player.class.getClassLoader(), new Class<?>[]{Player.class},
+        Player player = (Player) Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(), new Class<?>[]{Player.class},
                 (proxy, method, args) -> switch (method.getName()) {
                     case "isDead" -> true;
                     case "getHealth" -> 0.0D;
@@ -19,17 +21,16 @@ final class StaffStateCodecTest {
                 });
         assertThrows(IllegalStateException.class, () -> new StaffStateCodec().capture(player, "TEST"));
     }
-    @Test
-    void nonFiniteOrZeroHealthCannotBeCapturedAsAStaffSnapshot() {
-        for (double health : new double[]{0.0D, -1.0D, Double.NaN, Double.POSITIVE_INFINITY}) {
-            Player player = (Player) Proxy.newProxyInstance(Player.class.getClassLoader(), new Class<?>[]{Player.class},
-                    (proxy, method, args) -> switch (method.getName()) {
-                        case "isDead" -> false;
-                        case "getHealth" -> health;
-                        default -> throw new AssertionError("Snapshot accessed " + method.getName() + " before rejecting invalid health");
-                    });
-            assertThrows(IllegalStateException.class, () -> new StaffStateCodec().capture(player, "TEST"));
-        }
+    @ParameterizedTest
+    @ValueSource(doubles = {0.0D, -1.0D, Double.NaN, Double.POSITIVE_INFINITY})
+    void nonFiniteOrZeroHealthCannotBeCapturedAsAStaffSnapshot(double health) {
+        Player player = (Player) Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(),
+                new Class<?>[]{Player.class}, (proxy, method, args) -> switch (method.getName()) {
+                    case "isDead" -> false;
+                    case "getHealth" -> health;
+                    default -> throw new AssertionError("Snapshot accessed " + method.getName() + " before rejecting invalid health");
+                });
+        assertThrows(IllegalStateException.class, () -> new StaffStateCodec().capture(player, "TEST"));
     }
     @Test
     void corruptedSnapshotIsRejectedBeforeReadingPlayerState() {

@@ -42,7 +42,7 @@ class CheatTesterTotemSafetyTest {
     private static final class Harness {
         final ItemStack[] storage = {new Stack(Material.TOTEM_OF_UNDYING), null};
         ItemStack offhand = new Stack(Material.SHIELD);
-        final PlayerInventory inventory = (PlayerInventory) Proxy.newProxyInstance(PlayerInventory.class.getClassLoader(),
+        final PlayerInventory inventory = (PlayerInventory) Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(),
                 new Class<?>[]{PlayerInventory.class}, (proxy, method, args) -> switch (method.getName()) {
                     case "getStorageContents" -> storage.clone();
                     case "getItemInOffHand" -> offhand;
@@ -58,6 +58,6 @@ class CheatTesterTotemSafetyTest {
         Stack(Material material) { this.material = material; }
         @Override public Material getType() { return material; }
         @Override public boolean isEmpty() { return false; }
-        @Override public ItemStack clone() { return new Stack(material); }
+        @Override public Stack clone() { return new Stack(material); }
     }
 }

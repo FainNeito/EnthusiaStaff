@@ -80,6 +80,7 @@ class PersistentChannelTransportTest {
         ChannelFixture fixture = fixture(temporaryDirectory);
         CountDownLatch connected = new CountDownLatch(1);
         AtomicInteger resolutionAttempts = new AtomicInteger();
+        InetAddress testEndpoint = InetAddress.getByAddress("localhost", new byte[]{127, 0, 0, 1});
 
         try (PersistentChannelServer server = newServer(fixture, ignored -> true)) {
             server.start();
@@ -98,7 +99,7 @@ class PersistentChannelTransportTest {
                     },
                     (host, port) -> resolutionAttempts.incrementAndGet() == 1
                             ? InetSocketAddress.createUnresolved(host, port)
-                            : new InetSocketAddress(host, port)
+                            : new InetSocketAddress(testEndpoint, port)
             )) {
                 client.start();
                 assertTrue(connected.await(8, TimeUnit.SECONDS));

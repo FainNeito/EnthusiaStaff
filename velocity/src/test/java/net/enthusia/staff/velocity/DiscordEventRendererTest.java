@@ -13,6 +13,7 @@ import net.enthusia.staff.domain.player.PlayerPlatform;
 import org.junit.jupiter.api.Test;
 
 final class DiscordEventRendererTest {
+    private static final String JAVA_PLAYER_ID = "8667ba71-b85a-4004-af54-457a9734eed7";
     private static final String REPORTS = "reports";
     private static final String PUNISHMENTS = "punishments";
     private static final String ALERTS = "alerts";
@@ -84,7 +85,7 @@ final class DiscordEventRendererTest {
 
     @Test
     void punishmentIdentifiesAnUnresolvedStaffActorWhenRankIsPresent() {
-        String actorId = "8667ba71-b85a-4004-af54-457a9734eed7";
+        String actorId = JAVA_PLAYER_ID;
         String rendered = renderer.render(message(PUNISHMENTS, "PUNISHMENT_CREATED",
                 "{\"actorName\":\"" + actorId + "\",\"actorRank\":\"ADMIN\"}"));
         assertTrue(rendered.contains("actor=Unknown player (Admin)"));
@@ -108,7 +109,7 @@ final class DiscordEventRendererTest {
 
     @Test
     void requestRendersDirectoryNameAndReadableReasonFromLegacyPayload() {
-        UUID id = UUID.fromString("8667ba71-b85a-4004-af54-457a9734eed7");
+        UUID id = UUID.fromString(JAVA_PLAYER_ID);
         DiscordEventRenderer resolved = new DiscordEventRenderer(key -> key.equals(id.toString())
                 ? Optional.of(identity(id, "Alex", PlayerPlatform.JAVA))
                 : Optional.empty());
@@ -127,7 +128,7 @@ final class DiscordEventRendererTest {
 
     @Test
     void unavailableOrNonJavaProfilesStillRenderWithoutGuessedAvatars() {
-        UUID id = UUID.fromString("8667ba71-b85a-4004-af54-457a9734eed7");
+        UUID id = UUID.fromString(JAVA_PLAYER_ID);
         String payload = "{\"subjectId\":\"" + id + "\",\"publicReason\":\"Readable policy label\"}";
         DiscordOutboxMessage event = message(PUNISHMENTS, "SANCTION_CHANGED", payload);
         DiscordEventRenderer bedrock = new DiscordEventRenderer(
@@ -178,7 +179,7 @@ final class DiscordEventRendererTest {
 
     @Test
     void alertAndStaffLogShowNamesWithoutPlayerIdentifiers() {
-        UUID id = UUID.fromString("8667ba71-b85a-4004-af54-457a9734eed7");
+        UUID id = UUID.fromString(JAVA_PLAYER_ID);
         DiscordEventRenderer resolved = new DiscordEventRenderer(key -> Optional.of(
                 identity(id, "Alex", PlayerPlatform.JAVA)));
         String payload = "{\"targetId\":\"" + id + "\",\"staffId\":\"" + id + "\","

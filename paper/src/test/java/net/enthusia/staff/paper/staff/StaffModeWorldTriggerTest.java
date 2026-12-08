@@ -59,7 +59,7 @@ class StaffModeWorldTriggerTest {
         StaffModeRecoveryFixture fixture = new StaffModeRecoveryFixture();
         fixture.startExit();
         StaffModeWorldInteractionListener listener = new StaffModeWorldInteractionListener(fixture.manager);
-        Entity arrow = (Entity) Proxy.newProxyInstance(Projectile.class.getClassLoader(),
+        Entity arrow = (Entity) Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(),
                 new Class<?>[]{Projectile.class}, (instance, method, args) -> {
                     if (method.getName().equals("getShooter")) {
                         return fixture.player;
@@ -95,7 +95,7 @@ class StaffModeWorldTriggerTest {
     }
 
     private static Block block(Material material) {
-        return (Block) Proxy.newProxyInstance(Block.class.getClassLoader(), new Class<?>[]{Block.class},
+        return (Block) Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(), new Class<?>[]{Block.class},
                 (instance, method, args) -> {
                     if (method.getName().equals("getType")) {
                         return material;

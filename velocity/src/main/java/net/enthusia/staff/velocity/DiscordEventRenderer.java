@@ -40,7 +40,7 @@ final class DiscordEventRenderer {
     );
     private static final Map<String, List<String>> ALLOWED_FIELDS = Map.of(
             PUNISHMENTS, List.of(),
-            "reports", List.of("reportId", "targetName", "reporterName", "reasonId", "serverId", "status", STATE),
+            "reports", List.of("reportId", "targetName", "reporterName", REASON_ID, "serverId", "status", STATE),
             "logs-staffmode", List.of(
                     "eventId", "staffId", TARGET_ID, "actorId", "actor", "name", "sessionId",
                     "rank", "active", "vanished", "staffMode", "server", "serverId",
@@ -50,7 +50,7 @@ final class DiscordEventRenderer {
                     "caseId", TARGET_ID, "relatedPlayerId", "sourcePlayerId",
                     "sanctionId", "sourceSanctionId", "sanctionType",
                     "relationshipState", "confidencePolicyGrade", "trigger",
-                    "requestId", "requestRevision", "requesterId", "requiredRank", "reasonId",
+                    "requestId", "requestRevision", "requesterId", "requiredRank", REASON_ID,
                     "visibility", "reportId", "destination",
                     "errorCode", "status", STATE, "type", "serverId"
             )
@@ -127,7 +127,7 @@ final class DiscordEventRenderer {
                 .orElse(PlayerNames.UNKNOWN_PLAYER));
         String reason = firstText(payload, "publicReason", "reason");
         if (reason.isEmpty()) {
-            String reasonId = firstText(payload, "reasonId");
+            String reasonId = firstText(payload, REASON_ID);
             if (!reasonId.isEmpty()) {
                 reason = ReportReasonLabel.display(reasonId.substring(reasonId.indexOf('.') + 1));
             }

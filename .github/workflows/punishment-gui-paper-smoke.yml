@@ -112,6 +112,12 @@ jobs:
           server="$RUNNER_TEMP/gui/server"
           evidence="$RUNNER_TEMP/gui/evidence"
           printf 'eula=true\n' > "$server/eula.txt"
+          # The off-duty denial scenario exercises the explicit restriction on this disposable server.
+          mkdir -p "$server/plugins/EnthusiaStaff"
+          unzip -p "$server/plugins/EnthusiaStaff-Paper.jar" config.yml \
+            | sed -E 's/^  require-staff-mode-for-punishments: (true|false)$/  require-staff-mode-for-punishments: true/' \
+            > "$server/plugins/EnthusiaStaff/config.yml"
+          grep -Fx '  require-staff-mode-for-punishments: true' "$server/plugins/EnthusiaStaff/config.yml"
           cat > "$server/server.properties" <<'EOF'
           server-ip=127.0.0.1
           server-port=25589

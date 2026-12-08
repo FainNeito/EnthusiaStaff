@@ -46,8 +46,9 @@ class VanishGameModePolicyTest {
 
     @Test
     void founderAndAdminKeepTheirActualHotbarModesAndCanToggleSpectator() {
+        var modes = java.util.List.of(GameMode.SURVIVAL, GameMode.CREATIVE, GameMode.SPECTATOR);
         for (StaffRank rank : new StaffRank[]{StaffRank.ADMIN, StaffRank.FOUNDER}) {
-            for (GameMode mode : new GameMode[]{GameMode.SURVIVAL, GameMode.CREATIVE, GameMode.SPECTATOR}) {
+            for (GameMode mode : modes) {
                 assertTrue(VanishGameModePolicy.allows(rank, mode));
                 assertEquals(mode, VanishGameModePolicy.reconcile(rank, mode));
             }

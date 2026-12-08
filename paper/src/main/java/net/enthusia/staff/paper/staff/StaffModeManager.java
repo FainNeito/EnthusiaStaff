@@ -581,77 +581,69 @@ public final class StaffModeManager implements Listener {
         if (recoveryAttempt == null) {
             return;
         }
-        if (!submit(() -> {
-            StaffSessionStore loaded = store.get();
-            if (loaded == null) {
-                recoveryGate.retry(playerId, recoveryAttempt);
-                // Actually schedule the retry the old message only promised: a
-                // backend whose storage is briefly not ready at join (startup
-                // race, or a degraded destination during a transfer) otherwise
-                // stranded the player until they happened to re-run /staff.
-                // The notice fires once per continuous outage so a permanently
-                // degraded backend does not spam the player on every retry.
-                if (storageNotReadyNotices.add(playerId)) {
-                    message(
-                            playerId,
-                            "Staff session storage is not ready; recovery will keep retrying while you stay online."
-                    );
-                }
-                scheduleRecoveryRetry(playerId);
-                return;
-            }
-            storageNotReadyNotices.remove(playerId);
-            try {
-                StaffSessionSnapshot session = loaded.active(playerId).orElse(null);
-                if (session == null) {
-                    finishInactiveRecovery(playerId, rankSnapshot, recoveryAttempt);
-                    return;
-                }
-                if (StaffSessionOwnership.detached(session.serverId())) {
-                    recoverDetachedSession(playerId, session, loaded, recoveryAttempt);
-                    return;
-                }
-                if (!session.serverId().equalsIgnoreCase(serverId)) {
-                    // A backend switch can race the source's quit/detach write. Do not turn
-                    // that normal race into RECOVERY_REQUIRED or block the destination.
-                    if (recoveryGate.retry(playerId, recoveryAttempt)) {
-                        scheduleRecoveryRetry(playerId);
-                    }
-                    return;
-                }
-                pendingLocalSessions.put(playerId, session);
-                if (staleFromPriorRuntime(session)) {
-                    recoverPriorRuntimeSession(playerId, session, loaded);
-                    return;
-                }
-                if (session.state() == StaffSessionState.EXITING
-                        || session.state() == StaffSessionState.RECOVERY_REQUIRED) {
-                    StaffSessionSnapshot restoring = session.state() == StaffSessionState.RECOVERY_REQUIRED
-                            ? loaded.beginExit(playerId, clock.instant()).orElseThrow(() ->
-                                    new IllegalStateException("recovery-required staff session disappeared during exit"))
-                            : session;
-                    restoreAndVerify(playerId, restoring, loaded);
-                    return;
-                }
-                if (StaffModeRankReconciliationPolicy.decide(null, rankSnapshot)
-                        == StaffModeRankReconciliationPolicy.Action.EXIT_SESSION) {
-                    StaffSessionSnapshot exiting = loaded.beginExit(playerId, clock.instant()).orElseThrow(() ->
-                            new IllegalStateException("active staff session disappeared during rank-removal exit"));
-                    message(playerId, STAFF_MODE_RANK_REQUIRED_MESSAGE);
-                    restoreAndVerify(playerId, exiting, loaded, "rank-removed");
-                    return;
-                }
-                rememberToolInventoryPreference(playerId);
-                onRecoveryEntity(playerId, recoveryAttempt, current -> finishActiveRecovery(playerId, session, loaded, current));
-            } catch (RuntimeException exception) {
-                recoveryGate.retry(playerId, recoveryAttempt);
-                plugin.getLogger().log(Level.SEVERE, "Staff session recovery failed", exception);
-                message(playerId, "Your staff session could not be recovered automatically; contact an administrator.");
-            }
-        })) {
+        if (!submit(() -> recoverFromStorage(playerId, rankSnapshot, recoveryAttempt))) {
             recoveryGate.retry(playerId, recoveryAttempt);
             message(playerId, "The bounded work queue is full; staff session recovery did not start.");
         }
+    }
+
+    private void recoverFromStorage(UUID playerId, StaffRank rankSnapshot, Object recoveryAttempt) {
+        StaffSessionStore loaded = store.get();
+        if (loaded == null) {
+            if (recoveryGate.retry(playerId, recoveryAttempt)) {
+                if (storageNotReadyNotices.add(playerId)) {
+                    message(playerId, "Staff session storage is not ready; recovery will keep retrying while you stay online.");
+                }
+                scheduleRecoveryRetry(playerId);
+            }
+            return;
+        }
+        storageNotReadyNotices.remove(playerId);
+        try {
+            StaffSessionSnapshot session = loaded.active(playerId).orElse(null);
+            if (session == null) {
+                finishInactiveRecovery(playerId, rankSnapshot, recoveryAttempt);
+            } else if (StaffSessionOwnership.detached(session.serverId())) {
+                recoverDetachedSession(playerId, session, loaded, recoveryAttempt);
+            } else if (session.serverId().equalsIgnoreCase(serverId)) {
+                recoverLocalSession(playerId, rankSnapshot, recoveryAttempt, loaded, session);
+            } else if (recoveryGate.retry(playerId, recoveryAttempt)) {
+                // A backend switch can race the source detach. Keep retrying without mutating its session.
+                scheduleRecoveryRetry(playerId);
+            }
+        } catch (RuntimeException exception) {
+            recoveryGate.retry(playerId, recoveryAttempt);
+            plugin.getLogger().log(Level.SEVERE, "Staff session recovery failed", exception);
+            message(playerId, "Your staff session could not be recovered automatically; contact an administrator.");
+        }
+    }
+
+    private void recoverLocalSession(UUID playerId, StaffRank rankSnapshot, Object recoveryAttempt,
+                                     StaffSessionStore loaded, StaffSessionSnapshot session) {
+        pendingLocalSessions.put(playerId, session);
+        if (staleFromPriorRuntime(session)) {
+            recoverPriorRuntimeSession(playerId, session, loaded);
+            return;
+        }
+        if (session.state() == StaffSessionState.EXITING
+                || session.state() == StaffSessionState.RECOVERY_REQUIRED) {
+            StaffSessionSnapshot restoring = session.state() == StaffSessionState.RECOVERY_REQUIRED
+                    ? loaded.beginExit(playerId, clock.instant()).orElseThrow(() ->
+                            new IllegalStateException("recovery-required staff session disappeared during exit"))
+                    : session;
+            restoreAndVerify(playerId, restoring, loaded);
+            return;
+        }
+        if (StaffModeRankReconciliationPolicy.decide(null, rankSnapshot)
+                == StaffModeRankReconciliationPolicy.Action.EXIT_SESSION) {
+            StaffSessionSnapshot exiting = loaded.beginExit(playerId, clock.instant()).orElseThrow(() ->
+                    new IllegalStateException("active staff session disappeared during rank-removal exit"));
+            message(playerId, STAFF_MODE_RANK_REQUIRED_MESSAGE);
+            restoreAndVerify(playerId, exiting, loaded, "rank-removed");
+            return;
+        }
+        rememberToolInventoryPreference(playerId);
+        onRecoveryEntity(playerId, recoveryAttempt, current -> finishActiveRecovery(playerId, session, loaded, current));
     }
 
     private void finishInactiveRecovery(UUID playerId, StaffRank rankSnapshot, Object recoveryAttempt) {

@@ -43,7 +43,7 @@ class RoseChatPresenceBinaryCompatibilityTest {
                 """);
         assertEquals(0, ToolProvider.getSystemJavaCompiler().run(null, null, null,
                 "-d", directory.toString(), source.toString(), implementation.toString()));
-        try (URLClassLoader loader = new URLClassLoader(new URL[]{directory.toUri().toURL()}, getClass().getClassLoader()) {
+        try (URLClassLoader loader = new URLClassLoader(new URL[]{directory.toUri().toURL()}, Thread.currentThread().getContextClassLoader()) {
             @Override
             protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
                 if (name.equals(REGISTRATION) || name.endsWith(".OldRegistration")) {
@@ -73,10 +73,10 @@ class RoseChatPresenceBinaryCompatibilityTest {
                     .getConstructor().newInstance();
             Class<?> rendererType = loader.loadClass(RENDERER);
             var constructor = rendererType.getDeclaredConstructor(registrationType);
-            constructor.setAccessible(true);
+            assertTrue(constructor.trySetAccessible());
             Object renderer = constructor.newInstance(oldRegistration);
             var render = rendererType.getDeclaredMethod("render", PresenceContext.class);
-            render.setAccessible(true);
+            assertTrue(render.trySetAccessible());
             assertEquals(false, render.invoke(renderer, context()));
             assertEquals(false, render.invoke(renderer, context()));
             assertEquals(true, registrationType.getMethod("isActive").invoke(oldRegistration));

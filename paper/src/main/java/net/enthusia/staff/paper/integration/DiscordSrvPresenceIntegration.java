@@ -58,18 +58,23 @@ public final class DiscordSrvPresenceIntegration implements AutoCloseable {
         return new DiscordSrvPresenceIntegration(discordSrv, hooks, hook, leave);
     }
 
+    @SuppressWarnings("PMD.CompareObjectsWithEquals") // Proxy equality is reference identity.
     private static Object invokeHook(Plugin owner, Predicate<UUID> hidden, Object proxy, Method method,
             Object[] args) {
         return switch (method.getName()) {
             case "getPlugin" -> owner;
             case "isEnabled" -> owner.isEnabled();
-            case "isVanished" -> args[0] instanceof Player player && hidden.test(player.getUniqueId());
+            case "isVanished" -> isHiddenPlayer(args[0], hidden);
             case "hook" -> null;
             case "equals" -> proxy == args[0];
             case "hashCode" -> System.identityHashCode(proxy);
             case "toString" -> "EnthusiaStaff DiscordSRV vanish hook";
             default -> throw new UnsupportedOperationException(method.getName());
         };
+    }
+
+    private static boolean isHiddenPlayer(Object value, Predicate<UUID> hidden) {
+        return value instanceof Player player && hidden.test(player.getUniqueId());
     }
 
     public void announceDeparture(Player player) {
