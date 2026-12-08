@@ -8,6 +8,7 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -17,6 +18,18 @@ import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.Test;
 
 class DiscordSrvPresenceIntegrationTest {
+    @Test
+    void staffNoticeRequiresAnExplicitNonSharedDiscordChannel() {
+        String staffChannel = "123456789012345678";
+        assertTrue(DiscordSrvPresenceIntegration.hasDedicatedStaffChannel(Map.of(
+                "staff", staffChannel, "global", "223456789012345678"
+        )));
+        assertFalse(DiscordSrvPresenceIntegration.hasDedicatedStaffChannel(Map.of("global", staffChannel)));
+        assertFalse(DiscordSrvPresenceIntegration.hasDedicatedStaffChannel(Map.of(
+                "staff", staffChannel, "global", staffChannel
+        )));
+        assertFalse(DiscordSrvPresenceIntegration.hasDedicatedStaffChannel(Map.of("staff", "invalid")));
+    }
     @Test
     void providerUsesLiveVisibilityAndReceivesExactlyOneSyntheticDeparture() throws Exception {
         UUID staffId = UUID.randomUUID();

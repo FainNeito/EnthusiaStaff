@@ -1148,6 +1148,9 @@ public final class EnthusiaStaffPaperPlugin extends JavaPlugin {
                     if (net.enthusia.staff.protocol.ChatBridgeMessages.INBOUND.equals(envelope.messageType())) {
                         return integrations.handleInboundChat(channel.proxyId(), envelope);
                     }
+                    if (net.enthusia.staff.protocol.StaffPresenceNotice.TYPE.equals(envelope.messageType())) {
+                        return integrations.handleStaffPresence(channel.proxyId(), envelope);
+                    }
                     return messageHandler.handle(runtime.networkOutboxStore(), backendId, envelope);
                 },
                 state -> channelConnected.set(!lifecycle.stopping() && "CONNECTED".equals(state))

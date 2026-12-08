@@ -2,9 +2,11 @@ package net.enthusia.staff.paper.integration;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import java.util.function.Predicate;
 import java.util.logging.Level;
 import org.bukkit.entity.Player;
@@ -74,6 +76,45 @@ public final class DiscordSrvPresenceIntegration implements AutoCloseable {
         } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
             discordSrv.getLogger().log(Level.WARNING, "Could not send Discord vanish departure", failure);
         }
+    }
+
+    /** Uses the existing explicit staff channel mapping and DiscordSRV's public embed delivery API. */
+    public void announceStaffPresence(String description) {
+        if (closed || !discordSrv.isEnabled()) {
+            return;
+        }
+        try {
+            Class<?> type = discordSrv.getClass();
+            Map<?, ?> channels = (Map<?, ?>) type.getMethod("getChannels").invoke(discordSrv);
+            if (!hasDedicatedStaffChannel(channels)) {
+                return;
+            }
+            Method target = type.getMethod("getDestinationTextChannelForGameChannelName", String.class);
+            Object channel = target.invoke(discordSrv, "staff");
+            if (channel == null) {
+                return;
+            }
+            ClassLoader loader = type.getClassLoader();
+            Class<?> formatType = Class.forName("github.scarsz.discordsrv.objects.MessageFormat", false, loader);
+            Object format = formatType.getConstructor().newInstance();
+            formatType.getMethod("setTitle", String.class).invoke(format, "StaffChat");
+            formatType.getMethod("setDescription", String.class).invoke(format, description);
+            Method translate = type.getMethod("translateMessage", formatType, BiFunction.class);
+            BiFunction<String, Boolean, String> literal = (text, escape) -> text;
+            Object message = translate.invoke(null, format, literal);
+            Class<?> util = Class.forName("github.scarsz.discordsrv.util.DiscordUtil", false, loader);
+            util.getMethod("queueMessage", target.getReturnType(), translate.getReturnType(), boolean.class)
+                    .invoke(null, channel, message, false);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
+            discordSrv.getLogger().log(Level.FINE, "Could not deliver private Discord staff presence", failure);
+        }
+    }
+
+    static boolean hasDedicatedStaffChannel(Map<?, ?> channels) {
+        Object configured = channels.get("staff");
+        return configured instanceof String staffId && staffId.matches("[1-9][0-9]{16,19}")
+                && channels.entrySet().stream().noneMatch(entry ->
+                        !"staff".equals(entry.getKey()) && staffId.equals(entry.getValue()));
     }
 
     @Override

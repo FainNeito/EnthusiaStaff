@@ -22,12 +22,14 @@ import java.util.UUID;
 import java.util.concurrent.AbstractExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.logging.Logger;
 import net.enthusia.staff.domain.ports.StaffSessionStore;
 import net.enthusia.staff.domain.staff.StaffSessionSnapshot;
 import net.enthusia.staff.domain.staff.StaffSessionState;
 import net.enthusia.staff.domain.staff.StaffSessionOwnership;
 import org.bukkit.NamespacedKey;
+import org.bukkit.GameMode;
 import org.bukkit.Material;
 import org.bukkit.Server;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -58,6 +60,10 @@ final class StaffModeRecoveryFixture {
     boolean canPickupItems = true;
     boolean unrestricted;
     boolean moderator;
+    boolean allowFlight;
+    boolean flying;
+    GameMode gameMode = GameMode.SURVIVAL;
+    Runnable rankTick;
     boolean failRead;
     boolean closeAccepted = true;
     boolean closed;
@@ -84,6 +90,10 @@ final class StaffModeRecoveryFixture {
     });
     final Player player = proxy(PlayerWithHandle.class, this::playerCall);
     final GlobalRegionScheduler global = proxy(GlobalRegionScheduler.class, (method, args) -> {
+        if (method.getName().equals("runAtFixedRate")) {
+            rankTick = () -> ((Consumer<?>) args[1]).accept(null);
+            return null;
+        }
         globalTasks.addLast((Runnable) args[1]);
         return null;
     });
@@ -154,7 +164,26 @@ final class StaffModeRecoveryFixture {
         return switch (method.getName()) {
             case "getUniqueId" -> PLAYER_ID;
             case "hasPermission" -> (unrestricted && StaffModeManager.UNRESTRICTED_PERMISSION.equals(args[0]))
-                    || (moderator && "enthusiastaff.identity.mod".equals(args[0]));
+                    || (moderator && ("enthusiastaff.identity.mod".equals(args[0])
+                            || StaffToolDefinition.SPECTATE.permission().equals(args[0])));
+            case "getGameMode" -> gameMode;
+            case "setGameMode" -> {
+                assertTrue(entityOwned);
+                gameMode = (GameMode) args[0];
+                yield null;
+            }
+            case "getAllowFlight" -> allowFlight;
+            case "isFlying" -> flying;
+            case "setAllowFlight" -> {
+                assertTrue(entityOwned);
+                allowFlight = (Boolean) args[0];
+                yield null;
+            }
+            case "setFlying" -> {
+                assertTrue(entityOwned);
+                flying = (Boolean) args[0];
+                yield null;
+            }
             case "getHandle" -> new StoredPlayerFlag(invulnerable);
             case "isCollidable" -> collidable;
             case "getCanPickupItems" -> canPickupItems;

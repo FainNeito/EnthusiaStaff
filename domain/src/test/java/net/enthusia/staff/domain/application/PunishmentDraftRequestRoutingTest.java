@@ -80,19 +80,16 @@ class PunishmentDraftRequestRoutingTest {
     }
 
     @Test
-    void helperTemporaryConfirmationRoutesToRequest() {
+    void helperConfiguredTemporaryMuteAppliesDirectly() {
         Fixture fixture = fixture(SanctionLength.temporary(Duration.ofHours(6)));
         prepare(fixture, StaffRank.HELPER);
 
-        // Helpers are request-only: temporary drafts route to approval like any other.
-        PunishmentDraftConfirmation.Requested requested = assertInstanceOf(
-                PunishmentDraftConfirmation.Requested.class,
+        assertInstanceOf(
+                PunishmentDraftConfirmation.Applied.class,
                 fixture.workflow().confirmRouted(DRAFT_ID, actor(StaffRank.HELPER), OperationalMode.ACTIVE)
         );
-
-        assertEquals(StaffRank.HELPER, requested.submitted().request().proposal().requester().rank());
-        assertEquals(PunishmentRequestStatus.PENDING, requested.submitted().request().status());
-        assertTrue(fixture.moderation().plans.isEmpty());
+        assertEquals(1, fixture.moderation().plans.size());
+        assertFalse(fixture.workflow().find(DRAFT_ID, ACTOR_ID).isPresent());
     }
 
     @Test
