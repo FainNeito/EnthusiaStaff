@@ -34,7 +34,6 @@ class StaffToolDispatcherSpectateFlowTest {
 
         assertTrue(harness.flow.stop(harness.actor.player));
         harness.actor.teleport.complete(true);
-        harness.runOwned(harness.actor);
 
         assertEquals(GameMode.SURVIVAL, harness.actor.gameMode);
         assertNull(harness.actor.lastSpectator);
