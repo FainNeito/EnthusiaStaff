@@ -375,17 +375,17 @@ final class PaperIntegrationManager implements Listener {
         } catch (com.fasterxml.jackson.core.JsonProcessingException failure) {
             return false;
         }
-        if (notice == null) {
-            return false;
-        }
-        String backend = dependencies.environment().serverId();
-        if ((notice.inGame() && !notice.concernsBackend(backend))
-                || (notice.discord() && !StaffPresenceNotice.DISCORD_BACKEND.equalsIgnoreCase(backend))) {
+        if (notice == null || !noticeAppliesToBackend(notice, dependencies.environment().serverId())) {
             return false;
         }
         JavaPlugin owner = plugin();
         owner.getServer().getGlobalRegionScheduler().execute(owner, () -> deliverStaffPresence(notice));
         return true;
+    }
+
+    private static boolean noticeAppliesToBackend(StaffPresenceNotice notice, String backend) {
+        return (!notice.inGame() || notice.concernsBackend(backend))
+                && (!notice.discord() || StaffPresenceNotice.DISCORD_BACKEND.equalsIgnoreCase(backend));
     }
 
     private void deliverStaffPresence(StaffPresenceNotice notice) {

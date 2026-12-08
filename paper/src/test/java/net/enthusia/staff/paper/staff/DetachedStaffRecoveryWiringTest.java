@@ -29,8 +29,9 @@ class DetachedStaffRecoveryWiringTest {
         int end = source.indexOf("private boolean staleFromPriorRuntime", start);
         String method = source.substring(start, end);
 
-        assertTrue(method.contains("if (!scheduledRecoveryRetries.add(playerId))"));
-        assertTrue(method.contains("scheduledRecoveryRetries.remove(playerId)"));
+        assertTrue(method.contains("scheduledRecoveryRetries.begin(playerId)"));
+        assertTrue(method.contains("scheduledRecoveryRetries.consume(playerId, ticket)"));
+        assertTrue(method.contains("recoveryGate.beginRetryAttempt(playerId)"));
         assertTrue(method.contains("20L"));
     }
 }

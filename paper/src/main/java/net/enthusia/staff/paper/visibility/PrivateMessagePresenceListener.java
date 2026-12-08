@@ -23,6 +23,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 /** Keeps message and guild-invite presence probes behind the same viewer visibility policy. */
 public final class PrivateMessagePresenceListener implements Listener {
+    private static final int GUILD_INVITE_PARTS = 3;
     private static final int COMMAND_WITH_TARGET_PARTS = 2;
     private static final Set<String> COMMANDS = Set.of("msg", "message", "m", "pm", "whisper", "w", "tell", "t");
     private static final Set<String> GUILD_COMMANDS = Set.of("g", "guild");
@@ -85,7 +86,7 @@ public final class PrivateMessagePresenceListener implements Listener {
         String[] parts = messageParts(buffer);
         if (parts.length == 0) {
             String[] guild = guildInviteParts(buffer);
-            if (guild.length == 3) {
+            if (guild.length == GUILD_INVITE_PARTS) {
                 parts = new String[]{guild[0], guild[2]};
             }
         }

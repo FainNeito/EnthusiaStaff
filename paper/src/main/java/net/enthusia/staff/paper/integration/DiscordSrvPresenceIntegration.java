@@ -31,6 +31,7 @@ public final class DiscordSrvPresenceIntegration implements AutoCloseable {
         this.sendLeaveMessage = sendLeaveMessage;
     }
 
+    @SuppressWarnings("PMD.UseProperClassLoader") // Use the installed DiscordSRV plugin loader.
     public static Optional<DiscordSrvPresenceIntegration> discover(Plugin owner, Predicate<UUID> hidden) {
         Plugin discordSrv = owner.getServer().getPluginManager().getPlugin("DiscordSRV");
         if (discordSrv == null || !discordSrv.isEnabled()) {
@@ -45,25 +46,30 @@ public final class DiscordSrvPresenceIntegration implements AutoCloseable {
         }
     }
 
-    @SuppressWarnings("unchecked")
+    @SuppressWarnings({"unchecked", "PMD.UseProperClassLoader"})
     static DiscordSrvPresenceIntegration install(
             Plugin owner, Plugin discordSrv, Class<?> hookType, Predicate<UUID> hidden
     ) throws ReflectiveOperationException {
         Method leave = discordSrv.getClass().getMethod("sendLeaveMessage", Player.class, String.class);
         Set<Object> hooks = (Set<Object>) discordSrv.getClass().getMethod("getPluginHooks").invoke(discordSrv);
         Object hook = Proxy.newProxyInstance(hookType.getClassLoader(), new Class<?>[]{hookType},
-                (proxy, method, args) -> switch (method.getName()) {
-                    case "getPlugin" -> owner;
-                    case "isEnabled" -> owner.isEnabled();
-                    case "isVanished" -> args[0] instanceof Player player && hidden.test(player.getUniqueId());
-                    case "hook" -> null;
-                    case "equals" -> proxy == args[0];
-                    case "hashCode" -> System.identityHashCode(proxy);
-                    case "toString" -> "EnthusiaStaff DiscordSRV vanish hook";
-                    default -> throw new UnsupportedOperationException(method.getName());
-                });
+                (proxy, method, args) -> invokeHook(owner, hidden, proxy, method, args));
         hooks.add(hook);
         return new DiscordSrvPresenceIntegration(discordSrv, hooks, hook, leave);
+    }
+
+    private static Object invokeHook(Plugin owner, Predicate<UUID> hidden, Object proxy, Method method,
+            Object[] args) {
+        return switch (method.getName()) {
+            case "getPlugin" -> owner;
+            case "isEnabled" -> owner.isEnabled();
+            case "isVanished" -> args[0] instanceof Player player && hidden.test(player.getUniqueId());
+            case "hook" -> null;
+            case "equals" -> proxy == args[0];
+            case "hashCode" -> System.identityHashCode(proxy);
+            case "toString" -> "EnthusiaStaff DiscordSRV vanish hook";
+            default -> throw new UnsupportedOperationException(method.getName());
+        };
     }
 
     public void announceDeparture(Player player) {
@@ -79,6 +85,7 @@ public final class DiscordSrvPresenceIntegration implements AutoCloseable {
     }
 
     /** Uses the existing explicit staff channel mapping and DiscordSRV's public embed delivery API. */
+    @SuppressWarnings("PMD.UseProperClassLoader") // DiscordSRV relocates its embed API in its plugin loader.
     public void announceStaffPresence(String description) {
         if (closed || !discordSrv.isEnabled()) {
             return;

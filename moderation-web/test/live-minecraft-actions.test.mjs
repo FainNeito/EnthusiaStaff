@@ -13,7 +13,7 @@ test('linked accounts render usernames and keep legacy UUID labels out of the di
   assert.equal(context.linkedAccountName({playerId,username:'KnownPlayer'}),'KnownPlayer');
   assert.equal(context.linkedAccountName({playerId,username:'*BedrockPlayer'}),'*BedrockPlayer');
   assert.equal(context.linkedAccountName({playerId,username:playerId}),'Unknown player');
-  assert.equal(context.linkedAccountName({playerId,username:playerId.replaceAll('-','')}),'Unknown player');
+  assert.equal(context.linkedAccountName({playerId,username:playerId.replace(/-/g,'')}),'Unknown player');
   assert.equal(context.linkedAccountName({playerId}),'Unknown player');
 });
 

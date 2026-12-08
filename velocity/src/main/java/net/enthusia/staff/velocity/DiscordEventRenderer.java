@@ -23,6 +23,11 @@ final class DiscordEventRenderer {
     private static final char BACKTICK = '`';
     private static final char REPLACEMENT_CHARACTER = '\uFFFD';
     private static final String PUNISHMENTS = "punishments";
+    private static final String REPORTS = "reports";
+    private static final String REASON_ID = "reasonId";
+    private static final java.util.Set<String> STORED_PLAYER_LABELS = java.util.Set.of(
+            "actor", "name", "targetName", "reporterName");
+    private static final int UUID_TEXT_LENGTH = 36;
     private static final String TARGET_ID = "targetId";
     private static final String STATE = "state";
     private static final Map<String, String> PLAYER_FIELDS = Map.of(
@@ -102,10 +107,9 @@ final class DiscordEventRenderer {
         String playerLabel = PLAYER_FIELDS.get(field);
         if (playerLabel != null) {
             appendField(rendered, playerLabel, currentPlayerName(value));
-        } else if ("reports".equals(destination) && "reasonId".equals(field)) {
+        } else if (REPORTS.equals(destination) && REASON_ID.equals(field)) {
             appendField(rendered, "reason", ReportReasonLabel.display(value));
-        } else if ("actor".equals(field) || "name".equals(field)
-                || "targetName".equals(field) || "reporterName".equals(field)) {
+        } else if (STORED_PLAYER_LABELS.contains(field)) {
             appendField(rendered, field, PlayerNames.display(value));
         } else {
             appendField(rendered, field, value);
@@ -141,7 +145,7 @@ final class DiscordEventRenderer {
     }
 
     private Optional<PlayerIdentity> findPlayer(String rawId) {
-        if (rawId.length() != 36) {
+        if (rawId.length() != UUID_TEXT_LENGTH) {
             return Optional.empty();
         }
         try {

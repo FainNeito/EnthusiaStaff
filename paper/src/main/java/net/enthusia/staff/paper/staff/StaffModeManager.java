@@ -90,7 +90,7 @@ public final class StaffModeManager implements Listener {
     private final java.util.Set<UUID> snapshotRestorations = ConcurrentHashMap.newKeySet();
     private final java.util.concurrent.ConcurrentMap<UUID, Object> pendingRankChecks =
             new ConcurrentHashMap<>();
-    private final java.util.Set<UUID> scheduledRecoveryRetries = ConcurrentHashMap.newKeySet();
+    private final StaffRecoveryRetryRegistry scheduledRecoveryRetries = new StaffRecoveryRetryRegistry();
     private final java.util.Set<UUID> storageNotReadyNotices = ConcurrentHashMap.newKeySet();
     private final StaffModeHandoffIntentRegistry handoffResumes;
     private final StaffModeSourceHandoffRegistry sourceHandoffs = new StaffModeSourceHandoffRegistry();
@@ -574,7 +574,10 @@ public final class StaffModeManager implements Listener {
     }
 
     public void recover(UUID playerId, StaffRank rankSnapshot) {
-        Object recoveryAttempt = recoveryGate.beginAttempt(playerId);
+        recover(playerId, rankSnapshot, recoveryGate.beginAttempt(playerId));
+    }
+
+    private void recover(UUID playerId, StaffRank rankSnapshot, Object recoveryAttempt) {
         if (recoveryAttempt == null) {
             return;
         }
@@ -889,16 +892,14 @@ public final class StaffModeManager implements Listener {
     }
 
     private void scheduleRecoveryRetry(UUID playerId) {
-        if (!scheduledRecoveryRetries.add(playerId)) {
-            return;
-        }
-        plugin.getServer().getGlobalRegionScheduler().runDelayed(plugin, ignored -> {
-            scheduledRecoveryRetries.remove(playerId);
-            Player player = plugin.getServer().getPlayer(playerId);
-            if (player != null) {
-                recover(player);
-            }
-        }, 20L);
+        scheduledRecoveryRetries.begin(playerId).ifPresent(ticket ->
+                plugin.getServer().getGlobalRegionScheduler().runDelayed(plugin, ignored -> {
+                    if (scheduledRecoveryRetries.consume(playerId, ticket)) {
+                        onEntity(playerId, player -> recover(playerId,
+                                PaperStaffRankResolver.resolve(player::hasPermission).orElse(null),
+                                recoveryGate.beginRetryAttempt(playerId)));
+                    }
+                }, 20L));
     }
 
     private boolean staleFromPriorRuntime(StaffSessionSnapshot session) {
@@ -1256,7 +1257,7 @@ public final class StaffModeManager implements Listener {
         profileApplications.remove(playerId);
         snapshotRestorations.remove(playerId);
         pendingRankChecks.remove(playerId);
-        scheduledRecoveryRetries.remove(playerId);
+        scheduledRecoveryRetries.clear(playerId);
         storageNotReadyNotices.remove(playerId);
         handoffGaps.remove(playerId);
         unrestrictedIdentities.remove(playerId);
@@ -2100,7 +2101,7 @@ public final class StaffModeManager implements Listener {
 
     private void removeCompletedRuntimeState(UUID playerId) {
         removeRuntimeState(playerId);
-        scheduledRecoveryRetries.remove(playerId);
+        scheduledRecoveryRetries.clear(playerId);
         handoffGaps.remove(playerId);
     }
 
@@ -2150,21 +2151,12 @@ public final class StaffModeManager implements Listener {
             }
             // Collision and pickup can reset during reconnect even when Paper retains invulnerability.
             boolean oldProfile = !player.isCollidable() && !player.getCanPickupItems();
-            StaffRank rank = PaperStaffRankResolver.resolve(player::hasPermission).orElse(null);
-            boolean protectedRank = rank != null && !permitsCombatAction(false, rank);
-            if (!oldProfile && !protectedRank && !isStaffTool(player.getItemOnCursor())
-                    && Arrays.stream(player.getInventory().getContents()).noneMatch(this::isStaffTool)) {
+            if (!oldProfile && !hasLegacyStaffProtectionContext(player)) {
                 return false;
             }
             player.setInvulnerable(false);
             if (oldProfile) {
-                player.setCollidable(true);
-                player.setCanPickupItems(true);
-                if (player.getAllowFlight() && (player.getGameMode() == GameMode.SURVIVAL
-                        || player.getGameMode() == GameMode.ADVENTURE)) {
-                    player.setFlying(false);
-                    player.setAllowFlight(false);
-                }
+                clearLegacyMovementFlags(player);
             }
             plugin.getLogger().warning("Cleared leaked Staff Mode invulnerability for " + player.getUniqueId());
             logStaffAction(player, "staff-state-leak-repaired", "legacy invulnerability cleared");
@@ -2173,6 +2165,23 @@ public final class StaffModeManager implements Listener {
             // An unavailable stored flag must never retain the surrounding recovery fence.
             plugin.getLogger().log(Level.FINE, "Could not repair legacy Staff Mode protection", exception);
             return false;
+        }
+    }
+
+    private boolean hasLegacyStaffProtectionContext(Player player) {
+        StaffRank rank = PaperStaffRankResolver.resolve(player::hasPermission).orElse(null);
+        return (rank != null && !permitsCombatAction(false, rank))
+                || isStaffTool(player.getItemOnCursor())
+                || Arrays.stream(player.getInventory().getContents()).anyMatch(this::isStaffTool);
+    }
+
+    private static void clearLegacyMovementFlags(Player player) {
+        player.setCollidable(true);
+        player.setCanPickupItems(true);
+        GameMode mode = player.getGameMode();
+        if (player.getAllowFlight() && (mode == GameMode.SURVIVAL || mode == GameMode.ADVENTURE)) {
+            player.setFlying(false);
+            player.setAllowFlight(false);
         }
     }
 

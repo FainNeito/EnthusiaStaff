@@ -103,7 +103,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/gui/mineflayer"
           (cd "$RUNNER_TEMP/gui/mineflayer" && npm init -y >/dev/null && \
             npm install --no-audit --no-fund \
-            "https://github.com/zkonikishi/Mineflayer/archive/$MINEFLAYER_COMMIT.tar.gz")
+            "https://github.com/PrismarineJS/mineflayer/archive/$MINEFLAYER_COMMIT.tar.gz")
 
       - name: Verify actual Paper GUI holder and window packet on loopback
         shell: bash

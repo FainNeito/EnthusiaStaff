@@ -447,11 +447,7 @@ public final class JdbcStaffSessionStore implements StaffSessionStore {
             connection.setAutoCommit(false);
             try {
                 StaffSessionSnapshot current = active(connection, expected.staffId(), true);
-                if (current == null || !current.sessionId().equals(expected.sessionId())
-                        || current.revision() != expected.revision()
-                        || !StaffSessionOwnership.detached(current.serverId())
-                        || current.state() != expected.state()
-                        || !current.checksum().equals(expected.checksum())) {
+                if (!matchesDetachedExit(current, expected)) {
                     connection.rollback();
                     return Optional.empty();
                 }
@@ -481,6 +477,14 @@ public final class JdbcStaffSessionStore implements StaffSessionStore {
         } catch (SQLException exception) {
             throw new ModerationPersistenceException("Unable to begin fenced detached Staff exit", exception);
         }
+    }
+
+    private static boolean matchesDetachedExit(StaffSessionSnapshot current, StaffSessionSnapshot expected) {
+        return current != null && current.sessionId().equals(expected.sessionId())
+                && current.revision() == expected.revision()
+                && StaffSessionOwnership.detached(current.serverId())
+                && current.state() == expected.state()
+                && current.checksum().equals(expected.checksum());
     }
 
     @Override

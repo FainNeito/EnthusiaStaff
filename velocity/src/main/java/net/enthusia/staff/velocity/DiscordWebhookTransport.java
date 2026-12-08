@@ -176,18 +176,22 @@ interface DiscordWebhookTransport {
                     continue;
                 }
                 String value = lines[index].substring(separator + 1);
-                switch (lines[index].substring(0, separator)) {
-                    case "player" -> embed.putObject("author").put("name", value);
-                    case "reason" -> embed.put("description", value);
-                    case "outcome" -> fields.addObject()
-                            .put("name", "Outcome").put("value", value).put("inline", true);
-                    case "actor" -> fields.addObject()
-                            .put("name", "Staff").put("value", value).put("inline", true);
-                    case "ends" -> addExpirationField(fields, value);
-                    case "avatarId" -> addPlayerAvatar(embed, value);
-                    case "when" -> addEventTimestamp(embed, value);
-                    default -> { }
-                }
+                addPunishmentValue(embed, fields, lines[index].substring(0, separator), value);
+            }
+        }
+
+        private static void addPunishmentValue(ObjectNode embed, ArrayNode fields, String name, String value) {
+            switch (name) {
+                case "player" -> embed.putObject("author").put("name", value);
+                case "reason" -> embed.put("description", value);
+                case "outcome" -> fields.addObject()
+                        .put("name", "Outcome").put("value", value).put("inline", true);
+                case "actor" -> fields.addObject()
+                        .put("name", "Staff").put("value", value).put("inline", true);
+                case "ends" -> addExpirationField(fields, value);
+                case "avatarId" -> addPlayerAvatar(embed, value);
+                case "when" -> addEventTimestamp(embed, value);
+                default -> { }
             }
         }
 
@@ -228,7 +232,7 @@ interface DiscordWebhookTransport {
             try {
                 embed.put("timestamp", Instant.parse(raw).toString());
             } catch (DateTimeParseException invalid) {
-                // A display timestamp is optional.
+                return; // A malformed display timestamp is optional.
             }
         }
 
