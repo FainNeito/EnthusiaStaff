@@ -36,7 +36,7 @@ class FakeBasePluginMetadataTest {
 
             assertEquals(FakeBaseManager.PERMISSION, command.path("permission").asText());
             assertEquals(
-                    "/fakebase <create|extend|clear|teleport|status> [player]",
+                    "/fakebase <create|ore|extend|clear|teleport|status> [player]",
                     command.path("usage").asText()
             );
         }
