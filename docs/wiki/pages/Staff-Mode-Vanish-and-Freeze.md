@@ -78,6 +78,11 @@ Spectator. After activation:
   mutation, and combat testing remain available while on duty and are audit-logged.
   This does not elevate Developer into Mod/Admin punishment or approval authority.
 
+While Staff Mode is active, every rank is prevented from activating pressure plates,
+tripwire, buttons, levers, and sculk shriekers by contact or use. Sculk sensors,
+calibrated sensors, and shriekers ignore vibrations attributed to staff or their
+projectiles. Other players and ambient vibrations still trigger these blocks normally.
+
 Changing game mode does not enter/leave Staff Mode and does not toggle vanish.
 The selected mode is the real Bukkit/Paper game mode. Spectator block phasing comes
 from actual Spectator mode; vanish itself does not add no-clip to Survival,
