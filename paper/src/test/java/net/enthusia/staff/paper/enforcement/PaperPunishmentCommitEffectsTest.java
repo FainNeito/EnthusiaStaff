@@ -58,13 +58,13 @@ class PaperPunishmentCommitEffectsTest {
     }
 
     @Test
-    void warningAndNoOnlineEffectAreDistinguished() {
+    void warningMuteAndNoOnlineEffectAreDistinguished() {
         assertEquals(
                 PaperPunishmentCommitEffects.CommitEffect.WARNING,
                 PaperPunishmentCommitEffects.effectFor(List.of(instant(SanctionType.WARNING)))
         );
         assertEquals(
-                PaperPunishmentCommitEffects.CommitEffect.NONE,
+                PaperPunishmentCommitEffects.CommitEffect.MUTE,
                 PaperPunishmentCommitEffects.effectFor(List.of(
                         new SanctionSpec(SanctionType.MUTE, SanctionLength.temporary(Duration.ofHours(1)))
                 ))
