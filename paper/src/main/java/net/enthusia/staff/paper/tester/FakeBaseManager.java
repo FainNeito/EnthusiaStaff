@@ -5,6 +5,8 @@ import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -24,6 +26,13 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -49,6 +58,7 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
     private final FakeBasePlacementPlanner planner = new FakeBasePlacementPlanner();
     private final FakeBaseRenderer renderer;
     private final FakeBaseAuditWriter audits;
+    private final FakeProbeVisit visits;
     private final FoliaPlayerHandoff handoff;
     private final Map<UUID, FakeBaseOperation> activeByTarget = new ConcurrentHashMap<>();
     private final Object registryLock = new Object();
@@ -65,6 +75,7 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
         this.schematics = new FakeBaseSchematicLibrary(plugin.getDataFolder().toPath().resolve("schematics"));
         this.audits = new FakeBaseAuditWriter(plugin, clock, serverId, auditStore, workers);
         this.handoff = new FoliaPlayerHandoff(plugin);
+        this.visits = new FakeProbeVisit(plugin, staffMode, this::availableForVisit, this::recordAlertVisit);
     }
 
     boolean authorized(Player staff) {
@@ -301,6 +312,8 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
         if (!renderTarget(target, operation) || !startLifecycle(target, operation) || !current(operation)) {
             return;
         }
+        operation.markDisplayed();
+        outlineForStaff(operation);
         message(operation.staffId, FakeBasePresentation.controls(
                 operation.template.label() + " shown to " + target.getName() + " for 5 minutes.", target.getName(),
                 StaffMessageStyle.THEME_COPPER, operation.template.ore() == null));
@@ -393,12 +406,117 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
             closeOperation(operation, operation.staffId, "TIMEOUT");
             return;
         }
+        outlineForStaff(operation);
         if (operation.markWarningIfDue(now, WARNING_LEAD)) {
             audits.recordBestEffort(audits.event(operation.operationId, operation.staffId, operation.targetId,
                     FakeBaseAuditAction.WARNING_SENT, "COMMITTED", "FOUR_MINUTE_WARNING"));
             message(operation.staffId, FakeBasePresentation.controls(
                     operation.template.label() + " expires in about 1 minute.", target.getName(), NamedTextColor.YELLOW, operation.template.ore() == null));
         }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onProbeOreMined(BlockBreakEvent event) {
+        var block = event.getBlock();
+        FakeBaseOperation probe = observationFor(event.getPlayer(), block.getWorld());
+        if (probe != null && probe.template.ore() != null && probe.template.ore().acceptsHost(block.getType())
+                && probe.occupies(block.getX(), block.getY(), block.getZ())) {
+            reportReaction(probe, "mined a block shown as a decoy", "ORE_CELL_MINED");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onProbeBaseInteraction(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND
+                || (event.getAction() != Action.LEFT_CLICK_BLOCK && event.getAction() != Action.RIGHT_CLICK_BLOCK)) {
+            return;
+        }
+        var block = event.getClickedBlock();
+        if (block == null) {
+            return;
+        }
+        FakeBaseOperation probe = observationFor(event.getPlayer(), block.getWorld());
+        if (probe != null && probe.template.ore() == null && probe.occupies(block.getX(), block.getY(), block.getZ())) {
+            reportReaction(probe, "interacted at a decoy block", "BASE_CELL_INTERACTED");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onProbeBaseEntry(PlayerMoveEvent event) {
+        Location to = event.getTo();
+        Location from = event.getFrom();
+        if (event instanceof PlayerTeleportEvent || to == null || !Objects.equals(from.getWorld(), to.getWorld())) {
+            return;
+        }
+        FakeBaseOperation probe = observationFor(event.getPlayer(), to.getWorld());
+        if (probe != null && probe.template.ore() == null && probe.bounds.entered(from, to)) {
+            reportReaction(probe, "entered the decoy footprint", "BASE_FOOTPRINT_ENTERED");
+        }
+    }
+
+    private FakeBaseOperation observationFor(Player player, World world) {
+        FakeBaseOperation probe = activeByTarget.get(player.getUniqueId());
+        return probe != null && world != null && probe.worldId.equals(world.getUID()) ? probe : null;
+    }
+
+    private void reportReaction(FakeBaseOperation probe, String description, String auditReason) {
+        if (!current(probe) || !probe.markReaction(clock.instant())) {
+            return;
+        }
+        audits.recordBestEffort(audits.event(probe.operationId, probe.staffId, probe.targetId,
+                FakeBaseAuditAction.REACTED, "OBSERVED", auditReason));
+        Component alert = FakeProbeStaffFeedback.alert(probe, description);
+        forFeedbackRecipient(probe, false, staff -> staff.sendMessage(alert));
+    }
+
+    private void outlineForStaff(FakeBaseOperation probe) {
+        forFeedbackRecipient(probe, true, staff -> {
+            if (current(probe) && staffMode.authorityActive(staff.getUniqueId())
+                    && staff.getWorld().getUID().equals(probe.worldId)
+                    && FakeBasePresentation.distanceSquared(staff.getLocation(), probe.anchor) <= MAX_DISTANCE * MAX_DISTANCE) {
+                FakeProbeStaffFeedback.outline(staff, probe);
+            }
+        });
+    }
+
+    private void forFeedbackRecipient(FakeBaseOperation probe, boolean onDutyOnly, Consumer<Player> action) {
+        plugin.getServer().getGlobalRegionScheduler().execute(plugin, () -> {
+            if (closed.get()) {
+                return;
+            }
+            for (Player online : plugin.getServer().getOnlinePlayers()) {
+                UUID id = online.getUniqueId();
+                if (!probe.targetId.equals(id) && (!onDutyOnly || staffMode.authorityActive(id))) {
+                    onEntity(id, staff -> {
+                        if (!closed.get() && FakeProbeStaffFeedback.isModerator(staff)) {
+                            action.accept(staff);
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    public void visitFromAlert(Player staff, String rawId) {
+        UUID operationId;
+        try {
+            operationId = UUID.fromString(rawId);
+        } catch (IllegalArgumentException invalid) {
+            staff.sendMessage(StaffMessageStyle.warning("This probe link is invalid."));
+            return;
+        }
+        FakeBaseOperation probe = activeByTarget.values().stream()
+                .filter(active -> operationId.equals(active.operationId)).findFirst().orElse(null);
+        visits.visit(staff, probe);
+    }
+
+    private boolean availableForVisit(FakeBaseOperation probe) {
+        return current(probe) && probe.reacted() && !probe.expired(clock.instant());
+    }
+
+    private void recordAlertVisit(UUID staffId, FakeBaseOperation probe) {
+        audits.recordBestEffort(audits.event(probe.operationId, staffId, probe.targetId,
+                FakeBaseAuditAction.TELEPORTED, "COMMITTED", "STAFF_ALERT_VISIT"));
     }
 
     private void teleportViewer(Player staff, FakeBaseOperation operation) {

@@ -457,6 +457,13 @@ record PaperRuntimeComponents(
         );
         fakeBaseCommand.setExecutor(fakeBaseHandler);
         fakeBaseCommand.setTabCompleter(fakeBaseHandler);
+        java.util.Objects.requireNonNull(plugin.getCommand("staffprobe"), "staffprobe command is missing from plugin.yml")
+                .setExecutor((sender, commandSpec, label, args) -> {
+                    if (sender instanceof org.bukkit.entity.Player staff && args.length == 1) {
+                        fakeBases.visitFromAlert(staff, args[0]);
+                    }
+                    return true;
+                });
         return manager;
     }
 
