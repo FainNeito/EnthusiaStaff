@@ -55,7 +55,7 @@ Both settings in the `config.yml` `moderation-duty` section default to `true`, i
 - `require-staff-mode-for-punishments` controls the in-game punishment workflow, including `/punish`, direct punishment aliases, and approval requests and decisions in commands and menus.
 - `require-staff-mode-for-report-changes` controls staff report changes made through `/reports` or its menu, such as claiming, routing for review, and closing a report.
 
-Set a requirement to `false` to allow that workflow outside Staff Mode. Staff still need the normal rank and permissions. If the server grants those permissions only in a LuckPerms duty context, grant the intended command permissions outside that context as well. Helpers still submit punishment requests for approval and have no authority to apply or approve bans. Sanction changes and removals, web and Discord actions, and Staff Mode tools keep their existing requirements.
+Set a requirement to `false` to allow that workflow outside Staff Mode. Staff still need the normal rank and permissions. If the server grants those permissions only in a LuckPerms duty context, grant the intended command permissions outside that context as well. Helpers can submit their configured punishment requests without Staff Mode regardless of the punishment setting. Requests still require approval, and Helpers cannot apply or approve bans. Sanction changes and removals, web and Discord actions, and Staff Mode tools keep their existing requirements.
 
 ## Message configuration
 
@@ -98,3 +98,8 @@ The staged migration is:
 7. remaining GUIs and integrations.
 
 Policy and presentation remain separate. Security/correctness invariants remain code-owned.
+
+
+### Founder Staff Mode tab roster
+
+Velocitab shows `[SM]` on eligible Staff Mode entries in its normal tab group. To show the network-wide roster when groups list players from the same server only, add `<enthusiastaff_founder_staff_mode>` to each Velocitab group footer using the MiniMessage formatter and MiniPlaceholders hook. The placeholder renders player names only for Founders when Velocity has verified Staff Mode presence. It renders empty for other viewers and when the presence snapshot is unavailable.

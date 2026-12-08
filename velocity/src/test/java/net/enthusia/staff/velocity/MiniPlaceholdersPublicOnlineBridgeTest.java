@@ -21,6 +21,7 @@ class MiniPlaceholdersPublicOnlineBridgeTest {
         Runnable cleanup = MiniPlaceholdersPublicOnlineBridge.register(
                 () -> 7,
                 player -> player == viewer ? 3 : 0,
+                player -> player == viewer ? Component.text("[SM] Mod") : Component.empty(),
                 LoggerFactory.getLogger(MiniPlaceholdersPublicOnlineBridgeTest.class)
         );
         try {
@@ -31,6 +32,8 @@ class MiniPlaceholdersPublicOnlineBridgeTest {
             assertEquals(Component.text("7"), render(PublicOnlineCountPolicy.PLACEHOLDER));
             assertEquals(Component.text("3"), render(LocalPublicOnlineCountPolicy.PLACEHOLDER, viewer));
             assertEquals(Component.text("0"), render(LocalPublicOnlineCountPolicy.PLACEHOLDER));
+            assertEquals(Component.text("[SM] Mod"), render("<enthusiastaff_founder_staff_mode>", viewer));
+            assertEquals(Component.empty(), render("<enthusiastaff_founder_staff_mode>"));
         } finally {
             cleanup.run();
         }

@@ -2,7 +2,9 @@ package net.enthusia.staff.paper.punishment;
 
 import java.util.List;
 import java.util.Set;
+import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Material;
 
 /**
@@ -11,7 +13,7 @@ import org.bukkit.Material;
  */
 enum PunishmentGuiCategory {
     CHAT("chat", "Chat & Communication", "Chat abuse, harassment, language and spam",
-            Material.WRITABLE_BOOK, NamedTextColor.AQUA,
+            Material.WRITABLE_BOOK, StaffMessageStyle.THEME_COPPER,
             Set.of("chat", "spam", "language", "politics", "hate", "harassment")),
     GAMEPLAY("gameplay", "Cheating & Gameplay", "Unfair clients, exploits and disruption",
             Material.DIAMOND_SWORD, NamedTextColor.GOLD,
@@ -20,7 +22,7 @@ enum PunishmentGuiCategory {
             Material.SHIELD, NamedTextColor.RED,
             Set.of("safety", "privacy")),
     ACCOUNTS("accounts", "Accounts & Evasion", "Account misuse, evasion and impersonation",
-            Material.ENDER_EYE, NamedTextColor.LIGHT_PURPLE,
+            Material.ENDER_EYE, StaffMessageStyle.THEME_COPPER,
             Set.of("account", "evasion", "identity")),
     COMMUNITY("community", "Community & Conduct", "Advertising, reports and public conduct",
             Material.LECTERN, NamedTextColor.GREEN,
@@ -40,11 +42,11 @@ enum PunishmentGuiCategory {
     private final String title;
     private final String description;
     private final Material material;
-    private final NamedTextColor color;
+    private final TextColor color;
     private final Set<String> families;
 
     PunishmentGuiCategory(String id, String title, String description, Material material,
-            NamedTextColor color, Set<String> families) {
+            TextColor color, Set<String> families) {
         this.id = id;
         this.title = title;
         this.description = description;
@@ -57,7 +59,7 @@ enum PunishmentGuiCategory {
     String title() { return title; }
     String description() { return description; }
     Material material() { return material; }
-    NamedTextColor color() { return color; }
+    TextColor color() { return color; }
     Set<String> families() { return families; }
 
     boolean includes(String family) {

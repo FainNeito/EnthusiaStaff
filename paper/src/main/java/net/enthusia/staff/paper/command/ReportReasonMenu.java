@@ -8,6 +8,7 @@ import java.util.UUID;
 import net.enthusia.staff.domain.escalation.ReasonPolicy;
 import net.enthusia.staff.domain.ports.ReasonPolicyRepository;
 import net.enthusia.staff.domain.report.ReportReasonLabel;
+import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -53,7 +54,7 @@ final class ReportReasonMenu implements Listener {
                 .sorted(Comparator.comparing(ReasonPolicy::id))
                 .toList();
         if (available.isEmpty()) {
-            reporter.sendMessage(Component.text("No report reasons are currently available.", NamedTextColor.RED));
+            reporter.sendMessage(Component.text("No report reasons are currently available.", StaffMessageStyle.THEME_CRIMSON));
             return;
         }
         Map<String, List<ReasonPolicy>> grouped = new TreeMap<>();
@@ -72,9 +73,9 @@ final class ReportReasonMenu implements Listener {
         Holder holder = new Holder(reporter.getUniqueId(), target, category, ids, current);
         Component title = category == null
                 ? Component.text("Report ").color(NamedTextColor.DARK_RED)
-                        .append(Component.text(target, NamedTextColor.WHITE))
+                        .append(Component.text(target, StaffMessageStyle.THEME_CREAM))
                 : Component.text("Reason: ", NamedTextColor.DARK_RED)
-                        .append(Component.text(ReportReasonLabel.display(category), NamedTextColor.WHITE));
+                        .append(Component.text(ReportReasonLabel.display(category), StaffMessageStyle.THEME_CREAM));
         Inventory inventory = Bukkit.createInventory(holder, INVENTORY_SIZE, title);
         holder.attach(inventory);
         for (int index = 0; index < PAGE_SIZE && index + current * PAGE_SIZE < ids.size(); index++) {
@@ -84,37 +85,37 @@ final class ReportReasonMenu implements Listener {
                 inventory.setItem(index, item(categoryIcon(id), ReportReasonLabel.display(id),
                         List.of(
                                 Component.text(count + (count == 1 ? " available reason" : " available reasons"),
-                                        NamedTextColor.GRAY),
-                                Component.text("Click to choose a specific reason", NamedTextColor.YELLOW))));
+                                        StaffMessageStyle.THEME_MUTED),
+                                Component.text("Click to choose a specific reason", StaffMessageStyle.THEME_GOLD))));
             } else {
                 ReasonPolicy policy = policies.find(id).filter(ReasonPolicy::reportable).orElse(null);
                 if (policy == null) continue;
                 String suffix = id.startsWith(category + ".") ? id.substring(category.length() + 1) : id;
                 inventory.setItem(index, item(categoryIcon(category), ReportReasonLabel.display(suffix),
                         List.of(
-                                Component.text(policy.publicReason(), NamedTextColor.GRAY),
-                                Component.text("Click to choose this reason", NamedTextColor.YELLOW))));
+                                Component.text(policy.publicReason(), StaffMessageStyle.THEME_MUTED),
+                                Component.text("Click to choose this reason", StaffMessageStyle.THEME_GOLD))));
             }
         }
         ItemStack border = item(Material.GRAY_STAINED_GLASS_PANE, " ", List.of());
         for (int slot = PAGE_SIZE; slot < INVENTORY_SIZE; slot++) inventory.setItem(slot, border);
         inventory.setItem(40, item(Material.PLAYER_HEAD, "Reporting " + target, List.of(
                 Component.text(category == null ? "Select a category above" : "Choose a specific reason",
-                        NamedTextColor.WHITE),
-                Component.text("The target will not be notified", NamedTextColor.GRAY))));
+                        StaffMessageStyle.THEME_CREAM),
+                Component.text("The target will not be notified", StaffMessageStyle.THEME_MUTED))));
         inventory.setItem(41, item(Material.BOOK, "How to report", List.of(
-                Component.text("1. Choose category and reason", NamedTextColor.WHITE),
-                Component.text("2. Describe what happened in chat", NamedTextColor.WHITE),
-                Component.text("A report is sent only after step 2", NamedTextColor.YELLOW))));
+                Component.text("1. Choose category and reason", StaffMessageStyle.THEME_CREAM),
+                Component.text("2. Describe what happened in chat", StaffMessageStyle.THEME_CREAM),
+                Component.text("A report is sent only after step 2", StaffMessageStyle.THEME_GOLD))));
         inventory.setItem(48, item(Material.CLOCK, "Page " + (current + 1) + " / " + (maxPage + 1),
                 List.of(Component.text(ids.size() + (category == null ? " categories" : " reasons"),
-                        NamedTextColor.GRAY))));
+                        StaffMessageStyle.THEME_MUTED))));
         if (category != null) {
             inventory.setItem(46, item(Material.OAK_DOOR, "Back to Categories", List.of()));
         }
         if (current > 0) inventory.setItem(45, item(Material.ARROW, "Previous Page", List.of()));
         inventory.setItem(49, item(Material.BARRIER, "Cancel", List.of(
-                Component.text("No report has been submitted", NamedTextColor.GRAY))));
+                Component.text("No report has been submitted", StaffMessageStyle.THEME_MUTED))));
         if (current < maxPage) inventory.setItem(53, item(Material.ARROW, "Next Page", List.of()));
         reporter.openInventory(inventory);
     }
@@ -155,7 +156,7 @@ final class ReportReasonMenu implements Listener {
     private static ItemStack item(Material material, String name, List<Component> lore) {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
-        meta.displayName(Component.text(name, NamedTextColor.GOLD).decorate(TextDecoration.BOLD)
+        meta.displayName(Component.text(name, StaffMessageStyle.THEME_GOLD).decorate(TextDecoration.BOLD)
                 .decoration(TextDecoration.ITALIC, false));
         meta.lore(lore.stream().map(c -> c.decoration(TextDecoration.ITALIC, false)).toList());
         item.setItemMeta(meta);
@@ -198,7 +199,7 @@ final class ReportReasonMenu implements Listener {
             defer(reporter, holder, () -> {
                 reporter.closeInventory();
                 reporter.sendMessage(Component.text(
-                        "That report reason is no longer available.", NamedTextColor.RED));
+                        "That report reason is no longer available.", StaffMessageStyle.THEME_CRIMSON));
             });
             return;
         }

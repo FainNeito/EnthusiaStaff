@@ -24,9 +24,9 @@ class StaffStatePresentationTest {
     @Test
     void staffModeAlwaysShowsExplicitVanishOnState() {
         assertEquals(
-                Component.text("STAFF MODE", NamedTextColor.AQUA, TextDecoration.BOLD)
-                        .append(Component.text("  •  ", NamedTextColor.DARK_GRAY))
-                        .append(Component.text("VANISH ", NamedTextColor.GRAY))
+                Component.text("STAFF MODE", TextColor.color(0xF2B66D), TextDecoration.BOLD)
+                        .append(Component.text("  •  ", TextColor.color(0xBFAF97)))
+                        .append(Component.text("VANISH ", TextColor.color(0xBFAF97)))
                         .append(Component.text("ON", NamedTextColor.GREEN, TextDecoration.BOLD)),
                 StaffStatePresentation.indicator(true, true)
         );
@@ -35,10 +35,10 @@ class StaffStatePresentationTest {
     @Test
     void staffModeAlwaysShowsExplicitVanishOffState() {
         assertEquals(
-                Component.text("STAFF MODE", NamedTextColor.AQUA, TextDecoration.BOLD)
-                        .append(Component.text("  •  ", NamedTextColor.DARK_GRAY))
-                        .append(Component.text("VANISH ", NamedTextColor.GRAY))
-                        .append(Component.text("OFF", NamedTextColor.GOLD, TextDecoration.BOLD)),
+                Component.text("STAFF MODE", TextColor.color(0xF2B66D), TextDecoration.BOLD)
+                        .append(Component.text("  •  ", TextColor.color(0xBFAF97)))
+                        .append(Component.text("VANISH ", TextColor.color(0xBFAF97)))
+                        .append(Component.text("OFF", TextColor.color(0xFFCF1F), TextDecoration.BOLD)),
                 StaffStatePresentation.indicator(true, false)
         );
     }
@@ -46,8 +46,8 @@ class StaffStatePresentationTest {
     @Test
     void vanishOutsideStaffModeStillHasPersistentIndicator() {
         assertEquals(
-                Component.text("VANISH", NamedTextColor.AQUA, TextDecoration.BOLD)
-                        .append(Component.text("  ", NamedTextColor.DARK_GRAY))
+                Component.text("VANISH", TextColor.color(0xF2B66D), TextDecoration.BOLD)
+                        .append(Component.text("  ", TextColor.color(0xBFAF97)))
                         .append(Component.text("ON", NamedTextColor.GREEN, TextDecoration.BOLD)),
                 StaffStatePresentation.indicator(false, true)
         );

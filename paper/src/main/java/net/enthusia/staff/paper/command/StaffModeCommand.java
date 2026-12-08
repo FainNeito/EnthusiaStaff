@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
 import net.enthusia.staff.domain.OperationalMode;
+import net.enthusia.staff.domain.auth.StaffRank;
+import net.enthusia.staff.paper.auth.PaperStaffRankResolver;
 import net.enthusia.staff.paper.presentation.FrontierStaffPresentation;
 import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import net.enthusia.staff.paper.staff.StaffModeManager;
@@ -68,6 +70,11 @@ public final class StaffModeCommand implements CommandExecutor, TabCompleter {
         }
         if (!(sender instanceof Player player)) {
             sender.sendMessage(Component.text("Only a player can enter staff mode."));
+            return true;
+        }
+        StaffRank rank = PaperStaffRankResolver.resolve(player::hasPermission).orElse(null);
+        if (rank == StaffRank.HELPER && !recoveryRequested(arguments)) {
+            sendNotice(player, StaffMessageStyle.error("Helpers can use /punish without entering Staff Mode."));
             return true;
         }
         if (spectatorTabRequested(arguments)) {
@@ -158,6 +165,10 @@ public final class StaffModeCommand implements CommandExecutor, TabCompleter {
             String alias,
             String[] arguments
     ) {
+        if (sender instanceof Player player
+                && PaperStaffRankResolver.resolve(player::hasPermission).orElse(null) == StaffRank.HELPER) {
+            return List.of();
+        }
         if (arguments.length == SINGLE_ARGUMENT) {
             String prefix = arguments[0].toLowerCase(Locale.ROOT);
             return ENTRY_OPTIONS.stream()

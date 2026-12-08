@@ -240,7 +240,7 @@ public final class PunishmentRequestCommandHandler {
 
     private static Component summary(RequestView view) {
         PunishmentApprovalRequest request = view.request();
-        return Component.text(request.requestId() + " ", NamedTextColor.AQUA)
+        return Component.text(request.requestId() + " ", StaffMessageStyle.THEME_COPPER)
                 .append(Component.text(
                         view.targetName() + " | "
                                 + request.proposal().requester().displayName() + " | "

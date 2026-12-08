@@ -23,6 +23,7 @@ import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import net.enthusia.staff.paper.report.ChatContextBuffer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -142,12 +143,12 @@ class StaffChatCommandTest {
         assertTrue(command.onCommand(player(true, messages), null, STAFF_CHAT_LABEL, new String[0]));
         assertEquals(PLAYER_ID, toggledPlayer.get());
         assertEquals(List.of(
-                Component.text("STAFF CHAT", NamedTextColor.AQUA, TextDecoration.BOLD)
+                Component.text("STAFF CHAT", TextColor.color(0xF2B66D), TextDecoration.BOLD)
                         .append(Component.text("  •  ", NamedTextColor.DARK_GRAY))
                         .append(Component.text("Now speaking in ", NamedTextColor.GRAY))
                         .append(Component.text(STAFF_CHANNEL, NamedTextColor.GREEN, TextDecoration.BOLD))
                         .append(Component.text("  •  ", NamedTextColor.DARK_GRAY))
-                        .append(Component.text("/staffchat", NamedTextColor.AQUA))
+                        .append(Component.text("/staffchat", TextColor.color(0xF2B66D)))
                         .append(Component.text(" to switch again", NamedTextColor.GRAY))
         ), messages);
     }

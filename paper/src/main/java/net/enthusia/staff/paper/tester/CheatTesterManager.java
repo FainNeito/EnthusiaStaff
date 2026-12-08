@@ -321,7 +321,7 @@ public final class CheatTesterManager implements Listener, AutoCloseable {
             scheduleTimeout(session);
             runtime.message(session.staffId, Component.text(
                     "Started " + session.type.displayName() + " evidence probe for " + target.getName() + ".",
-                    NamedTextColor.AQUA
+                    StaffMessageStyle.THEME_COPPER
             ));
         } catch (RuntimeException exception) {
             plugin.getLogger().log(Level.WARNING, "Cheat tester probe start failed after durable journal commit", exception);

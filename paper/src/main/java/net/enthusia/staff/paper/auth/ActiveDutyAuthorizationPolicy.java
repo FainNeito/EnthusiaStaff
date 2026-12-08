@@ -42,6 +42,11 @@ public final class ActiveDutyAuthorizationPolicy implements AuthorizationPolicy 
         if (actor.rank() == StaffRank.SYSTEM || CONSOLE_ACTOR_ID.equals(actor.id())) {
             return true;
         }
+        if (actor.rank() == StaffRank.HELPER
+                && (action == ModerationAction.ISSUE_POLICY_SANCTION
+                    || action == ModerationAction.REQUEST_POLICY_SANCTION)) {
+            return true;
+        }
         return !staffModeRequired.getAsBoolean() || activeDuty.test(actor.id());
     }
 }

@@ -52,7 +52,7 @@ final class CheatTesterControlState {
             return false;
         }
         selections.put(staff.getUniqueId(), type);
-        staff.sendMessage(StaffMessageStyle.style(Component.text("Cheat Tester selected: " + type.displayName(), NamedTextColor.AQUA)));
+        staff.sendMessage(StaffMessageStyle.style(Component.text("Cheat Tester selected: " + type.displayName(), StaffMessageStyle.THEME_COPPER)));
         return true;
     }
 

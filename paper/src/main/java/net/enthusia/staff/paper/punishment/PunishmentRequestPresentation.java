@@ -10,7 +10,9 @@ import net.enthusia.staff.domain.application.PunishmentRequestStatus;
 import net.enthusia.staff.domain.player.PlayerNames;
 import net.enthusia.staff.domain.ports.PlayerDirectory;
 import net.enthusia.staff.domain.sanction.SanctionSpec;
+import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 
 public final class PunishmentRequestPresentation {
     private PunishmentRequestPresentation() {
@@ -42,12 +44,12 @@ public final class PunishmentRequestPresentation {
         };
     }
 
-    public static NamedTextColor statusColor(PunishmentRequestStatus status) {
+    public static TextColor statusColor(PunishmentRequestStatus status) {
         if (status == null) {
             return NamedTextColor.GRAY;
         }
         return switch (status) {
-            case PENDING -> NamedTextColor.AQUA;
+            case PENDING -> StaffMessageStyle.THEME_COPPER;
             case APPROVED, FULFILLED_EXTERNALLY -> NamedTextColor.GREEN;
             case DENIED -> NamedTextColor.YELLOW;
             case EXPIRED -> NamedTextColor.RED;

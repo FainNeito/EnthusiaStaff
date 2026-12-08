@@ -538,7 +538,7 @@ public final class PunishmentCommand implements CommandExecutor, TabCompleter {
         send(sender, Component.text(
                 "Review the frozen outcome, then run /punish confirm " + draft.draftId()
                         + ". Required approvals are submitted durably instead of applied directly.",
-                NamedTextColor.AQUA
+                StaffMessageStyle.THEME_COPPER
         ));
     }
 
@@ -556,7 +556,7 @@ public final class PunishmentCommand implements CommandExecutor, TabCompleter {
                 "Policy version: " + draft.expectation().configurationVersion() + " | expires: " + draft.expiresAt(),
                 NamedTextColor.GRAY
         ));
-        send(sender, Component.text("Confirm with /punish confirm " + draft.draftId(), NamedTextColor.AQUA));
+        send(sender, Component.text("Confirm with /punish confirm " + draft.draftId(), StaffMessageStyle.THEME_COPPER));
     }
 
     private void sendConfirmation(CommandSender sender, PunishmentDraftConfirmation result) {

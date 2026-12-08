@@ -33,8 +33,12 @@ record StaffTabPresence(Map<UUID, StaffRank> vanished, Set<UUID> staffMode) {
         return vanished.containsKey(target) || staffMode.contains(target);
     }
 
+    boolean founderCanSeeStaffMode(StaffRank viewerRank, UUID target) {
+        return viewerRank == StaffRank.FOUNDER && staffMode.contains(target);
+    }
+
     String marker(UUID target) {
-        return (staffMode.contains(target) ? "<gold>[STAFF]</gold> " : "")
-                + (vanished.containsKey(target) ? "<aqua>[V]</aqua> " : "");
+        return (staffMode.contains(target) ? "<#ffcf1f>[SM]</#ffcf1f> " : "")
+                + (vanished.containsKey(target) ? "<#f2b66d>[V]</#f2b66d> " : "");
     }
 }

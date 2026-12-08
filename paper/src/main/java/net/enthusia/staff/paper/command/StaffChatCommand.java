@@ -77,12 +77,12 @@ public final class StaffChatCommand implements CommandExecutor {
                     .append(Component.text("/staffchat", FrontierStaffPresentation.GOLD))
                     .append(Component.text(" to switch again")));
         }
-        return Component.text("STAFF CHAT", NamedTextColor.AQUA, TextDecoration.BOLD)
+        return Component.text("STAFF CHAT", StaffMessageStyle.THEME_COPPER, TextDecoration.BOLD)
                 .append(Component.text("  •  ", NamedTextColor.DARK_GRAY))
                 .append(Component.text("Now speaking in ", NamedTextColor.GRAY))
                 .append(Component.text(channel, NamedTextColor.GREEN, TextDecoration.BOLD))
                 .append(Component.text("  •  ", NamedTextColor.DARK_GRAY))
-                .append(Component.text("/staffchat", NamedTextColor.AQUA))
+                .append(Component.text("/staffchat", StaffMessageStyle.THEME_COPPER))
                 .append(Component.text(" to switch again", NamedTextColor.GRAY));
     }
 

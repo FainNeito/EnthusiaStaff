@@ -316,7 +316,7 @@ public final class PunishmentRequestGuiController implements Listener {
         player.closeInventory();
         String command = "/punish deny " + denial.lease().request().requestId() + " ";
         player.sendMessage(StaffMessageStyle.style(Component.text("Custom denial reason required. ", NamedTextColor.YELLOW)
-                .append(Component.text("Click to prepare the command", NamedTextColor.AQUA)
+                .append(Component.text("Click to prepare the command", StaffMessageStyle.THEME_COPPER)
                         .clickEvent(ClickEvent.suggestCommand(command)))));
     }
 

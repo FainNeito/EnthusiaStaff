@@ -45,7 +45,7 @@ class StaffTabPresenceTest {
         assertFalse(presence.canSee(viewer, StaffRank.MOD, target, StaffRank.FOUNDER));
         assertFalse(presence.canSee(viewer, StaffRank.MOD, target, null));
         assertTrue(presence.canSee(target, null, target, null));
-        assertEquals("<gold>[STAFF]</gold> <aqua>[V]</aqua> ", presence.marker(target));
+        assertEquals("<#ffcf1f>[SM]</#ffcf1f> <#f2b66d>[V]</#f2b66d> ", presence.marker(target));
     }
 
     @Test
