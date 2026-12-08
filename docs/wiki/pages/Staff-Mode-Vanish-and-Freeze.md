@@ -55,6 +55,10 @@ Fresh Staff Mode entry resolves visibility in this order: explicit command overr
 
 Mod, Developer, Admin, and Founder require an active Staff Mode session for normal vanish unless an explicitly unrestricted identity path applies. Helper has no full-vanish authority. Leaving Staff Mode disables the live vanish state but preserves the staff member's last intentional vanish preference for a later vanish-capable rank.
 
+Use the Staff Chat tool or `/staffchat` to switch between the staff channel and your regular RoseChat channel. A public message you intentionally send can be seen by that channel's members while you are vanished. Plain-text replies to moderation GUI prompts are intercepted before public chat and Discord relay, including punishment reasons, private notes and case searches.
+
+DiscordSRV hides real joins, quits and advancement announcements while you are vanished. Turning vanish on while visible uses the configured Discord leave announcement once. This also applies when Staff Mode enables vanish. Reconnecting while already vanished is silent.
+
 ### Before entering
 
 - Finish or leave normal combat first.

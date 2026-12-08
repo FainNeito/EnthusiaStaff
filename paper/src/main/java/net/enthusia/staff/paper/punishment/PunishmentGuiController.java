@@ -56,12 +56,14 @@ import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Cancellable;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
@@ -298,21 +300,34 @@ public final class PunishmentGuiController implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST)
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onChat(AsyncChatEvent event) {
-        Player viewer = event.getPlayer();
+        captureChatInput(event.getPlayer(), event,
+                () -> PlainTextComponentSerializer.plainText().serialize(event.originalMessage()),
+                () -> event.message(Component.empty()));
+    }
+
+    @SuppressWarnings("deprecation")
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onLegacyChat(AsyncPlayerChatEvent event) {
+        captureChatInput(event.getPlayer(), event, event::getMessage, () -> event.setMessage(""));
+    }
+
+    private void captureChatInput(Player viewer, Cancellable event, Supplier<String> text, Runnable redact) {
         NoteCapture capture = noteCaptures.remove(viewer.getUniqueId());
         if (capture == null) {
             SearchCapture search = searchCaptures.remove(viewer.getUniqueId());
             if (search != null) {
                 event.setCancelled(true);
-                String query = PlainTextComponentSerializer.plainText().serialize(event.message());
+                String query = text.get();
+                redact.run();
                 onEntity(viewer, () -> finishSearch(viewer, search, query));
             }
             return;
         }
         event.setCancelled(true);
-        String note = PlainTextComponentSerializer.plainText().serialize(event.message()).trim();
+        String note = text.get().trim();
+        redact.run();
         onEntity(viewer, () -> {
             if (note.equalsIgnoreCase("cancel")) {
                 openState(viewer, capture.review());
