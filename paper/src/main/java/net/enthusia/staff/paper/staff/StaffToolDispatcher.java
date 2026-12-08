@@ -493,21 +493,21 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
             sender.sendMessage(StaffMessageStyle.style("Staff tools require an in-game staff session."));
             return true;
         }
-        if (command.getName().equalsIgnoreCase("follow")) {
-            if (arguments.length == 1) {
-                handlePlayerCommand(player, "stafftools", new String[]{"follow", arguments[0]});
-            } else {
-                player.sendMessage(StaffMessageStyle.usage("Usage: /" + label + " <player>"));
-            }
-        } else {
-            handlePlayerCommand(player, label, arguments);
-        }
+        handlePlayerCommand(player, label, arguments, command.getName().equalsIgnoreCase("follow"));
         return true;
     }
 
-    private void handlePlayerCommand(Player player, String label, String[] arguments) {
+    private void handlePlayerCommand(Player player, String label, String[] arguments, boolean standaloneFollow) {
         if (!staffMode.authorityActiveOrUnrestricted(player.getUniqueId())) {
             player.sendMessage(StaffMessageStyle.style(Component.text("Enter staff mode before using /" + label + '.')));
+            return;
+        }
+        if (standaloneFollow) {
+            if (arguments.length == ACTION_ARGUMENTS) {
+                beginNamedFollowOrSpectate(player.getUniqueId(), arguments[0], true);
+            } else {
+                player.sendMessage(StaffMessageStyle.usage("Usage: /" + label + " <player>"));
+            }
             return;
         }
         if (arguments.length == NO_ARGUMENTS) {
