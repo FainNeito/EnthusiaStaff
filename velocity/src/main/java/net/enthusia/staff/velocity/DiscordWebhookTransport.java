@@ -170,8 +170,9 @@ interface DiscordWebhookTransport {
         }
 
         private static void buildPunishmentEmbed(ObjectNode embed, String[] lines) {
-            embed.put("title", punishmentTitle(lines[0]));
-            embed.put("color", punishmentColor(lines[0]));
+            String eventType = lines[0];
+            embed.put("title", punishmentTitle(eventType));
+            embed.put("color", punishmentColor(eventType));
             embed.putObject("footer").put("text", "Enthusia • In-game punishments");
             var fields = embed.putArray("fields");
             for (int index = 1; index < lines.length; index++) {
@@ -180,23 +181,31 @@ interface DiscordWebhookTransport {
                     continue;
                 }
                 String value = lines[index].substring(separator + 1);
-                addPunishmentValue(embed, fields, lines[index].substring(0, separator), value);
+                addPunishmentValue(embed, fields, lines[index].substring(0, separator), value, eventType);
             }
         }
 
-        private static void addPunishmentValue(ObjectNode embed, ArrayNode fields, String name, String value) {
+        private static void addPunishmentValue(ObjectNode embed, ArrayNode fields, String name, String value, String eventType) {
             switch (name) {
                 case "player" -> embed.putObject("author").put(FIELD_NAME, value);
                 case "reason" -> embed.put("description", value);
                 case "outcome" -> fields.addObject()
                         .put(FIELD_NAME, "Outcome").put("value", value).put(INLINE_FIELD, true);
                 case "actor" -> fields.addObject()
-                        .put(FIELD_NAME, "Staff").put("value", value).put(INLINE_FIELD, true);
+                        .put(FIELD_NAME, punishmentStaffLabel(eventType)).put("value", value).put(INLINE_FIELD, true);
                 case "ends" -> addExpirationField(fields, value);
                 case "avatarId" -> addPlayerAvatar(embed, value);
                 case "when" -> addEventTimestamp(embed, value);
                 default -> { }
             }
+        }
+
+        private static String punishmentStaffLabel(String eventType) {
+            return switch (eventType) {
+                case "PUNISHMENT_CREATED" -> "Issued by";
+                case "PUNISHMENT_REQUEST_SUBMITTED" -> "Submitted by";
+                default -> "Staff";
+            };
         }
 
         private static String punishmentTitle(String eventType) {

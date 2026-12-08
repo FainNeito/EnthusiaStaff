@@ -108,11 +108,19 @@ final class DiscordWebhookTransportTest {
         assertEquals("Alex", embed.path("author").path("name").asText());
         assertEquals("Damaging builds", embed.path("description").asText());
         assertEquals(2, embed.path("fields").size());
+        assertEquals("Issued by", embed.path("fields").get(1).path("name").asText());
+        assertEquals("Moderator (Admin)", embed.path("fields").get(1).path("value").asText());
         assertEquals("Network ban (7 days)", embed.path("fields").get(0).path("value").asText());
         assertEquals("https://mc-heads.net/avatar/8667ba71b85a4004af54457a9734eed7/64",
                 embed.path("thumbnail").path("url").asText());
         assertEquals("2026-08-10T00:00:00Z", embed.path("timestamp").asText());
         assertFalse(sent.get().contains("hidden-id"));
+
+        assertTrue(transport.send(route, "PUNISHMENT_REQUEST_SUBMITTED\nplayer=Alex"
+                + "\nreason=Damaging builds\nactor=ExampleHelper (Helper)").success());
+        JsonNode requested = new ObjectMapper().readTree(sent.get()).path("embeds").get(0);
+        assertEquals("Submitted by", requested.path("fields").get(0).path("name").asText());
+        assertEquals("ExampleHelper (Helper)", requested.path("fields").get(0).path("value").asText());
 
         assertTrue(transport.send(route, "SANCTION_CHANGED\nplayer=Alex\noutcome=Reduce Duration"
                 + "\nends=2026-08-11T00:00:00Z\navatarId=https://untrusted.example/player.png").success());
