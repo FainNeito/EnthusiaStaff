@@ -42,7 +42,7 @@ final class VanishGameModePolicy {
             return true;
         }
         if (rank == StaffRank.MOD || rank == StaffRank.DEVELOPER) {
-            return mode == GameMode.SURVIVAL;
+            return mode == GameMode.SURVIVAL || mode == GameMode.SPECTATOR;
         }
         return rank == StaffRank.HELPER && (mode == GameMode.SURVIVAL || mode == GameMode.SPECTATOR);
     }

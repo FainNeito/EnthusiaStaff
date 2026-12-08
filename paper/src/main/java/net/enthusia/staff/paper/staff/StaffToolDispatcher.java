@@ -240,6 +240,10 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
     }
 
     private void dispatch(Player player, StaffToolDefinition tool, UUID targetId) {
+        dispatch(player, tool, targetId, false);
+    }
+
+    private void dispatch(Player player, StaffToolDefinition tool, UUID targetId, boolean cameraFollow) {
         if (!hasToolAuthority(player, tool) || !hasValidTarget(player, tool, targetId)) {
             return;
         }
@@ -251,7 +255,11 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
             player.sendMessage(StaffMessageStyle.style(Component.text("That staff tool is unavailable on this runtime.", NamedTextColor.RED)));
             return;
         }
-        action.execute(player, targetId);
+        if (cameraFollow) {
+            spectateFlow.beginFollow(player, targetId);
+        } else {
+            action.execute(player, targetId);
+        }
         auditToolInvocation(player, tool, targetId != null);
     }
 
@@ -456,14 +464,14 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
         return "enthusiastaff:" + commandLine;
     }
 
-    private void beginNamedFollowOrSpectate(UUID actorId, String targetName) {
+    private void beginNamedFollowOrSpectate(UUID actorId, String targetName, boolean cameraFollow) {
         plugin.getServer().getGlobalRegionScheduler().execute(plugin, () -> {
             UUID targetId = findOnlinePlayerId(targetName);
             if (targetId == null) {
                 message(actorId, "That player is not online on this backend.");
                 return;
             }
-            onEntity(actorId, actor -> dispatch(actor, StaffToolDefinition.SPECTATE, targetId));
+            onEntity(actorId, actor -> dispatch(actor, StaffToolDefinition.SPECTATE, targetId, cameraFollow));
         });
     }
 
@@ -485,7 +493,15 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
             sender.sendMessage(StaffMessageStyle.style("Staff tools require an in-game staff session."));
             return true;
         }
-        handlePlayerCommand(player, label, arguments);
+        if (command.getName().equalsIgnoreCase("follow")) {
+            if (arguments.length == 1) {
+                handlePlayerCommand(player, "stafftools", new String[]{"follow", arguments[0]});
+            } else {
+                player.sendMessage(StaffMessageStyle.usage("Usage: /" + label + " <player>"));
+            }
+        } else {
+            handlePlayerCommand(player, label, arguments);
+        }
         return true;
     }
 
@@ -521,7 +537,7 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
             return;
         }
         if (isFollowCommand(arguments)) {
-            beginNamedFollowOrSpectate(player.getUniqueId(), arguments[1]);
+            beginNamedFollowOrSpectate(player.getUniqueId(), arguments[1], arguments[0].equalsIgnoreCase("follow"));
             return;
         }
         if (arguments.length == TARGET_ARGUMENTS && arguments[0].equalsIgnoreCase("flyspeed")) {
@@ -529,7 +545,7 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
             return;
         }
         player.sendMessage(StaffMessageStyle.style(Component.text(
-                "Usage: /" + label + " [help | random | launch | spectator | spectate <player> | flyspeed <1-10>]"
+                "Usage: /" + label + " [help | random | launch | spectator | follow <player> | spectate <player> | flyspeed <1-10>]"
         )));
     }
 

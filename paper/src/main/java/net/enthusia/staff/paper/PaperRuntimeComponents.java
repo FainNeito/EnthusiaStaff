@@ -485,6 +485,8 @@ record PaperRuntimeComponents(
         );
         command.setExecutor(dispatcher);
         command.setTabCompleter(dispatcher);
+        java.util.Objects.requireNonNull(plugin.getCommand("follow"), "follow command is missing from plugin.yml")
+                .setExecutor(dispatcher);
         return dispatcher;
     }
 

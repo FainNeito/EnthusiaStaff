@@ -38,7 +38,7 @@ public final class StaffDutyCommandGate implements Listener {
             "removepunishment", "unban", "unmute", "removewarning", "unwarn",
             "reports", "aireview", "inspect", "invsee", "endersee",
             "alts", "alt", "client", "freeze", "unfreeze",
-            "case", "fakebase", "cheattester", "stafftools", "staffwho");
+            "case", "fakebase", "cheattester", "stafftools", "follow", "staffwho");
 
     /** The one command that may be exempted from the duty gate by permission. */
     private static final String PUNISH_COMMAND = "punish";

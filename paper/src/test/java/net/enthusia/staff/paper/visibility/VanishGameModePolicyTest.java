@@ -16,8 +16,8 @@ class VanishGameModePolicyTest {
                 VanishGameModePolicy.reconcile(StaffRank.HELPER, GameMode.SURVIVAL, true));
         for (StaffRank rank : new StaffRank[]{StaffRank.MOD, StaffRank.DEVELOPER}) {
             assertTrue(VanishGameModePolicy.allows(rank, GameMode.SURVIVAL, true));
-            assertFalse(VanishGameModePolicy.allows(rank, GameMode.SPECTATOR, true));
-            assertEquals(GameMode.SURVIVAL,
+            assertTrue(VanishGameModePolicy.allows(rank, GameMode.SPECTATOR, true));
+            assertEquals(GameMode.SPECTATOR,
                     VanishGameModePolicy.reconcile(rank, GameMode.SPECTATOR, true));
             assertEquals(GameMode.SURVIVAL,
                     VanishGameModePolicy.reconcile(rank, GameMode.CREATIVE, true));

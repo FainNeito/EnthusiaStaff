@@ -22,6 +22,7 @@ public final class PlayerArgumentRoutes {
             Map.entry("mute", PUNISH_PERMISSION), Map.entry("warn", PUNISH_PERMISSION),
             Map.entry("kick", PUNISH_PERMISSION), Map.entry("ipban", "enthusiastaff.punish.ip"),
             Map.entry("history", "enthusiastaff.history.view"), Map.entry("client", "enthusiastaff.client"),
+            Map.entry("follow", "enthusiastaff.stafftools.spectate"),
             Map.entry("inspect", "enthusiastaff.inspect"), Map.entry("invsee", INVENTORY_PERMISSION),
             Map.entry("endersee", INVENTORY_PERMISSION), Map.entry("freeze", FREEZE_PERMISSION),
             Map.entry("unfreeze", FREEZE_PERMISSION), Map.entry("report", ""),

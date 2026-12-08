@@ -106,9 +106,13 @@ commands:
     usage: /staffinv
     aliases: [staffinventory]
     permission: enthusiastaff.staffmode
+  follow:
+    description: Follow a player through their Spectator camera
+    usage: /follow <player>
+    permission: enthusiastaff.stafftools.spectate
   stafftools:
     description: Use the staff-mode operational tool menu and text fallbacks
-    usage: /stafftools [help | random | launch | spectate <player> | flyspeed <1-10>]
+    usage: /stafftools [help | random | launch | follow <player> | spectate <player> | flyspeed <1-10>]
     permission: enthusiastaff.stafftools.menu
   cheattester:
     description: Configure and run bounded evidence-only cheat tester probes and virtual fake bases

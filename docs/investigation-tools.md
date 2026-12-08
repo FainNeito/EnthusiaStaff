@@ -10,6 +10,10 @@ The compass and `/stafftools random` use the same patrol rotation. By default, `
 
 `/inspect <player>` displays latest left/right click, crouch, successful block-place and block-break observations with `enthusiastaff.inspect.activity`. Records are local to this backend/session, bounded to 10,000 players, and removed on quit and shutdown. Movement supports idle filtering but is not listed as a cheating signal. Clicks represent observed input, including Bukkit's pre-cancelled air interactions; cancelled block mutations are not recorded.
 
+## First-person follow
+
+Use `/follow <player>` or `/stafftools follow <player>` in Staff Mode to enter Spectator and attach your camera to that player. Sneak to detach and return to the game mode you were using. Follow respects the same target protections as the Spectate tool.
+
 ## Durable flags and notes
 
 All new permissions default to false and require explicit grants plus an explicit staff rank. Flag edits require ACTIVE mode.
