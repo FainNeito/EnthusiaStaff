@@ -50,6 +50,7 @@ class PunishmentRequestLifecycleNotificationsIntegrationTest extends PunishmentR
             assertEquals(1, directDeliveryCount(request.requestId()));
             assertEquals(1, eventCount(request.requestId(), "SUBMITTED"));
             assertEquals(1, discordCount(request.requestId(), "PUNISHMENT_REQUEST_SUBMITTED"));
+            assertDiscordSubmitter(request);
             assertReviewerIntent(request, "MOD", "PUBLIC", DEVELOPER.id());
 
             PunishmentRequestResult.Submitted replay = assertInstanceOf(
@@ -376,6 +377,24 @@ class PunishmentRequestLifecycleNotificationsIntegrationTest extends PunishmentR
                      """)) {
             statement.setBytes(1, uuidBytes(requestId));
             return count(statement);
+        }
+    }
+
+    private static void assertDiscordSubmitter(PunishmentApprovalRequest request) throws SQLException {
+        try (Connection connection = connection();
+             PreparedStatement statement = connection.prepareStatement("""
+                     SELECT JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.requesterName')),
+                            JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.requesterRank'))
+                     FROM discord_outbox
+                     WHERE idempotency_key LIKE ? AND event_type = 'PUNISHMENT_REQUEST_SUBMITTED'
+                     """)) {
+            statement.setString(1, "punishment-request:" + request.requestId() + ":%");
+            try (ResultSet result = statement.executeQuery()) {
+                assertTrue(result.next());
+                assertEquals(request.proposal().requester().displayName(), result.getString(1));
+                assertEquals(request.proposal().requester().rank().name(), result.getString(2));
+                assertFalse(result.next());
+            }
         }
     }
 
