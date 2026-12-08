@@ -379,7 +379,7 @@ public final class ReportGuiController implements Listener {
                     return;
                 }
                 ReportStateChangeResult.Rejected rejected = (ReportStateChangeResult.Rejected) result;
-                showResult(viewer, state, gui, fresh, rejected.code() + ": " + rejected.message());
+                showResult(viewer, state, gui, fresh, rejected.message());
             } finally {
                 confirmations.remove(actorId);
             }

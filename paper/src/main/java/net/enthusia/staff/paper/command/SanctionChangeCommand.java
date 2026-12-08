@@ -245,7 +245,7 @@ public final class SanctionChangeCommand implements CommandExecutor, TabComplete
                     + applied.affectedSanctions() + '.');
         } else {
             SanctionChangeResult.Rejected rejected = (SanctionChangeResult.Rejected) result;
-            send(sender, rejected.code() + ": " + rejected.message());
+            send(sender, rejected.message());
         }
     }
 

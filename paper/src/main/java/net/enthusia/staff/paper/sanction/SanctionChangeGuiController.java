@@ -442,7 +442,7 @@ public final class SanctionChangeGuiController implements Listener {
                     return;
                 }
                 SanctionChangeResult.Rejected rejected = (SanctionChangeResult.Rejected) result;
-                message(viewer, rejected.code() + ": " + rejected.message());
+                message(viewer, rejected.message());
             } finally {
                 confirmations.remove(viewer.getUniqueId());
             }

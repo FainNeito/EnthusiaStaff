@@ -279,7 +279,7 @@ public final class ReportCommand implements CommandExecutor, TabCompleter, Liste
             return;
         }
         ReportSubmissionResult.Rejected rejected = (ReportSubmissionResult.Rejected) result;
-        send(sender, rejected.code() + ": " + rejected.message());
+        send(sender, rejected.message());
     }
 
     private void submit(CommandSender sender, Runnable action) {
