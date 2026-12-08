@@ -159,6 +159,9 @@ commands:
     description: Remove this Minecraft account's current Discord link after confirmation
     usage: /unlink CONFIRM
 permissions:
+  rosechat.channel.staff:
+    description: Access the private RoseChat staff channel
+    default: false
   enthusiastaff.investigation.view:
     description: View active player investigation flags
     default: false
@@ -306,14 +309,29 @@ permissions:
     default: false
   enthusiastaff.identity.helper:
     default: false
+    children:
+      enthusiastaff.staffchat: true
+      rosechat.channel.staff: true
   enthusiastaff.identity.mod:
     default: false
+    children:
+      enthusiastaff.staffchat: true
+      rosechat.channel.staff: true
   enthusiastaff.identity.admin:
     default: false
+    children:
+      enthusiastaff.staffchat: true
+      rosechat.channel.staff: true
   enthusiastaff.identity.owner:
     default: false
+    children:
+      enthusiastaff.staffchat: true
+      rosechat.channel.staff: true
   enthusiastaff.identity.developer:
     default: false
+    children:
+      enthusiastaff.staffchat: true
+      rosechat.channel.staff: true
   enthusiastaff.rank.helper:
     default: false
     children:

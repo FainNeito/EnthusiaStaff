@@ -204,22 +204,22 @@ class PaperConfigurationLoaderTest {
     }
 
     @Test
-    void staffModeRequirementsDefaultToOnAndCanBeConfiguredIndependently() throws IOException {
+    void punishmentRequiresStaffModeOnlyWhenConfiguredAndReportChangesDefaultToOn() throws IOException {
         ModerationFeatureSettings defaults = load(validConfiguration()).moderationFeatures();
-        ModerationFeatureSettings punishmentsOffDuty = load(validConfiguration() + """
+        ModerationFeatureSettings punishmentsOnDuty = load(validConfiguration() + """
                 moderation-duty:
-                  require-staff-mode-for-punishments: false
+                  require-staff-mode-for-punishments: true
                 """).moderationFeatures();
         ModerationFeatureSettings reportsOffDuty = load(validConfiguration() + """
                 moderation-duty:
                   require-staff-mode-for-report-changes: false
                 """).moderationFeatures();
 
-        assertTrue(defaults.requireStaffModeForPunishments());
+        assertFalse(defaults.requireStaffModeForPunishments());
         assertTrue(defaults.requireStaffModeForReportChanges());
-        assertFalse(punishmentsOffDuty.requireStaffModeForPunishments());
-        assertTrue(punishmentsOffDuty.requireStaffModeForReportChanges());
-        assertTrue(reportsOffDuty.requireStaffModeForPunishments());
+        assertTrue(punishmentsOnDuty.requireStaffModeForPunishments());
+        assertTrue(punishmentsOnDuty.requireStaffModeForReportChanges());
+        assertFalse(reportsOffDuty.requireStaffModeForPunishments());
         assertFalse(reportsOffDuty.requireStaffModeForReportChanges());
     }
 

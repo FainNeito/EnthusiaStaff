@@ -155,7 +155,8 @@ final class AllFeatureSurfaceContractTest {
         permissions.properties().forEach(entry -> {
             String permission = entry.getKey();
             JsonNode definition = entry.getValue();
-            assertTrue(permission.startsWith("enthusiastaff."), permission);
+            assertTrue(permission.startsWith("enthusiastaff.") || permission.equals("rosechat.channel.staff"),
+                    permission);
             assertTrue(definition.has("default"), permission + " has no explicit default");
             JsonNode defaultValue = definition.get("default");
             assertTrue(defaultValue.isBoolean(), permission + " default must be literal boolean false");

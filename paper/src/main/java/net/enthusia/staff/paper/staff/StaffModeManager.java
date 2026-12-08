@@ -1747,7 +1747,30 @@ public final class StaffModeManager implements Listener {
                 StaffModeRankReconciliationPolicy.decide(cachedRank, liveRank);
         if (action != StaffModeRankReconciliationPolicy.Action.NONE) {
             beginRankReconciliation(playerId, action);
+        } else if (liveRank != null && liveRank.canUseStaffMode()
+                && player.getGameMode() == GameMode.SURVIVAL && !player.getAllowFlight()) {
+            // Other join, world, or gamemode listeners can clear survival flight after profile application.
+            // Leave staff who deliberately landed alone while they still have the ability to fly.
+            player.setAllowFlight(true);
+            if (!player.isFlying()) {
+                player.setFlying(true);
+            }
         }
+    }
+
+    boolean toggleSpectator(Player player) {
+        if (!authorityActive(player.getUniqueId()) || !authorizedForTool(player, StaffToolDefinition.SPECTATE)
+                || !player.hasPermission(StaffToolDefinition.SPECTATE.permission())) {
+            return false;
+        }
+        GameMode target = player.getGameMode() == GameMode.SPECTATOR ? GameMode.SURVIVAL : GameMode.SPECTATOR;
+        player.setGameMode(target);
+        if (player.getGameMode() != target) {
+            return false;
+        }
+        player.setAllowFlight(true);
+        player.setFlying(true);
+        return true;
     }
 
     private void beginRankReconciliation(

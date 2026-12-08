@@ -50,12 +50,14 @@ The existing coordinator validates a candidate before publication, rejects resta
 
 ## Staff Mode for in-game moderation
 
-Both settings in the `config.yml` `moderation-duty` section default to `true`, including when the section is absent. They can be changed independently and take effect after a successful `/estaff config reload`.
+In the `config.yml` `moderation-duty` section, punishments default to off-duty access and report changes default to requiring Staff Mode. Explicit settings on an existing server still apply. The settings take effect after a successful `/estaff config reload`.
 
 - `require-staff-mode-for-punishments` controls the in-game punishment workflow, including `/punish`, direct punishment aliases, and approval requests and decisions in commands and menus.
 - `require-staff-mode-for-report-changes` controls staff report changes made through `/reports` or its menu, such as claiming, routing for review, and closing a report.
 
-Set a requirement to `false` to allow that workflow outside Staff Mode. Staff still need the normal rank and permissions. If the server grants those permissions only in a LuckPerms duty context, grant the intended command permissions outside that context as well. Helpers can submit their configured punishment requests without Staff Mode regardless of the punishment setting. Requests still require approval, and Helpers cannot apply or approve bans. Sanction changes and removals, web and Discord actions, and Staff Mode tools keep their existing requirements.
+Set a requirement to `false` to allow that workflow outside Staff Mode. Staff still need the normal rank and permissions. Helpers can open `/punish` off duty and directly apply configured kicks, temporary mutes, and temporary reputation restrictions. Permanent or custom sanctions and other Helper proposals require approval. Helpers cannot apply or approve bans. Sanction changes and removals, web and Discord actions, and Staff Mode tools keep their existing requirements.
+
+Permanent staff identities grant `/staffchat` and access to the private RoseChat `staff` channel. Staff joins, departures, and backend switches are shown to staff on the affected backends. The SMP backend also sends a `StaffChat` embed through DiscordSRV when it has a dedicated `staff` channel mapping. A missing or shared mapping suppresses Discord delivery.
 
 ## Message configuration
 

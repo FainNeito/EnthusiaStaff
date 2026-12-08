@@ -145,6 +145,8 @@ public final class EnthusiaStaffVelocityPlugin {
     private final VelocitySecurityEventDispatcher securityEventDispatcher;
     private final VelocityNetworkVerifier networkVerifier;
     private final ObjectMapper json = new ObjectMapper();
+    private final java.util.concurrent.ConcurrentMap<UUID, String> staffPresenceBackends =
+            new java.util.concurrent.ConcurrentHashMap<>();
     private final java.util.concurrent.ConcurrentHashMap<UUID, CompletableFuture<Void>> presenceUpdates =
             new java.util.concurrent.ConcurrentHashMap<>();
     private final StaffModeReconnectCoordinator staffReconnects = new StaffModeReconnectCoordinator();
@@ -384,6 +386,7 @@ public final class EnthusiaStaffVelocityPlugin {
             return;
         }
         String backend = event.getPlayer().getCurrentServer().orElseThrow().getServerInfo().getName();
+        announceStaffArrival(event, backend);
         enqueuePresence(event.getPlayer().getUniqueId(), () -> directory.recordSeen(
                 event.getPlayer().getUniqueId(),
                 event.getPlayer().getUsername(),
@@ -396,6 +399,10 @@ public final class EnthusiaStaffVelocityPlugin {
     @Subscribe
     public void onDisconnect(DisconnectEvent event) {
         staffReconnects.disconnected(event.getPlayer().getUniqueId());
+        String previousStaffBackend = staffPresenceBackends.remove(event.getPlayer().getUniqueId());
+        if (previousStaffBackend != null) {
+            relayStaffPresence(event.getPlayer().getUsername(), previousStaffBackend, null);
+        }
         // Drop any cached transfer snapshot: a disconnect mid-transfer must not leak state
         // into a later, unrelated transfer.
         transferSnapshots.evict(event.getPlayer().getUniqueId());
@@ -412,6 +419,50 @@ public final class EnthusiaStaffVelocityPlugin {
                 currentServer,
                 Clock.systemUTC().instant()
         ));
+    }
+
+    private void announceStaffArrival(ServerPostConnectEvent event, String backend) {
+        Player player = event.getPlayer();
+        if (!VelocityStaffDutyContext.hasStaffIdentity(player)) {
+            staffPresenceBackends.remove(player.getUniqueId());
+            return;
+        }
+        String destination = backend.toUpperCase(java.util.Locale.ROOT);
+        String previous = staffPresenceBackends.put(player.getUniqueId(), destination);
+        if (previous == null && event.getPreviousServer() != null) {
+            previous = event.getPreviousServer().getServerInfo().getName().toUpperCase(java.util.Locale.ROOT);
+        }
+        if (!destination.equals(previous)) {
+            relayStaffPresence(player.getUsername(), previous, destination);
+        }
+    }
+
+    private void relayStaffPresence(String player, String from, String to) {
+        PersistentChannelServer channel = channelServer;
+        if (channel == null || shuttingDown.get()) {
+            return;
+        }
+        String discordBackend = net.enthusia.staff.protocol.StaffPresenceNotice.DISCORD_BACKEND;
+        for (String backend : channel.connectedServers()) {
+            boolean inGame = backend.equalsIgnoreCase(from) || backend.equalsIgnoreCase(to);
+            boolean discord = backend.equalsIgnoreCase(discordBackend);
+            if (inGame || discord) {
+                sendStaffPresence(channel, player, from, to, backend, inGame, discord);
+            }
+        }
+    }
+
+    private void sendStaffPresence(PersistentChannelServer channel, String player, String from, String to,
+            String backend, boolean inGame, boolean discord) {
+        try {
+            var notice = new net.enthusia.staff.protocol.StaffPresenceNotice(
+                    player, from, to, inGame, discord
+            );
+            channel.send(backend, UUID.randomUUID(), net.enthusia.staff.protocol.StaffPresenceNotice.TYPE,
+                    json.writeValueAsString(notice), Duration.ofSeconds(2));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException | IllegalArgumentException failure) {
+            logger.debug("Staff presence notice was unavailable");
+        }
     }
 
     private void initializeStorageAttempt() {

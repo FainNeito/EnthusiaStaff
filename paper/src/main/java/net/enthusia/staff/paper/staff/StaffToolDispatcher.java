@@ -509,6 +509,16 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
             launch(player);
             return;
         }
+        if (arguments.length == ACTION_ARGUMENTS && arguments[0].equalsIgnoreCase("spectator")) {
+            onEntity(player.getUniqueId(), current -> {
+                if (!staffMode.toggleSpectator(current)) {
+                    current.sendMessage(StaffMessageStyle.warning(
+                            "Spectator mode requires an active Staff Mode session and permission to spectate."
+                    ));
+                }
+            });
+            return;
+        }
         if (isFollowCommand(arguments)) {
             beginNamedFollowOrSpectate(player.getUniqueId(), arguments[1]);
             return;
@@ -518,7 +528,7 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
             return;
         }
         player.sendMessage(StaffMessageStyle.style(Component.text(
-                "Usage: /" + label + " [help | random | launch | spectate <player> | flyspeed <1-10>]"
+                "Usage: /" + label + " [help | random | launch | spectator | spectate <player> | flyspeed <1-10>]"
         )));
     }
 
@@ -575,7 +585,7 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
             return List.of();
         }
         String prefix = arguments[0].toLowerCase(Locale.ROOT);
-        return List.of("help", "random", "launch", "spectate", "follow", "flyspeed").stream()
+        return List.of("help", "random", "launch", "spectator", "spectate", "follow", "flyspeed").stream()
                 .filter(value -> value.startsWith(prefix))
                 .toList();
     }
