@@ -202,11 +202,14 @@ public final class MuteEnforcementListener implements Listener, AutoCloseable {
             cancellation.accept(true);
             ActiveSanction mute = preferredMute(entry.active());
             recordInheritedMuteAttempt(player.getUniqueId(), mute);
-            String expiration = mute.expiresAt().map(Instant::toString).orElse("permanent");
             String prefix = mute.type() == SanctionType.PUBLIC_MUTE
                     ? "You are muted from public chat"
                     : "You are muted";
-            notifyPlayer(player, prefix + " (case " + mute.caseId() + ", expires " + expiration + ").");
+            String detail = mute.expiresAt()
+                    .map(end -> "Time left: " + MuteTimeFormat.remaining(clock.instant(), end)
+                            + " (ends " + MuteTimeFormat.endTime(end) + ")")
+                    .orElse("This mute is permanent");
+            notifyPlayer(player, prefix + " (case " + mute.caseId() + "). " + detail + ".");
         } else {
             recordSuspectedChat(player.getUniqueId());
         }
