@@ -6,9 +6,55 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.bukkit.GameMode;
 import org.junit.jupiter.api.Test;
 
 class StaffToolDispatcherSpectateFlowTest {
+    @Test
+    void followEntersSpectatorAndRestoresSurvivalWhenTheCameraDetaches() {
+        var harness = new StaffToolSpectateFlowHarness();
+        harness.directFollow = true;
+        harness.actor.gameMode = GameMode.SURVIVAL;
+
+        harness.finishSuccessfulFlow();
+
+        assertEquals(GameMode.SPECTATOR, harness.actor.gameMode);
+        assertSame(harness.target.player, harness.actor.lastSpectator);
+        harness.actor.lastSpectator = null;
+        harness.actor.runRecurring();
+        assertEquals(GameMode.SURVIVAL, harness.actor.gameMode);
+    }
+
+    @Test
+    void stoppingAnInFlightFollowCannotAttachAfterTheTeleportCompletes() {
+        var harness = new StaffToolSpectateFlowHarness();
+        harness.directFollow = true;
+        harness.actor.gameMode = GameMode.SURVIVAL;
+        harness.reachTeleportRequest();
+
+        assertTrue(harness.flow.stop(harness.actor.player));
+        harness.actor.teleport.complete(true);
+        harness.runOwned(harness.actor);
+
+        assertEquals(GameMode.SURVIVAL, harness.actor.gameMode);
+        assertNull(harness.actor.lastSpectator);
+        assertTrue(harness.globalTasks.isEmpty());
+    }
+
+    @Test
+    void protectedFollowTargetNeverChangesTheActorsMode() {
+        var harness = new StaffToolSpectateFlowHarness();
+        harness.directFollow = true;
+        harness.actor.gameMode = GameMode.SURVIVAL;
+        harness.target.exempt.set(true);
+
+        harness.beginAndInspectTarget();
+
+        assertEquals(GameMode.SURVIVAL, harness.actor.gameMode);
+        assertEquals(0, harness.actor.teleports);
+        assertFalse(harness.flow.stop(harness.actor.player));
+    }
+
     @Test
     void visibleNonExemptTargetSucceeds() {
         StaffToolSpectateFlowHarness harness = new StaffToolSpectateFlowHarness();

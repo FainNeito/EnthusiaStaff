@@ -32,7 +32,7 @@ public final class StaffDutyCommandGate implements Listener {
             "removepunishment", "unban", "unmute", "removewarning", "unwarn",
             "reports", "aireview", "inspect", "invsee", "endersee",
             "alts", "alt", "client", "freeze", "unfreeze",
-            "case", "fakebase", "cheattester", "stafftools", "staffwho");
+            "case", "fakebase", "cheattester", "stafftools", "follow", "staffwho");
 
     /** Commands that always work off duty: going on/off duty, vanish, and staff chat. */
     private static final String DUTY_COMMAND = "staff";

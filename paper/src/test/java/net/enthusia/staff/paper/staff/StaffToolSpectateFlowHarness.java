@@ -42,6 +42,7 @@ final class StaffToolSpectateFlowHarness {
     final Server server = proxy(Server.class, this::serverCall);
     final Plugin plugin = proxy(Plugin.class, (method, ignored) -> pluginCall(method));
     int nextEntityId = 100;
+    boolean directFollow;
     final Handle actor = new Handle(actorId, "Actor", true);
     Handle target = new Handle(targetId, "Target", false);
     final StaffToolSpectateFlow flow;
@@ -59,7 +60,11 @@ final class StaffToolSpectateFlowHarness {
     }
 
     void beginAndInspectTarget() {
-        flow.begin(actor.player, targetId);
+        if (directFollow) {
+            flow.beginFollow(actor.player, targetId);
+        } else {
+            flow.begin(actor.player, targetId);
+        }
         runOwned(target);
     }
 
@@ -317,6 +322,11 @@ final class StaffToolSpectateFlowHarness {
             return switch (method.getName()) {
                 case "hasPermission" -> permission((String) arguments[0]);
                 case "getGameMode" -> gameMode;
+                case "setGameMode" -> {
+                    gameMode = (GameMode) arguments[0];
+                    yield null;
+                }
+                case "getSpectatorTarget" -> lastSpectator;
                 case "teleportAsync" -> teleport((Location) arguments[0]);
                 case "setSpectatorTarget" -> setSpectatorTarget((Player) arguments[0]);
                 case "sendMessage" -> sendMessage(arguments[0]);

@@ -57,6 +57,7 @@ final class AllFeatureSurfaceContractTest {
             "staffsession",
             "staffinv",
             "stafftools",
+            "follow",
             "staffflags",
             "cheattester",
             "fakebase",
