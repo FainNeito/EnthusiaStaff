@@ -29,6 +29,16 @@ class FakeOrePlacementTest {
                 new Terrain(Material.DEEPSLATE), template));
     }
 
+    @Test
+    void ancientDebrisIsBuriedInNetherrackAndNeverOverlaysExistingDebris() {
+        var template = FakeBaseTemplate.ore(FakeOreKind.parse("ancient-debris"));
+        assertEquals(Material.ANCIENT_DEBRIS, template.ore().forHost(Material.NETHERRACK));
+        assertEquals(2, template.cells().size());
+        assertTrue(planner.find(8, -20, 8, new Terrain(Material.NETHERRACK), template).isPresent());
+        assertTrue(planner.find(8, -20, 8, new Terrain(Material.STONE), template).isEmpty());
+        assertTrue(planner.find(8, -20, 8, new Terrain(Material.ANCIENT_DEBRIS), template).isEmpty());
+    }
+
     private record Terrain(Material material) implements FakeBasePlacementPlanner.BlockView {
         @Override
         public int minHeight() { return -64; }

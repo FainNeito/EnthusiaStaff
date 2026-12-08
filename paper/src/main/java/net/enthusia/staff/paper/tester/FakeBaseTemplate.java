@@ -42,12 +42,15 @@ final class FakeBaseTemplate {
 
     static FakeBaseTemplate ore(FakeOreKind ore) {
         Material stoneVariant = ore.forHost(Material.STONE);
-        return new FakeBaseTemplate(List.of(
+        List<Cell> vein = ore == FakeOreKind.ANCIENT_DEBRIS
+                ? List.of(new Cell(0, -4, 0, stoneVariant), new Cell(1, -4, 0, stoneVariant))
+                : List.of(
                 new Cell(0, -4, 0, stoneVariant),
                 new Cell(1, -4, 0, stoneVariant),
                 new Cell(0, -4, 1, stoneVariant),
                 new Cell(1, -5, 1, stoneVariant)
-        ), "Fake " + ore.label() + " ore", ore, MAX_BLOCKS, "CREATE_ORE_" + ore.name());
+        );
+        return new FakeBaseTemplate(vein, ore.probeLabel(), ore, MAX_BLOCKS, "CREATE_ORE_" + ore.name());
     }
 
     static FakeBaseTemplate schematic(String name, List<Cell> cells) {

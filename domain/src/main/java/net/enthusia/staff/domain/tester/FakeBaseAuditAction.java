@@ -6,5 +6,6 @@ public enum FakeBaseAuditAction {
     EXTENDED,
     CLEARED,
     TELEPORTED,
+    REACTED,
     WARNING_SENT
 }

@@ -15,7 +15,7 @@ Cheat Tester is limited to authorized advanced staff sessions and the relevant p
 /cheattester cancel <player>
 /cheattester status
 /fakebase create <player> [schematic]
-/fakebase ore <player> [diamond|gold|emerald|iron]
+/fakebase ore <player> [diamond|gold|emerald|iron|ancient-debris]
 /fakebase extend <player>
 /fakebase clear <player>
 /fakebase teleport <player>
@@ -79,7 +79,11 @@ The selection can be up to 14 blocks wide, 16 tall and 14 deep, with up to 1,536
 
 ### Fake ores
 
-Run `/fakebase ore PlayerName` for diamonds, or specify `gold`, `emerald` or `iron`. It shows a four-block vein to the target only, using the stone or deepslate variant for each real host block. It needs an enclosed pocket of stone or deepslate in the target's loaded chunk. Use Staff Mode spectator tools to observe the player. A probe does not issue punishments.
+Run `/fakebase ore PlayerName` for diamonds, or specify `gold`, `emerald` or `iron`. It shows a four-block vein to the target only, using the stone or deepslate variant for each real host block. It needs an enclosed pocket of stone or deepslate in the target's loaded chunk. Use `/fakebase ore PlayerName ancient-debris` for a two-block decoy buried in netherrack.
+
+Nearby Moderators, Admins and Founders in Staff Mode see a private particle outline. Buried probes also have a marker near their placement anchor. When the target mines a decoy ore block, enters the fake base footprint or interacts at one of its virtual blocks, those ranks receive one private chat alert on the backend. The alert describes what the server observed. It does not issue an automatic punishment.
+
+Click **Teleport in Staff Mode** on the alert to visit. Off-duty staff enter through the normal Staff Mode checks before teleporting. The link expires with the probe and needs a safe landing near it.
 
 `/fakebase status` shows active bases and ores by username and template. Use `/fakebase clear PlayerName` or `/fakebase extend PlayerName` for either type. Creation records the ore or schematic name in the staff audit.
 
