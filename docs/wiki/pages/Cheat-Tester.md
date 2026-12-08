@@ -14,7 +14,8 @@ Cheat Tester is limited to authorized advanced staff sessions and the relevant p
 /cheattester run <player> [type]
 /cheattester cancel <player>
 /cheattester status
-/fakebase create <player>
+/fakebase create <player> [schematic]
+/fakebase ore <player> [diamond|gold|emerald|iron]
 /fakebase extend <player>
 /fakebase clear <player>
 /fakebase teleport <player>
@@ -49,7 +50,7 @@ Uses the optional ProtocolLib adapter to show a nonpersistent synthetic entity o
 
 ProtocolLib is optional for the rest of EnthusiaStaff. If the adapter is missing, incompatible or unhealthy, **fake-entity testing fails closed** while unrelated tester types may remain available.
 
-## Fake bases
+## Fake bases and ores
 
 Fake bases are bounded client-side visual probes. They do not place, break or replace real world blocks.
 
@@ -67,6 +68,20 @@ Before rendering, the runtime requires safe conditions such as:
 Only the target and authorized staff viewers that successfully join the view see the virtual structure. Other players do not.
 
 Fake bases have a bounded lifetime and are cleared on expiry, excessive target movement, world/backend changes, disconnects, controller staff-mode exit/disconnect, or lifecycle shutdown. Extension starts a new bounded lifetime rather than making the probe permanent.
+
+### Use your own build
+
+1. Export the build from WorldEdit or FAWE as a Sponge v2 or v3 `.schem`.
+2. Upload it through the server panel or SFTP to `plugins/EnthusiaStaff/schematics/` on the backend where you want to use it. Create the folder if needed. Use a lowercase name such as `cabin.schem`.
+3. Run `/fakebase create PlayerName cabin` while authorized in Staff Mode. The plugin reads the file on demand, so you can add builds while Paper is running.
+
+The selection can be up to 14 blocks wide, 16 tall and 14 deep, with up to 1,536 visible blocks. The schematic supplies block appearances and properties. Air and structure void are skipped. Entities, inventories, sign text and other block entity data are ignored. The original `/fakebase create PlayerName` still uses the built-in template.
+
+### Fake ores
+
+Run `/fakebase ore PlayerName` for diamonds, or specify `gold`, `emerald` or `iron`. It shows a four-block vein to the target only, using the stone or deepslate variant for each real host block. It needs an enclosed pocket of stone or deepslate in the target's loaded chunk. Use Staff Mode spectator tools to observe the player. A probe does not issue punishments.
+
+`/fakebase status` shows active bases and ores by username and template. Use `/fakebase clear PlayerName` or `/fakebase extend PlayerName` for either type. Creation records the ore or schematic name in the staff audit.
 
 ### Why fake-base cleanup cannot damage the world
 

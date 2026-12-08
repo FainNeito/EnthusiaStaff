@@ -88,7 +88,9 @@ class FakeBaseOperationTest {
                 UUID.randomUUID(),
                 new FakeBasePlacementPlanner.Anchor(8, 64, 8),
                 START,
-                Duration.ofMinutes(5)
+                Duration.ofMinutes(5),
+                FakeBaseTemplate.standard(),
+                "Target"
         );
     }
 }

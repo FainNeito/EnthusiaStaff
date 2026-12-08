@@ -2,10 +2,12 @@ package net.enthusia.staff.paper.tester;
 
 import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -42,7 +44,8 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
     private final JavaPlugin plugin;
     private final Clock clock;
     private final StaffModeManager staffMode;
-    private final FakeBaseTemplate template = FakeBaseTemplate.standard();
+    private final FakeBaseSchematicLibrary schematics;
+    private final Set<UUID> loadingSchematics = ConcurrentHashMap.newKeySet();
     private final FakeBasePlacementPlanner planner = new FakeBasePlacementPlanner();
     private final FakeBaseRenderer renderer;
     private final FakeBaseAuditWriter audits;
@@ -58,7 +61,8 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
         this.plugin = java.util.Objects.requireNonNull(plugin, "plugin");
         this.clock = java.util.Objects.requireNonNull(clock, "clock");
         this.staffMode = java.util.Objects.requireNonNull(staffMode, "staffMode");
-        this.renderer = new FakeBaseRenderer(plugin, template);
+        this.renderer = new FakeBaseRenderer(plugin);
+        this.schematics = new FakeBaseSchematicLibrary(plugin.getDataFolder().toPath().resolve("schematics"));
         this.audits = new FakeBaseAuditWriter(plugin, clock, serverId, auditStore, workers);
         this.handoff = new FoliaPlayerHandoff(plugin);
     }
@@ -68,6 +72,58 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
     }
 
     void create(Player staff, Player target) {
+        create(staff, target, FakeBaseTemplate.standard());
+    }
+
+    void createSchematic(Player staff, Player target, String name) {
+        if (!validCreateTarget(staff, target) || !creationAvailable(staff, target.getUniqueId())) {
+            return;
+        }
+        UUID staffId = staff.getUniqueId();
+        if (!loadingSchematics.add(staffId)) {
+            message(staffId, Component.text("Your previous schematic is still loading.", NamedTextColor.YELLOW));
+            return;
+        }
+        if (!audits.submit(() -> loadSchematic(staff, target, name))) {
+            loadingSchematics.remove(staffId);
+            message(staffId, Component.text("Schematic loading is unavailable.", NamedTextColor.RED));
+        }
+    }
+
+    private void loadSchematic(Player originalStaff, Player target, String name) {
+        UUID staffId = originalStaff.getUniqueId();
+        try {
+            FakeBaseTemplate template = schematics.load(name);
+            onEntity(staffId, staff -> {
+                if (staff == originalStaff) {
+                    createLoadedSchematic(staff, target, template);
+                }
+            });
+        } catch (IllegalArgumentException exception) {
+            message(staffId, Component.text(exception.getMessage(), NamedTextColor.RED));
+        } catch (IOException | RuntimeException exception) {
+            plugin.getLogger().log(Level.FINE, "Fake-base schematic could not be read", exception);
+            message(staffId, Component.text("Schematic could not be read. Check its format and size.", NamedTextColor.RED));
+        } finally {
+            loadingSchematics.remove(staffId);
+        }
+    }
+
+    private void createLoadedSchematic(Player staff, Player target, FakeBaseTemplate template) {
+        if (!authorized(staff)) {
+            return;
+        }
+        try {
+            template.validateStates();
+        } catch (IllegalArgumentException exception) {
+            staff.sendMessage(StaffMessageStyle.style(Component.text(
+                    "The schematic contains a block state this server doesn't support.", NamedTextColor.RED)));
+            return;
+        }
+        create(staff, target, template);
+    }
+
+    void create(Player staff, Player target, FakeBaseTemplate template) {
         if (!validCreateTarget(staff, target)) {
             return;
         }
@@ -77,7 +133,7 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
         }
         boolean scheduled = target.getScheduler().execute(
                 plugin,
-                () -> prepareCreate(staffId, target),
+                () -> prepareCreate(staffId, target, template),
                 () -> message(staffId, Component.text("Target retired before fake-base preparation.")),
                 1L
         );
@@ -87,7 +143,8 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
     }
 
     private boolean validCreateTarget(Player staff, Player target) {
-        return authorized(staff) && target != null && target.isOnline();
+        return authorized(staff) && target != null && target.isOnline()
+                && !staff.getUniqueId().equals(target.getUniqueId());
     }
 
     private boolean creationAvailable(Player staff, UUID targetId) {
@@ -96,7 +153,7 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
             return false;
         }
         if (activeByTarget.containsKey(targetId)) {
-            staff.sendMessage(StaffMessageStyle.style(Component.text("That player already has an active fake base.", NamedTextColor.RED)));
+            staff.sendMessage(StaffMessageStyle.style(Component.text("That player already has an active visual probe.", NamedTextColor.RED)));
             return false;
         }
         if (atConcurrencyLimit(staff.getUniqueId())) {
@@ -129,13 +186,18 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
             audits.recordBestEffort(audits.event(operation.operationId, staff.getUniqueId(), operation.targetId,
                     FakeBaseAuditAction.EXTENDED, "COMMITTED", "STAFF_EXTEND"));
             staff.sendMessage(FakeBasePresentation.controls(
-                    "Fake base extended for 5 minutes.", targetName, NamedTextColor.GREEN));
+                    operation.template.label() + " extended for 5 minutes.", targetName, NamedTextColor.GREEN, operation.template.ore() == null));
         }
     }
 
     void teleport(Player staff, Player target) {
         FakeBaseOperation operation = controllable(staff, target);
         if (operation == null) {
+            return;
+        }
+        if (operation.template.ore() != null) {
+            message(staff.getUniqueId(), Component.text(
+                    "Ore decoys are buried. Use Staff Mode spectator tools to observe the player.", NamedTextColor.YELLOW));
             return;
         }
         UUID staffId = staff.getUniqueId();
@@ -159,12 +221,13 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
         return activeByTarget.values().stream()
                 .filter(FakeBaseOperation::open)
                 .filter(operation -> includeAll || operation.staffId.equals(staff.getUniqueId()))
-                .map(operation -> operation.targetId + " | " + operation.remainingSeconds(now) + "s remaining")
+                .map(operation -> operation.targetName + " | " + operation.template.label()
+                        + " | " + operation.remainingSeconds(now) + "s remaining")
                 .sorted()
                 .toList();
     }
 
-    private void prepareCreate(UUID staffId, Player target) {
+    private void prepareCreate(UUID staffId, Player target, FakeBaseTemplate template) {
         if (closed.get() || !target.isOnline() || !staffMode.authorityActiveOrUnrestricted(staffId)) {
             return;
         }
@@ -178,13 +241,14 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
             return;
         }
         FakeBaseOperation operation = new FakeBaseOperation(
-                UUID.randomUUID(), staffId, target.getUniqueId(), world.getUID(), placement.orElseThrow(), clock.instant(), LIFETIME
+                UUID.randomUUID(), staffId, target.getUniqueId(), world.getUID(), placement.orElseThrow(), clock.instant(), LIFETIME,
+                template, target.getName()
         );
         if (!register(operation)) {
             message(staffId, Component.text("Fake-base target or concurrency limit is already occupied.", NamedTextColor.RED));
             return;
         }
-        auditThen(operation, staffId, FakeBaseAuditAction.CREATED, "ACCEPTED", "CREATE", () ->
+        auditThen(operation, staffId, FakeBaseAuditAction.CREATED, "ACCEPTED", template.auditCreateReason(), () ->
                 onEntity(staffId, currentStaff -> continueCreate(currentStaff, operation)));
     }
 
@@ -192,7 +256,7 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
         audits.recordBestEffort(audits.event(UUID.randomUUID(), staffId, targetId,
                 FakeBaseAuditAction.CREATE_REJECTED, "REJECTED", "NO_SAFE_PLACEMENT"));
         message(staffId, Component.text(
-                "No loaded, conflict-free fake-base placement exists near that player.", NamedTextColor.RED));
+                "No loaded, conflict-free placement exists near that player.", NamedTextColor.RED));
     }
 
     private void continueCreate(Player staff, FakeBaseOperation operation) {
@@ -226,7 +290,10 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
                     "Target changed region before rendering; fake base was cancelled safely.");
             return;
         }
-        if (!planner.safe(operation.anchor, new FakeBaseWorldBlockView(target.getWorld()), template)) {
+        Location position = target.getLocation();
+        if (!FakeBasePlacementPlanner.avoidsPlayer(operation.anchor, operation.template,
+                position.getBlockX(), position.getBlockY(), position.getBlockZ())
+                || !planner.safe(operation.anchor, new FakeBaseWorldBlockView(target.getWorld()), operation.template)) {
             rejectBeforeRender(operation, "PLACEMENT_CHANGED",
                     "Real blocks changed before rendering; fake base was cancelled safely.");
             return;
@@ -235,7 +302,8 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
             return;
         }
         message(operation.staffId, FakeBasePresentation.controls(
-                "Fake base shown to " + target.getName() + " for 5 minutes.", target.getName(), StaffMessageStyle.THEME_COPPER));
+                operation.template.label() + " shown to " + target.getName() + " for 5 minutes.", target.getName(),
+                StaffMessageStyle.THEME_COPPER, operation.template.ore() == null));
     }
 
     private String activationUnavailableReason(Player target, FakeBaseOperation operation) {
@@ -260,7 +328,7 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
         if (!operation.addViewerIfOpen(targetId)) {
             return false;
         }
-        if (!renderer.show(target, operation.worldId, operation.anchor)) {
+        if (!renderer.show(target, operation.worldId, operation.anchor, operation.template)) {
             audits.recordBestEffort(audits.event(operation.operationId, operation.staffId, operation.targetId,
                     FakeBaseAuditAction.CREATE_REJECTED, "REJECTED", "RENDER_FAILED"));
             closeOperation(operation, operation.staffId, "RENDER_FAILED");
@@ -269,7 +337,7 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
             return false;
         }
         if (!operation.retainViewerAfterRender(targetId)) {
-            renderer.clear(target, operation.worldId, operation.anchor);
+            renderer.clear(target, operation.worldId, operation.anchor, operation.template);
             return false;
         }
         audits.recordBestEffort(audits.event(operation.operationId, operation.staffId, operation.targetId,
@@ -329,7 +397,7 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
             audits.recordBestEffort(audits.event(operation.operationId, operation.staffId, operation.targetId,
                     FakeBaseAuditAction.WARNING_SENT, "COMMITTED", "FOUR_MINUTE_WARNING"));
             message(operation.staffId, FakeBasePresentation.controls(
-                    "Fake base expires in about 1 minute.", target.getName(), NamedTextColor.YELLOW));
+                    operation.template.label() + " expires in about 1 minute.", target.getName(), NamedTextColor.YELLOW, operation.template.ore() == null));
         }
     }
 
@@ -362,19 +430,19 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
         if (!operation.addViewerIfOpen(viewerId)) {
             return;
         }
-        if (!renderer.show(staff, operation.worldId, operation.anchor)) {
+        if (!renderer.show(staff, operation.worldId, operation.anchor, operation.template)) {
             operation.removeViewer(viewerId);
-            renderer.clear(staff, operation.worldId, operation.anchor);
+            renderer.clear(staff, operation.worldId, operation.anchor, operation.template);
             staff.sendMessage(StaffMessageStyle.style(Component.text("Fake-base viewer render failed safely.", NamedTextColor.RED)));
             return;
         }
         if (!operation.retainViewerAfterRender(viewerId)) {
-            renderer.clear(staff, operation.worldId, operation.anchor);
+            renderer.clear(staff, operation.worldId, operation.anchor, operation.template);
             return;
         }
         audits.recordBestEffort(audits.event(operation.operationId, staff.getUniqueId(), operation.targetId,
                 FakeBaseAuditAction.TELEPORTED, "COMMITTED", "STAFF_TELEPORT"));
-        staff.sendMessage(StaffMessageStyle.style(Component.text("Viewing the target's client-only fake base.", StaffMessageStyle.THEME_COPPER)));
+        staff.sendMessage(StaffMessageStyle.style(Component.text("Viewing " + operation.template.label() + ".", StaffMessageStyle.THEME_COPPER)));
     }
 
     private boolean successfulViewerTeleport(Player staff, FakeBaseOperation operation, Boolean moved, Throwable failure) {
@@ -388,7 +456,7 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
         }
         FakeBaseOperation operation = activeByTarget.get(target.getUniqueId());
         if (operation == null || !operation.open()) {
-            staff.sendMessage(StaffMessageStyle.style(Component.text("That player has no active fake base.", NamedTextColor.RED)));
+            staff.sendMessage(StaffMessageStyle.style(Component.text("That player has no active visual probe.", NamedTextColor.RED)));
             return null;
         }
         if (!canControl(staff, operation)) {
@@ -409,12 +477,12 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
         }
         unregister(operation);
         for (UUID viewerId : operation.viewersSnapshot()) {
-            onEntity(viewerId, viewer -> renderer.clear(viewer, operation.worldId, operation.anchor));
+            onEntity(viewerId, viewer -> renderer.clear(viewer, operation.worldId, operation.anchor, operation.template));
         }
         audits.recordBestEffort(audits.event(operation.operationId, actorId, operation.targetId,
                 FakeBaseAuditAction.CLEARED, "COMMITTED", reason));
         if (!closed.get()) {
-            message(operation.staffId, Component.text("Fake base cleared: " + reason, NamedTextColor.GRAY));
+            message(operation.staffId, Component.text(operation.template.label() + " cleared: " + reason, NamedTextColor.GRAY));
         }
     }
 
