@@ -4,6 +4,7 @@ import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import net.enthusia.staff.paper.presentation.FrontierStaffPresentation;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -400,6 +401,7 @@ public final class StaffModeManager implements Listener {
         }
         StaffStateCodec.Captured captured;
         try {
+            repairLegacyInvulnerability(player);
             captured = codec.capture(player, serverId);
         } catch (RuntimeException exception) {
             failEntry(playerId);
@@ -633,6 +635,7 @@ public final class StaffModeManager implements Listener {
         if (localState && (closedSession == null || !ownsClosingSession(playerId, closedSession))) {
             return false;
         }
+        repairLegacyInvulnerability(player);
         removeStaffTools(player);
         if (closedSession != null) {
             removeCompletedRuntimeState(playerId);
@@ -729,6 +732,7 @@ public final class StaffModeManager implements Listener {
                 if (active.containsKey(playerId) || pendingLocalSessions.containsKey(playerId)) {
                     return false;
                 }
+                repairLegacyInvulnerability(player);
                 removeStaffTools(player);
                 removeCompletedRuntimeState(playerId);
                 return true;
@@ -770,6 +774,7 @@ public final class StaffModeManager implements Listener {
 
     private StaffStateCodec.Captured captureDetachedState(UUID playerId, Player player) {
         try {
+            repairLegacyInvulnerability(player);
             return codec.capture(player, serverId);
         } catch (RuntimeException exception) {
             recoveryGate.retry(playerId);
@@ -1966,19 +1971,22 @@ public final class StaffModeManager implements Listener {
     private void finishVerifiedExitOnEntity(UUID playerId, StaffSessionSnapshot session, Player player,
                                             Object restorationAttempt) {
         try {
+            AtomicBoolean repaired = new AtomicBoolean();
             boolean completed = recoveryGate.complete(playerId, restorationAttempt, () -> {
                 if (!ownsClosingSession(playerId, session.sessionId())) {
                     return false;
                 }
-                // Original bytes and checksum were restored and durably verified first.
-                // Only ephemeral tools are retired; the durable snapshot stays unchanged.
+                // Restore and verify the original bytes before repairing a contaminated legacy snapshot.
+                repaired.set(repairLegacyInvulnerability(player));
                 removeStaffTools(player);
                 removeCompletedRuntimeState(playerId);
                 return true;
             });
             if (completed) {
                 notifyRuntimeExit(playerId);
-                safeMessage(playerId, "Staff mode exited; your exact saved state was restored and verified.");
+                safeMessage(playerId, repaired.get()
+                        ? "Staff mode exited; your saved state was restored and leaked protection was cleared."
+                        : "Staff mode exited; your exact saved state was restored and verified.");
             }
         } catch (RuntimeException exception) {
             recoveryGate.retry(playerId, restorationAttempt);
@@ -2056,6 +2064,35 @@ public final class StaffModeManager implements Listener {
         }
     }
 
+    /** Clear protection from old profiles only at an inactive or restored-state boundary. */
+    private boolean repairLegacyInvulnerability(Player player) {
+        try {
+            if (isUnrestricted(player) || !StaffInvulnerabilityFlag.read(player)) {
+                return false;
+            }
+            // Collision and pickup can reset during reconnect even when Paper retains invulnerability.
+            boolean oldProfile = !player.isCollidable() && !player.getCanPickupItems();
+            StaffRank rank = PaperStaffRankResolver.resolve(player::hasPermission).orElse(null);
+            boolean protectedRank = rank != null && !permitsCombatAction(false, rank);
+            if (!oldProfile && !protectedRank && !isStaffTool(player.getItemOnCursor())
+                    && Arrays.stream(player.getInventory().getContents()).noneMatch(this::isStaffTool)) {
+                return false;
+            }
+            player.setInvulnerable(false);
+            if (oldProfile) {
+                player.setCollidable(true);
+                player.setCanPickupItems(true);
+            }
+            plugin.getLogger().warning("Cleared leaked Staff Mode invulnerability for " + player.getUniqueId());
+            logStaffAction(player, "staff-state-leak-repaired", "legacy invulnerability cleared");
+            return true;
+        } catch (RuntimeException exception) {
+            // An unavailable stored flag must never retain the surrounding recovery fence.
+            plugin.getLogger().log(Level.FINE, "Could not repair legacy Staff Mode protection", exception);
+            return false;
+        }
+    }
+
     private void applyStaffState(Player player, StaffRank rank, boolean preserveAllowedGameMode) {
         UUID playerId = player.getUniqueId();
         boolean unrestricted = isUnrestricted(player);
@@ -2085,7 +2122,10 @@ public final class StaffModeManager implements Listener {
             player.setFireTicks(0);
             player.setFallDistance(0);
             boolean unrestrictedInteraction = unrestricted || rank == StaffRank.DEVELOPER;
-            player.setInvulnerable(!unrestrictedInteraction);
+            // onDamage enforces Staff Mode immunity without persisting it into playerdata.
+            if (unrestrictedInteraction) {
+                player.setInvulnerable(false);
+            }
             player.setCollidable(unrestrictedInteraction);
             player.setCanPickupItems(unrestrictedInteraction);
             gameModeTransitionGuardBegin.accept(playerId);

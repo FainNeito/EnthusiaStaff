@@ -107,7 +107,7 @@ commands:
     permission: enthusiastaff.staffmode
   stafftools:
     description: Use the staff-mode operational tool menu and text fallbacks
-    usage: /stafftools [help | random | launch | spectate <player>]
+    usage: /stafftools [help | random | launch | spectate <player> | flyspeed <1-10>]
     permission: enthusiastaff.stafftools.menu
   cheattester:
     description: Configure and run bounded evidence-only cheat tester probes and virtual fake bases
