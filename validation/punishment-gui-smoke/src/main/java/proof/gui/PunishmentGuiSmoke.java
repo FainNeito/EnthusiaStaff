@@ -279,12 +279,9 @@ public final class PunishmentGuiSmoke extends JavaPlugin implements Listener {
         }
     }
 
-    /** Offline Paper has no proxy observation; the directory may only know the UUID. */
     private boolean expectedCategoryTitle(String title) {
         Player target = getServer().getPlayerExact(TEST_TARGET);
-        return target != null && (
-                ("Punish · " + TEST_TARGET).equals(title)
-                || ("Punish · " + target.getUniqueId()).equals(title));
+        return target != null && ("Punish · " + TEST_TARGET).equals(title);
     }
 
     private static boolean expected(Inventory inventory) {

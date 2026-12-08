@@ -106,9 +106,11 @@ final class PunishmentGuiRenderer {
         List<Player> sorted = targets.stream()
                 .sorted(java.util.Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
-        List<java.util.UUID> ids = sorted.stream().map(Player::getUniqueId).toList();
+        List<PunishmentTargetPickerHolder.Target> pickerTargets = sorted.stream()
+                .map(player -> new PunishmentTargetPickerHolder.Target(player.getUniqueId(), player.getName()))
+                .toList();
         PunishmentTargetPickerHolder holder = new PunishmentTargetPickerHolder(
-                viewerId, commandName, page, ids
+                viewerId, commandName, page, pickerTargets
         );
         Inventory inventory = Bukkit.createInventory(
                 holder,

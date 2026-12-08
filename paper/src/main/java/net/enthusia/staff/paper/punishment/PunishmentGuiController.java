@@ -135,6 +135,11 @@ public final class PunishmentGuiController implements Listener {
     }
 
     public void open(Player viewer, String targetQuery, String commandName) {
+        open(viewer, targetQuery, commandName, null);
+    }
+
+    private void open(Player viewer, String targetQuery, String commandName,
+            PunishmentTargetPickerHolder.Target pickerTarget) {
         Actor actor = authorizedActor(viewer);
         if (actor == null) {
             return;
@@ -147,7 +152,7 @@ public final class PunishmentGuiController implements Listener {
             PunishmentGuiOverview overview = loadOverview(target.playerId());
             openState(viewer, new PunishmentGuiState.Categories(
                     viewer.getUniqueId(),
-                    target,
+                    pickerTarget == null ? target : pickerTarget.withFallbackName(target),
                     normalizedCommand,
                     overview,
                     0
@@ -364,10 +369,11 @@ public final class PunishmentGuiController implements Listener {
             return;
         }
         int index = targetPickerIndex(picker, slot);
-        if (index < 0 || index >= picker.targetIds().size()) {
+        if (index < 0 || index >= picker.targets().size()) {
             return;
         }
-        open(viewer, picker.targetIds().get(index).toString(), picker.commandName());
+        var target = picker.targets().get(index);
+        open(viewer, target.playerId().toString(), picker.commandName(), target);
     }
 
     private boolean targetPickerAuthorized(Player viewer, PunishmentTargetPickerHolder picker) {
