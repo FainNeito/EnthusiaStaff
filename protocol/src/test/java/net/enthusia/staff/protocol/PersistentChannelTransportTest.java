@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -15,6 +16,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import javax.crypto.SecretKey;
 import javax.net.ssl.SSLContext;
@@ -67,6 +69,40 @@ class PersistentChannelTransportTest {
                 ).get();
                 assertEquals(PersistentChannelServer.DeliveryStatus.ACKNOWLEDGED, result);
                 assertTrue(clientReceived.await(3, TimeUnit.SECONDS));
+            }
+        }
+    }
+
+    @Test
+    void retriesHostnameResolutionAfterEndpointBecomesAvailable(@TempDir Path temporaryDirectory)
+            throws Exception {
+        ChannelFixture fixture = fixture(temporaryDirectory);
+        CountDownLatch connected = new CountDownLatch(1);
+        AtomicInteger resolutionAttempts = new AtomicInteger();
+
+        try (PersistentChannelServer server = newServer(fixture, ignored -> true)) {
+            server.start();
+            PersistentChannelClient.Configuration config = new PersistentChannelClient.Configuration(
+                    BACKEND_ID, "localhost", server.boundPort(), fixture.backendKey(), PROXY_ID,
+                    fixture.proxyKey(), fixture.clientTls()
+            );
+            try (PersistentChannelClient client = new PersistentChannelClient(
+                    config,
+                    Clock.systemUTC(),
+                    ignored -> true,
+                    state -> {
+                        if ("CONNECTED".equals(state)) {
+                            connected.countDown();
+                        }
+                    },
+                    (host, port) -> resolutionAttempts.incrementAndGet() == 1
+                            ? InetSocketAddress.createUnresolved(host, port)
+                            : new InetSocketAddress(host, port)
+            )) {
+                client.start();
+                assertTrue(connected.await(8, TimeUnit.SECONDS));
+                assertTrue(client.send(UUID.randomUUID(), "HEALTH", "{}", Duration.ofSeconds(3)).get());
+                assertTrue(resolutionAttempts.get() >= 2);
             }
         }
     }
