@@ -278,7 +278,7 @@ public final class PunishmentCommand implements CommandExecutor, TabCompleter {
                 mode.get()
         );
         if (evaluation instanceof PunishmentDraftEvaluation.Rejected rejected) {
-            send(sender, Component.text(rejected.code() + ": " + rejected.message(), NamedTextColor.RED));
+            send(sender, Component.text(rejected.message(), NamedTextColor.RED));
             return;
         }
         PunishmentDraftEvaluation.Prepared prepared = (PunishmentDraftEvaluation.Prepared) evaluation;
@@ -528,7 +528,7 @@ public final class PunishmentCommand implements CommandExecutor, TabCompleter {
                     NamedTextColor.GREEN
             ));
         } else if (result instanceof PunishmentDraftConfirmation.Rejected rejected) {
-            send(sender, Component.text(rejected.code() + ": " + rejected.message(), NamedTextColor.RED));
+            send(sender, Component.text(rejected.message(), NamedTextColor.RED));
         }
     }
 
