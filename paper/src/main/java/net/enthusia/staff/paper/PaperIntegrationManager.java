@@ -41,6 +41,7 @@ import net.enthusia.staff.paper.integration.ReputationIntegration;
 import net.enthusia.staff.paper.integration.ReputationRestrictionSynchronizer;
 import net.enthusia.staff.paper.integration.RoseChatInboundBridgeIntegration;
 import net.enthusia.staff.paper.integration.RoseChatIntegration;
+import net.enthusia.staff.paper.integration.DiscordSrvPresenceIntegration;
 import net.enthusia.staff.paper.integration.RoseChatOutboundBridgeIntegration;
 import net.enthusia.staff.paper.integration.RoseChatOutboundRenderBridgeIntegration;
 import net.enthusia.staff.paper.inventory.ConfiscationCoordinator;
@@ -85,6 +86,7 @@ final class PaperIntegrationManager implements Listener {
     private EconomyCoordinator economy;
     private ConfiscationCoordinator confiscation;
     private RoseChatIntegration roseChat;
+    private DiscordSrvPresenceIntegration discordSrvPresence;
     private RoseChatOutboundBridgeIntegration roseChatOutbound;
     private RoseChatOutboundRenderBridgeIntegration roseChatOutboundRender;
     private RoseChatInboundBridgeIntegration roseChatInbound;
@@ -246,6 +248,7 @@ final class PaperIntegrationManager implements Listener {
 
     void initializeRoseChat() {
         registerRoseChatLifecycle();
+        initializeDiscordSrvPresence();
         startChatAuthorityWatchdog();
         refreshRoseChatIntegration();
     }
@@ -253,6 +256,9 @@ final class PaperIntegrationManager implements Listener {
     @EventHandler
     public void onPluginEnable(PluginEnableEvent event) {
         String pluginName = event.getPlugin().getName();
+        if ("DiscordSRV".equals(pluginName)) {
+            initializeDiscordSrvPresence();
+        }
         if (isRoseChat(pluginName)) {
             refreshRoseChatIntegration();
             return;
@@ -266,6 +272,9 @@ final class PaperIntegrationManager implements Listener {
     @EventHandler
     public void onPluginDisable(PluginDisableEvent event) {
         String pluginName = event.getPlugin().getName();
+        if ("DiscordSRV".equals(pluginName)) {
+            closeDiscordSrvPresence();
+        }
         if (InteractiveChatStagingArtifactProvider.INTERACTIVE_CHAT.equals(pluginName)) {
             releaseLegacyDiscordSuppression();
             closeInteractiveChatRenderer();
@@ -388,8 +397,25 @@ final class PaperIntegrationManager implements Listener {
             watchdog.cancel();
         }
         closeRoseChatIntegration();
+        closeDiscordSrvPresence();
         deactivateMuteFallback();
         closeModerationProviders();
+    }
+
+    private void initializeDiscordSrvPresence() {
+        closeDiscordSrvPresence();
+        VanishManager vanish = dependencies.players().vanish();
+        discordSrvPresence = DiscordSrvPresenceIntegration.discover(plugin(),
+                playerId -> !vanish.presenceStateReady(playerId) || vanish.isVanished(playerId)).orElse(null);
+        if (discordSrvPresence != null) {
+            vanish.setPublicDepartureSink(discordSrvPresence::announceDeparture);
+        }
+    }
+
+    private void closeDiscordSrvPresence() {
+        dependencies.players().vanish().setPublicDepartureSink(ignored -> { });
+        resources.close("DiscordSRV vanish presence hook", discordSrvPresence);
+        discordSrvPresence = null;
     }
 
     void closeModerationProviders() {

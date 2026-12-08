@@ -365,11 +365,11 @@ public final class RoseChatIntegration implements AutoCloseable {
     }
 
     // RoseChat authorizes channel membership before this final visibility filter.
-    // The world vanish matrix is not a staff-chat recipient permission matrix.
+    // Selecting public or staff chat is an explicit broadcast through RoseChat.
     static boolean canReceiveChannelMessage(StaffVisibilityService visibility, ChannelRecipientContext context) {
         Objects.requireNonNull(visibility, "visibility");
         Objects.requireNonNull(context, "context");
-        if (context.classification() == ChannelClassification.STAFF) {
+        if (context.classification() != ChannelClassification.PRIVATE) {
             return true;
         }
         return context.senderId()

@@ -71,6 +71,8 @@ public final class VanishManager implements Listener {
     private final SilentContainerPacketAdapter silentContainerPackets;
     private volatile PresenceTransitionSink presenceTransitionSink = (subjectId, viewerId, vanished) -> {
     };
+    private volatile java.util.function.Consumer<Player> publicDepartureSink = ignored -> {
+    };
 
     public VanishManager(
             JavaPlugin plugin,
@@ -204,6 +206,10 @@ public final class VanishManager implements Listener {
     public void clearPresenceTransitionSink() {
         presenceTransitionSink = (subjectId, viewerId, vanished) -> {
         };
+    }
+
+    public void setPublicDepartureSink(java.util.function.Consumer<Player> sink) {
+        publicDepartureSink = Objects.requireNonNull(sink, "sink");
     }
 
     /**
@@ -665,6 +671,7 @@ public final class VanishManager implements Listener {
             rememberCommittedState(playerId, rank, vanished, restoreSelectedMode, selectedGameMode);
             boolean viewerChanged = publishViewerRank(playerId, rank);
             Set<UUID> presenceViewers = presenceViewers(playerId);
+            boolean announceDeparture = vanished && !visibility.isVanished(playerId);
             visibility.setVanished(playerId, rank, vanished);
             if (vanished) {
                 hiddenSpectators.remove(playerId);
@@ -678,7 +685,8 @@ public final class VanishManager implements Listener {
                             vanished,
                             viewerChanged,
                             restoreSelectedMode,
-                            presenceViewers
+                            presenceViewers,
+                            announceDeparture
                     )
             );
             return true;
@@ -740,7 +748,8 @@ public final class VanishManager implements Listener {
             boolean vanished,
             boolean viewerChanged,
             boolean restoreSelectedMode,
-            Set<UUID> presenceViewers
+            Set<UUID> presenceViewers,
+            boolean announceDeparture
     ) {
         UUID playerId = player.getUniqueId();
         if (vanished) {
@@ -758,6 +767,9 @@ public final class VanishManager implements Listener {
             audiences.refreshViewer(playerId);
         }
         audiences.refreshTarget(playerId);
+        if (announceDeparture && visibility.isVanished(playerId)) {
+            publishPublicDeparture(player);
+        }
         publishPresenceTransition(playerId, vanished, presenceViewers);
         player.sendMessage(StaffMessageStyle.style(Component.text(vanished ? "Vanish enabled." : "Vanish disabled.")));
     }
@@ -766,6 +778,14 @@ public final class VanishManager implements Listener {
         return Set.copyOf(audiences.playerIds().stream()
                 .filter(viewerId -> !viewerId.equals(subjectId))
                 .toList());
+    }
+
+    private void publishPublicDeparture(Player player) {
+        try {
+            publicDepartureSink.accept(player);
+        } catch (RuntimeException | LinkageError exception) {
+            plugin.getLogger().log(Level.WARNING, "Public vanish departure failed", exception);
+        }
     }
 
     private void publishPresenceTransition(UUID subjectId, boolean vanished, Set<UUID> viewerIds) {

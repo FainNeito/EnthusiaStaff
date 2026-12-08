@@ -1,0 +1,84 @@
+package net.enthusia.staff.paper.integration;
+
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.logging.Level;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
+
+/** Bridges vanish to DiscordSRV's independent join, quit and achievement listeners. */
+public final class DiscordSrvPresenceIntegration implements AutoCloseable {
+    private static final String VANISH_HOOK = "github.scarsz.discordsrv.hooks.vanish.VanishHook";
+
+    private final Plugin discordSrv;
+    private final Set<Object> hooks;
+    private final Object hook;
+    private final Method sendLeaveMessage;
+    private volatile boolean closed;
+
+    private DiscordSrvPresenceIntegration(
+            Plugin discordSrv, Set<Object> hooks, Object hook, Method sendLeaveMessage
+    ) {
+        this.discordSrv = discordSrv;
+        this.hooks = hooks;
+        this.hook = hook;
+        this.sendLeaveMessage = sendLeaveMessage;
+    }
+
+    public static Optional<DiscordSrvPresenceIntegration> discover(Plugin owner, Predicate<UUID> hidden) {
+        Plugin discordSrv = owner.getServer().getPluginManager().getPlugin("DiscordSRV");
+        if (discordSrv == null || !discordSrv.isEnabled()) {
+            return Optional.empty();
+        }
+        try {
+            Class<?> type = discordSrv.getClass();
+            return Optional.of(install(owner, discordSrv, Class.forName(VANISH_HOOK, false, type.getClassLoader()), hidden));
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
+            owner.getLogger().log(Level.WARNING, "DiscordSRV vanish presence hook is unavailable", failure);
+            return Optional.empty();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    static DiscordSrvPresenceIntegration install(
+            Plugin owner, Plugin discordSrv, Class<?> hookType, Predicate<UUID> hidden
+    ) throws ReflectiveOperationException {
+        Method leave = discordSrv.getClass().getMethod("sendLeaveMessage", Player.class, String.class);
+        Set<Object> hooks = (Set<Object>) discordSrv.getClass().getMethod("getPluginHooks").invoke(discordSrv);
+        Object hook = Proxy.newProxyInstance(hookType.getClassLoader(), new Class<?>[]{hookType},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "getPlugin" -> owner;
+                    case "isEnabled" -> owner.isEnabled();
+                    case "isVanished" -> args[0] instanceof Player player && hidden.test(player.getUniqueId());
+                    case "hook" -> null;
+                    case "equals" -> proxy == args[0];
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "toString" -> "EnthusiaStaff DiscordSRV vanish hook";
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+        hooks.add(hook);
+        return new DiscordSrvPresenceIntegration(discordSrv, hooks, hook, leave);
+    }
+
+    public void announceDeparture(Player player) {
+        if (closed || !discordSrv.isEnabled()) {
+            return;
+        }
+        try {
+            // Use the configured DiscordSRV leave template and channel without firing a real quit event.
+            sendLeaveMessage.invoke(discordSrv, player, player.getName() + " left the game");
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
+            discordSrv.getLogger().log(Level.WARNING, "Could not send Discord vanish departure", failure);
+        }
+    }
+
+    @Override
+    public void close() {
+        closed = true;
+        hooks.remove(hook);
+    }
+}

@@ -24,6 +24,8 @@ For implementation status and source files, use [[Staff Tools, Investigations, a
 /stafftools help
 /stafftools random
 /stafftools spectate <player>
+/stafftools follow <player>
+/stafftools flyspeed <1-10>
 /cheattester ...
 ```
 
@@ -53,6 +55,10 @@ Fresh Staff Mode entry resolves visibility in this order: explicit command overr
 
 Mod, Developer, Admin, and Founder require an active Staff Mode session for normal vanish unless an explicitly unrestricted identity path applies. Helper has no full-vanish authority. Leaving Staff Mode disables the live vanish state but preserves the staff member's last intentional vanish preference for a later vanish-capable rank.
 
+Use the Staff Chat tool or `/staffchat` to switch between the staff channel and your regular RoseChat channel. A public message you intentionally send can be seen by that channel's members while you are vanished. Plain-text replies to moderation GUI prompts are intercepted before public chat and Discord relay, including punishment reasons, private notes and case searches.
+
+DiscordSRV hides real joins, quits and advancement announcements while you are vanished. Turning vanish on while visible uses the configured Discord leave announcement once. This also applies when Staff Mode enables vanish. Reconnecting while already vanished is silent.
+
 ### Before entering
 
 - Finish or leave normal combat first.
@@ -75,6 +81,11 @@ Spectator. After activation:
 - Developer is a technical testing role: world/container interaction, Ender
   mutation, and combat testing remain available while on duty and are audit-logged.
   This does not elevate Developer into Mod/Admin punishment or approval authority.
+
+While Staff Mode is active, every rank is prevented from activating pressure plates,
+tripwire, buttons, levers, and sculk shriekers by contact or use. Sculk sensors,
+calibrated sensors, and shriekers ignore vibrations attributed to staff or their
+projectiles. Other players and ambient vibrations still trigger these blocks normally.
 
 Changing game mode does not enter/leave Staff Mode and does not toggle vanish.
 The selected mode is the real Bukkit/Paper game mode. Spectator block phasing comes
@@ -135,6 +146,8 @@ Random-teleport/cooldown settings under `staff-tools` are restart-owned; `/estaf
 ## Follow / spectate
 
 `/stafftools spectate <player>` and the hotbar action share one path. The target must be an eligible player on the current backend and the target location is captured on the target's owning scheduler before the staff teleport.
+
+Use `/stafftools flyspeed 5` to make manual Staff Mode flight five times normal speed while tracking a fast target. Staff Mode and the spectate permission are required. `/stafftools flyspeed 1` returns to normal flight during the session. Leaving Staff Mode restores the flight speed saved on entry.
 
 Follow / Spectate does not own the staff member's game mode. It must not silently
 toggle Staff Mode or vanish, and lower-rank game-mode restrictions still apply. A
@@ -213,6 +226,8 @@ The owning backend's console can request `staff recover <online-player>`. Target
 Restoration first verifies the original snapshot's SHA-256 integrity. It then compares every decoded saved field with freshly captured runtime state, including ordered inventory slots and item amounts/metadata, effects, location, experience, health and interaction flags. Equivalent serializer ordering and complete yaw rotations do not require identical serialized bytes. An actual mismatch retains recovery and logs only the differing field names; never clear the lock manually.
 
 The invulnerability value is the stored entity flag paired with Bukkit's setter. Paper's computed damage-immunity getter also treats removed entities as immune, which can produce a false restoration mismatch during teleport processing. The reader is isolated to the verified Mojang-mapped Paper runtime methods and fails closed if those methods are unavailable. A failed restore remains available for a subsequent `/staff recover` attempt.
+
+Staff Mode now cancels damage for protected ranks through its active session listener, so it does not write persistent invulnerability on entry. Recovery can clear a stored legacy flag on an inactive or restored protected profile. A protected staff rank, old staff tools, or paired collision and pickup flags can identify a legacy profile after reconnect. Unrestricted identities are exempt. Recovery verifies stored snapshots before repairing any leaked protection after exit.
 
 The relevant command/tool permissions are listed in [[Commands and Permissions]]. Rank semantics are explained in [[Roles and Permissions|Rank-Authority]].
 
