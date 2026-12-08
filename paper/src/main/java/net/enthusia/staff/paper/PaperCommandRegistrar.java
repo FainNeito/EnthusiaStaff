@@ -436,7 +436,9 @@ final class PaperCommandRegistrar {
     private AuthorizationPolicy activeAuthorization() {
         return new ActiveDutyAuthorizationPolicy(
                 authorization(),
-                dependencies.players().staffMode()::authorityActiveOrUnrestricted
+                dependencies.players().staffMode()::authorityActiveOrUnrestricted,
+                ActiveDutyAuthorizationPolicy.punishOffDutyPermission(
+                        dependencies.environment().plugin().getServer())
         );
     }
 
