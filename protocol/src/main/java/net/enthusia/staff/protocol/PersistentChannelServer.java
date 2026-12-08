@@ -162,14 +162,18 @@ public final class PersistentChannelServer implements AutoCloseable {
         return Set.copyOf(sessions.keySet());
     }
 
-    @SuppressWarnings("PMD.CloseResource") // Borrows the lifecycle-owned listening socket without opening one.
     public int boundPort() {
+        return boundAddress().getPort();
+    }
+
+    @SuppressWarnings("PMD.CloseResource") // Borrows the lifecycle-owned listening socket without opening one.
+    InetSocketAddress boundAddress() {
         synchronized (lifecycleLock) {
             ServerSocket current = serverSocket.get();
             if (current == null || !current.isBound()) {
                 throw new IllegalStateException("persistent channel server is not bound");
             }
-            return current.getLocalPort();
+            return (InetSocketAddress) current.getLocalSocketAddress();
         }
     }
 

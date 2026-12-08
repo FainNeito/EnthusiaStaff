@@ -80,11 +80,11 @@ class PersistentChannelTransportTest {
         ChannelFixture fixture = fixture(temporaryDirectory);
         CountDownLatch connected = new CountDownLatch(1);
         AtomicInteger resolutionAttempts = new AtomicInteger();
-        InetAddress testEndpoint = InetAddress.getByAddress("localhost", new byte[]{127, 0, 0, 1});
 
-        try (PersistentChannelServer server = newServer(fixture, ignored -> true)) {
+        InetAddress loopback = InetAddress.getByAddress("localhost", new byte[]{127, 0, 0, 1});
+        try (PersistentChannelServer server = newServer(fixture, loopback, 0, ignored -> true)) {
             server.start();
-            InetSocketAddress resolvedEndpoint = loopbackEndpoint(testEndpoint, server.boundPort());
+            InetSocketAddress resolvedEndpoint = verifiedLoopbackAddress(server);
             PersistentChannelClient.Configuration config = new PersistentChannelClient.Configuration(
                     BACKEND_ID, "localhost", server.boundPort(), fixture.backendKey(), PROXY_ID,
                     fixture.proxyKey(), fixture.clientTls()
@@ -124,7 +124,7 @@ class PersistentChannelTransportTest {
         try (PersistentChannelServer original = newServer(fixture, originalAddress, 0, ignored -> true)) {
             original.start();
             int port = original.boundPort();
-            AtomicReference<InetSocketAddress> currentAddress = new AtomicReference<>(loopbackEndpoint(originalAddress, port));
+            AtomicReference<InetSocketAddress> currentAddress = new AtomicReference<>(verifiedLoopbackAddress(original));
             try (PersistentChannelServer replacement = newServer(fixture, replacementAddress, port, envelope -> {
                 replacementReceived.countDown();
                 return true;
@@ -149,7 +149,7 @@ class PersistentChannelTransportTest {
                 assertTrue(client.send(UUID.randomUUID(), "HEALTH", "{}", Duration.ofSeconds(3)).get());
                 assertEquals(1, replacementReceived.getCount(), "Initial frame went to the replacement");
 
-                currentAddress.set(loopbackEndpoint(replacementAddress, port));
+                currentAddress.set(verifiedLoopbackAddress(replacement));
                 original.close();
 
                 assertTrue(reconnected.await(8, TimeUnit.SECONDS), "Client did not reach the replacement address");
@@ -159,9 +159,10 @@ class PersistentChannelTransportTest {
         }
     }
 
-    private static InetSocketAddress loopbackEndpoint(InetAddress address, int port) {
-        assertTrue(address.isLoopbackAddress(), "transport fixtures must stay on loopback");
-        return new InetSocketAddress(address, port);
+    private static InetSocketAddress verifiedLoopbackAddress(PersistentChannelServer server) {
+        InetSocketAddress bound = server.boundAddress();
+        assertTrue(bound.getAddress().isLoopbackAddress(), "transport fixtures must stay on loopback");
+        return bound;
     }
 
     @Test
