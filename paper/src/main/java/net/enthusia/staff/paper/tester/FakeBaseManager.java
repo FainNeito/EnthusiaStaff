@@ -186,7 +186,7 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
             audits.recordBestEffort(audits.event(operation.operationId, staff.getUniqueId(), operation.targetId,
                     FakeBaseAuditAction.EXTENDED, "COMMITTED", "STAFF_EXTEND"));
             staff.sendMessage(FakeBasePresentation.controls(
-                    operation.template.label() + " extended for 5 minutes.", targetName, NamedTextColor.GREEN));
+                    operation.template.label() + " extended for 5 minutes.", targetName, NamedTextColor.GREEN, operation.template.ore() == null));
         }
     }
 
@@ -302,7 +302,8 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
             return;
         }
         message(operation.staffId, FakeBasePresentation.controls(
-                operation.template.label() + " shown to " + target.getName() + " for 5 minutes.", target.getName(), StaffMessageStyle.THEME_COPPER));
+                operation.template.label() + " shown to " + target.getName() + " for 5 minutes.", target.getName(),
+                StaffMessageStyle.THEME_COPPER, operation.template.ore() == null));
     }
 
     private String activationUnavailableReason(Player target, FakeBaseOperation operation) {
@@ -396,7 +397,7 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
             audits.recordBestEffort(audits.event(operation.operationId, operation.staffId, operation.targetId,
                     FakeBaseAuditAction.WARNING_SENT, "COMMITTED", "FOUR_MINUTE_WARNING"));
             message(operation.staffId, FakeBasePresentation.controls(
-                    operation.template.label() + " expires in about 1 minute.", target.getName(), NamedTextColor.YELLOW));
+                    operation.template.label() + " expires in about 1 minute.", target.getName(), NamedTextColor.YELLOW, operation.template.ore() == null));
         }
     }
 
