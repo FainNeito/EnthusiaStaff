@@ -243,6 +243,7 @@ record PaperRuntimeComponents(
                 dependencies.environment().workers()
         );
         registerListener(plugin, new StaffToolTransferListener(plugin, staffMode));
+        registerListener(plugin, new net.enthusia.staff.paper.staff.StaffDutyCommandGate(staffMode));
         registerListener(plugin, new HelperObserverProtectionListener(staffMode));
         registerListener(plugin, new StaffModeDeathListener(staffMode));
         registerListener(plugin, new StaffModeWorldInteractionListener(staffMode));
