@@ -1,5 +1,6 @@
 package net.enthusia.staff.discordbot;
 
+import net.enthusia.staff.domain.player.PlayerNames;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -227,7 +228,7 @@ final class StaffModerationController {
         List<Choice> choices = ambiguous.matches().stream()
                 .map(identity -> new Choice(
                         shorten(
-                                identity.currentUsername().orElse(identity.playerId().toString()),
+                                PlayerNames.label(identity),
                                 AMBIGUOUS_LABEL_LIMIT
                         ),
                         identity.playerId().toString()

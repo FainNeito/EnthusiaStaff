@@ -12,8 +12,10 @@ import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
 import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemFrame;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -21,7 +23,9 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.block.BlockReceiveGameEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
+import org.bukkit.event.entity.EntityInteractEvent;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -193,8 +197,54 @@ public final class StaffModeWorldInteractionListener implements Listener {
         if (!onDuty(player)) {
             return;
         }
+        if (event.getClickedBlock() != null && triggersMechanism(event.getAction(), event.getClickedBlock().getType())) {
+            event.setCancelled(true);
+            return;
+        }
         if (!staffMode.isUnrestricted(player)) {
             enforceRankedInteraction(player, event);
+        }
+    }
+
+    private static boolean triggersMechanism(Action action, Material material) {
+        return switch (action) {
+            case PHYSICAL -> isContactTrigger(material) || material == Material.SCULK_SHRIEKER;
+            case RIGHT_CLICK_BLOCK -> isButton(material) || material == Material.LEVER;
+            default -> false;
+        };
+    }
+
+    private static boolean isContactTrigger(Material material) {
+        return material == Material.TRIPWIRE || material.name().endsWith("_PRESSURE_PLATE");
+    }
+
+    private static boolean isButton(Material material) {
+        return material.name().endsWith("_BUTTON");
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onProjectileTrigger(EntityInteractEvent event) {
+        if (event.getEntity() instanceof Projectile projectile
+                && projectile.getShooter() instanceof Player shooter && onDuty(shooter)) {
+            Material material = event.getBlock().getType();
+            if (isContactTrigger(material) || isButton(material)) {
+                event.setCancelled(true);
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onSculkVibration(BlockReceiveGameEvent event) {
+        Material material = event.getBlock().getType();
+        if (material != Material.SCULK_SENSOR && material != Material.CALIBRATED_SCULK_SENSOR
+                && material != Material.SCULK_SHRIEKER) {
+            return;
+        }
+        Entity source = event.getEntity();
+        if ((source instanceof Player player && onDuty(player))
+                || (source instanceof Projectile projectile
+                        && projectile.getShooter() instanceof Player shooter && onDuty(shooter))) {
+            event.setCancelled(true);
         }
     }
 

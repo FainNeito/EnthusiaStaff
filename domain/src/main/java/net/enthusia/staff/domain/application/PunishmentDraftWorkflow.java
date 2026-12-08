@@ -201,7 +201,8 @@ public final class PunishmentDraftWorkflow {
     }
 
     private static boolean requiresRequest(Actor actor, PunishmentExpectation expectation) {
-        return PunishmentApprovalRules.requiresApproval(actor.rank(), expectation.customDuration());
+        return PunishmentApprovalRules.requiresApproval(actor.rank(), expectation.sanctions(),
+                expectation.customDuration());
     }
 
     private static PunishmentResult.Rejected draftNotFound() {

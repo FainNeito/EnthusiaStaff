@@ -40,6 +40,11 @@ public interface StaffSessionStore {
 
     Optional<StaffSessionSnapshot> beginExit(UUID staffId, Instant now);
 
+    /** Begins terminal recovery only for the exact already-restored detached lease. */
+    default Optional<StaffSessionSnapshot> beginDetachedExit(StaffSessionSnapshot expected, Instant now) {
+        throw new UnsupportedOperationException("fenced detached Staff Mode exit is not supported");
+    }
+
     /**
      * Closes only the exact detached lease whose source backend already verified restoration.
      * No destination player snapshot is applied. Older adapters fail closed.

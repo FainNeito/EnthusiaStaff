@@ -32,7 +32,7 @@ Subcommands have independent permissions. `/estaff verify full` additionally req
 
 | Command | Usage | Primary permission |
 | --- | --- | --- |
-| `/punish` | `/punish <player> [reason-id]` or `/punish resume <player>` | `enthusiastaff.punish` |
+| `/punish` | `/punish <player> [reason-id]`, `/punish resume <player>`, or `/punish confirm <player>` | `enthusiastaff.punish` |
 | `/ban` | `/ban <player> [reason-id]` | `enthusiastaff.punish` |
 | `/mute` | `/mute <player> [reason-id]` | `enthusiastaff.punish` |
 | `/warn` | `/warn <player> [reason-id]` | `enthusiastaff.punish` |
@@ -94,6 +94,7 @@ Do not manually edit link rows to recover a normal user flow. See [Discord Moder
 | `/unfreeze <player> <reason> CONFIRM` | release freeze | `enthusiastaff.freeze` |
 | `/staff [recover|-v|vanish|-nv|visible]` | enter/leave durable Staff Mode, recover a snapshot, or choose entry visibility | `enthusiastaff.staffmode` |
 | `/stafftools` | Staff Tools menu and supported direct sub-actions | `enthusiastaff.stafftools.menu` plus action node |
+| `/stafftools flyspeed <1-10>` | Set the flight multiplier for the current Staff Mode session | `enthusiastaff.stafftools.menu` and `enthusiastaff.stafftools.spectate` |
 | `/fakebase ...` | bounded fake-base tester workflow | `enthusiastaff.cheattester.fake-base` |
 | `/vanish` | toggle vanish / supported tab options | `enthusiastaff.vanish` |
 | `/staffchat` | toggle configured staff chat channel | `enthusiastaff.staffchat` |

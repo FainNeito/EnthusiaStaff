@@ -21,7 +21,7 @@ import net.enthusia.staff.domain.application.PunishmentRequestRecipientPolicy;
 import net.enthusia.staff.domain.auth.Actor;
 import net.enthusia.staff.domain.auth.StaffRank;
 import net.enthusia.staff.domain.casefile.CaseVisibility;
-import net.enthusia.staff.domain.player.PlayerIdentity;
+import net.enthusia.staff.domain.player.PlayerNames;
 import net.enthusia.staff.domain.ports.PlayerDirectory;
 import net.enthusia.staff.domain.ports.PunishmentRequestAlertStore;
 import net.enthusia.staff.domain.ports.PunishmentRequestStore;
@@ -608,12 +608,10 @@ public final class PunishmentRequestAlertWorker {
             return null;
         }
         try {
-            return players.find(playerId.toString())
-                    .flatMap(PlayerIdentity::currentUsername)
-                    .orElse(playerId.toString());
+            return new PlayerNames(players).apply(playerId);
         } catch (RuntimeException exception) {
-            logger.log(Level.FINE, "Player display-name lookup failed; UUID fallback will be used", exception);
-            return playerId.toString();
+            logger.log(Level.FINE, "Player display-name lookup failed", exception);
+            return PlayerNames.UNKNOWN_PLAYER;
         }
     }
 

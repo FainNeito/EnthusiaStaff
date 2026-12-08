@@ -1,5 +1,7 @@
 package net.enthusia.staff.paper.automod;
 
+import net.enthusia.staff.paper.PlayerMessageDispatcher;
+import net.enthusia.staff.paper.alert.StaffAlertOwnerDispatch;
 import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import java.time.Clock;
@@ -23,7 +25,6 @@ import net.enthusia.staff.domain.auth.StaffRank;
 import net.enthusia.staff.domain.casefile.CaseVisibility;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
-import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -37,6 +38,7 @@ public final class AutomodListener implements Listener {
     private static final Actor SYSTEM_ACTOR = new Actor(new UUID(0L, 0L), "Enthusia Automod", StaffRank.SYSTEM);
 
     private final JavaPlugin plugin;
+    private final PlayerMessageDispatcher messages;
     private final Clock clock;
     private final StrictVariantMatcher matcher;
     private final Supplier<OperationalMode> mode;
@@ -55,6 +57,7 @@ public final class AutomodListener implements Listener {
             Consumer<UUID> invalidateMute
     ) {
         this.plugin = plugin;
+        this.messages = new PlayerMessageDispatcher(plugin);
         this.clock = clock;
         this.matcher = matcher;
         this.mode = mode;
@@ -81,7 +84,8 @@ public final class AutomodListener implements Listener {
         String normalized = StrictVariantMatcher.normalize(message);
         int fingerprint = normalized.hashCode();
         Instant now = clock.instant();
-        Detection prior = recent.put(player.getUniqueId(), new Detection(fingerprint, now));
+        UUID playerId = player.getUniqueId();
+        Detection prior = recent.put(playerId, new Detection(fingerprint, now));
         if (prior != null && prior.fingerprint() == fingerprint
                 && prior.detectedAt().plus(DUPLICATE_WINDOW).isAfter(now)) {
             cancellation.accept(true);
@@ -91,7 +95,7 @@ public final class AutomodListener implements Listener {
         cancellation.accept(true);
         notify(player, "Your public message was blocked by network moderation.");
         try {
-            workers.execute(() -> createCase(player.getUniqueId()));
+            workers.execute(() -> createCase(playerId));
         } catch (RejectedExecutionException exception) {
             plugin.getLogger().severe("Automod matched a configured variant but the bounded work queue was full");
             alertStaff("Automod blocked a message, but case creation could not enter the bounded work queue.");
@@ -125,14 +129,15 @@ public final class AutomodListener implements Listener {
     }
 
     private void alertStaff(String message) {
-        plugin.getServer().getGlobalRegionScheduler().execute(plugin, () ->
-                plugin.getServer().getOnlinePlayers().stream()
-                        .filter(player -> player.hasPermission("enthusiastaff.alerts"))
-                        .forEach(player -> player.sendMessage(StaffMessageStyle.style(Component.text(message)))));
+        StaffAlertOwnerDispatch.alert(
+                plugin,
+                StaffMessageStyle.style(Component.text(message)),
+                player -> player.hasPermission("enthusiastaff.alerts")
+        );
     }
 
-    private void notify(CommandSender sender, String message) {
-        plugin.getServer().getGlobalRegionScheduler().execute(plugin, () -> sender.sendMessage(StaffMessageStyle.style(Component.text(message))));
+    private void notify(Player sender, String message) {
+        messages.send(sender, StaffMessageStyle.style(Component.text(message)));
     }
 
     private record Detection(int fingerprint, Instant detectedAt) {

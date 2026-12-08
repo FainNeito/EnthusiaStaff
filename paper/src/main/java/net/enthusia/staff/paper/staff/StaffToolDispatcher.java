@@ -42,6 +42,7 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
     private static final int NO_ARGUMENTS = 0;
     private static final int ACTION_ARGUMENTS = 1;
     private static final int TARGET_ARGUMENTS = 2;
+    private static final int MAX_FLIGHT_MULTIPLIER = 10;
 
     private final JavaPlugin plugin;
     private final StaffModeManager staffMode;
@@ -443,12 +444,16 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
     }
 
     private void runCommand(Player player, String commandLine) {
-        if (!player.performCommand(commandLine)) {
+        if (!player.performCommand(ownedCommand(commandLine))) {
             player.sendMessage(StaffMessageStyle.style(Component.text(
                     "That staff action is unavailable on this backend. Use /estaff verify and the command fallback.",
                     NamedTextColor.RED
             )));
         }
+    }
+
+    static String ownedCommand(String commandLine) {
+        return "enthusiastaff:" + commandLine;
     }
 
     private void beginNamedFollowOrSpectate(UUID actorId, String targetName) {
@@ -505,13 +510,53 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
             launch(player);
             return;
         }
+        if (arguments.length == ACTION_ARGUMENTS && arguments[0].equalsIgnoreCase("spectator")) {
+            onEntity(player.getUniqueId(), current -> {
+                if (!staffMode.toggleSpectator(current)) {
+                    current.sendMessage(StaffMessageStyle.warning(
+                            "Spectator mode requires an active Staff Mode session and permission to spectate."
+                    ));
+                }
+            });
+            return;
+        }
         if (isFollowCommand(arguments)) {
             beginNamedFollowOrSpectate(player.getUniqueId(), arguments[1]);
             return;
         }
+        if (arguments.length == TARGET_ARGUMENTS && arguments[0].equalsIgnoreCase("flyspeed")) {
+            onEntity(player.getUniqueId(), current -> setFlightSpeed(current, arguments[1]));
+            return;
+        }
         player.sendMessage(StaffMessageStyle.style(Component.text(
-                "Usage: /" + label + " [help | random | launch | spectate <player>]"
+                "Usage: /" + label + " [help | random | launch | spectator | spectate <player> | flyspeed <1-10>]"
         )));
+    }
+
+    private void setFlightSpeed(Player player, String value) {
+        if (!staffMode.authorityActive(player.getUniqueId())
+                || !staffMode.authorizedForTool(player, StaffToolDefinition.SPECTATE)
+                || !player.hasPermission(StaffToolDefinition.SPECTATE.permission())
+                || !player.getAllowFlight()) {
+            player.sendMessage(StaffMessageStyle.style("Flight speed requires Staff Mode, flight, and permission to spectate."));
+            return;
+        }
+        int multiplier = flightMultiplier(value);
+        if (multiplier == 0) {
+            player.sendMessage(StaffMessageStyle.style("Use /stafftools flyspeed <1-10>. Use 1 for normal flight."));
+            return;
+        }
+        player.setFlySpeed(multiplier / 10.0f);
+        player.sendMessage(StaffMessageStyle.style("Staff flight speed set to " + multiplier + "x."));
+    }
+
+    static int flightMultiplier(String value) {
+        try {
+            int multiplier = Integer.parseInt(value);
+            return multiplier >= 1 && multiplier <= MAX_FLIGHT_MULTIPLIER ? multiplier : 0;
+        } catch (NumberFormatException exception) {
+            return 0;
+        }
     }
 
     private static boolean isRandomCommand(String[] arguments) {
@@ -541,7 +586,7 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
             return List.of();
         }
         String prefix = arguments[0].toLowerCase(Locale.ROOT);
-        return List.of("help", "random", "launch", "spectate", "follow").stream()
+        return List.of("help", "random", "launch", "spectator", "spectate", "follow", "flyspeed").stream()
                 .filter(value -> value.startsWith(prefix))
                 .toList();
     }

@@ -204,6 +204,45 @@ class PaperConfigurationLoaderTest {
     }
 
     @Test
+    void punishmentRequiresStaffModeOnlyWhenConfiguredAndReportChangesDefaultToOn() throws IOException {
+        ModerationFeatureSettings defaults = load(validConfiguration()).moderationFeatures();
+        ModerationFeatureSettings punishmentsOnDuty = load(validConfiguration() + """
+                moderation-duty:
+                  require-staff-mode-for-punishments: true
+                """).moderationFeatures();
+        ModerationFeatureSettings reportsOffDuty = load(validConfiguration() + """
+                moderation-duty:
+                  require-staff-mode-for-report-changes: false
+                """).moderationFeatures();
+
+        assertFalse(defaults.requireStaffModeForPunishments());
+        assertTrue(defaults.requireStaffModeForReportChanges());
+        assertTrue(punishmentsOnDuty.requireStaffModeForPunishments());
+        assertTrue(punishmentsOnDuty.requireStaffModeForReportChanges());
+        assertFalse(reportsOffDuty.requireStaffModeForPunishments());
+        assertFalse(reportsOffDuty.requireStaffModeForReportChanges());
+    }
+
+    @Test
+    void rejectsInvalidStaffModeRequirements() {
+        String configuration = validConfiguration() + """
+                moderation-duty:
+                  require-staff-mode-for-punishments: "false"
+                  require-staff-mode-for-report-changes: off-duty
+                """;
+
+        PaperConfigurationValidationException exception = assertThrows(
+                PaperConfigurationValidationException.class,
+                () -> load(configuration)
+        );
+
+        assertContains(exception.errors(),
+                "moderation-duty.require-staff-mode-for-punishments must be true or false");
+        assertContains(exception.errors(),
+                "moderation-duty.require-staff-mode-for-report-changes must be true or false");
+    }
+
+    @Test
     void invalidHistoryAndReasonSettingsAreRejectedTogether() throws IOException {
         String configuration = validConfiguration() + """
                 history:

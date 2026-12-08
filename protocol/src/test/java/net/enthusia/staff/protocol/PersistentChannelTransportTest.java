@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -15,6 +16,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import javax.crypto.SecretKey;
 import javax.net.ssl.SSLContext;
@@ -72,6 +75,89 @@ class PersistentChannelTransportTest {
     }
 
     @Test
+    void retriesHostnameResolutionAfterEndpointBecomesAvailable(@TempDir Path temporaryDirectory)
+            throws Exception {
+        ChannelFixture fixture = fixture(temporaryDirectory);
+        CountDownLatch connected = new CountDownLatch(1);
+        AtomicInteger resolutionAttempts = new AtomicInteger();
+
+        try (PersistentChannelServer server = newServer(fixture, ignored -> true)) {
+            server.start();
+            PersistentChannelClient.Configuration config = new PersistentChannelClient.Configuration(
+                    BACKEND_ID, "localhost", server.boundPort(), fixture.backendKey(), PROXY_ID,
+                    fixture.proxyKey(), fixture.clientTls()
+            );
+            try (PersistentChannelClient client = new PersistentChannelClient(
+                    config,
+                    Clock.systemUTC(),
+                    ignored -> true,
+                    state -> {
+                        if ("CONNECTED".equals(state)) {
+                            connected.countDown();
+                        }
+                    },
+                    (host, port) -> resolutionAttempts.incrementAndGet() == 1
+                            ? InetSocketAddress.createUnresolved(host, port)
+                            : new InetSocketAddress(host, port)
+            )) {
+                client.start();
+                assertTrue(connected.await(8, TimeUnit.SECONDS));
+                assertTrue(client.send(UUID.randomUUID(), "HEALTH", "{}", Duration.ofSeconds(3)).get());
+                assertTrue(resolutionAttempts.get() >= 2);
+            }
+        }
+    }
+
+    @Test
+    @SuppressWarnings("try") // Close the original listener while the client is still running.
+    void reconnectsToNewAddressAfterAnEstablishedConnectionCloses(@TempDir Path temporaryDirectory)
+            throws Exception {
+        ChannelFixture fixture = fixture(temporaryDirectory);
+        CountDownLatch connected = new CountDownLatch(1);
+        CountDownLatch reconnected = new CountDownLatch(2);
+        CountDownLatch replacementReceived = new CountDownLatch(1);
+        InetAddress originalAddress = InetAddress.getByAddress("localhost", new byte[]{127, 0, 0, 1});
+        InetAddress replacementAddress = InetAddress.getByAddress("localhost", new byte[]{127, 0, 0, 2});
+        AtomicReference<InetAddress> currentAddress = new AtomicReference<>(originalAddress);
+
+        try (PersistentChannelServer original = newServer(fixture, originalAddress, 0, ignored -> true)) {
+            original.start();
+            int port = original.boundPort();
+            try (PersistentChannelServer replacement = newServer(fixture, replacementAddress, port, envelope -> {
+                replacementReceived.countDown();
+                return true;
+            }); PersistentChannelClient client = new PersistentChannelClient(
+                    new PersistentChannelClient.Configuration(
+                            BACKEND_ID, "localhost", port, fixture.backendKey(), PROXY_ID,
+                            fixture.proxyKey(), fixture.clientTls()
+                    ),
+                    Clock.systemUTC(),
+                    ignored -> true,
+                    state -> {
+                        if ("CONNECTED".equals(state)) {
+                            connected.countDown();
+                            reconnected.countDown();
+                        }
+                    },
+                    (host, resolvedPort) -> new InetSocketAddress(currentAddress.get(), resolvedPort)
+            )) {
+                replacement.start();
+                client.start();
+                assertTrue(connected.await(5, TimeUnit.SECONDS), "Client did not reach the original address");
+                assertTrue(client.send(UUID.randomUUID(), "HEALTH", "{}", Duration.ofSeconds(3)).get());
+                assertEquals(1, replacementReceived.getCount(), "Initial frame went to the replacement");
+
+                currentAddress.set(replacementAddress);
+                original.close();
+
+                assertTrue(reconnected.await(8, TimeUnit.SECONDS), "Client did not reach the replacement address");
+                assertTrue(client.send(UUID.randomUUID(), "HEALTH", "{}", Duration.ofSeconds(3)).get());
+                assertTrue(replacementReceived.await(3, TimeUnit.SECONDS));
+            }
+        }
+    }
+
+    @Test
     void rejectsInvalidStoresAndAMismatchedCertificateHost(@TempDir Path temporaryDirectory) throws Exception {
         ChannelFixture fixture = fixture(temporaryDirectory);
         assertInvalidTlsStoresFailClosed(fixture.stores());
@@ -112,11 +198,20 @@ class PersistentChannelTransportTest {
             ChannelFixture fixture,
             ChannelMessageHandler handler
     ) throws java.net.UnknownHostException {
+        return newServer(fixture, InetAddress.getByName("127.0.0.1"), 0, handler);
+    }
+
+    private static PersistentChannelServer newServer(
+            ChannelFixture fixture,
+            InetAddress bindAddress,
+            int port,
+            ChannelMessageHandler handler
+    ) {
         return new PersistentChannelServer(
                 new PersistentChannelServer.Configuration(
                         PROXY_ID,
-                        InetAddress.getByName("127.0.0.1"),
-                        0,
+                        bindAddress,
+                        port,
                         Map.of(BACKEND_ID, fixture.backendKey()),
                         fixture.proxyKey(),
                         fixture.serverTls(),

@@ -13,6 +13,7 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -21,6 +22,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import javax.crypto.SecretKey;
 import javax.net.ssl.SSLContext;
@@ -53,7 +55,9 @@ public final class PersistentChannelClient implements AutoCloseable {
     private static final int READ_TIMEOUT_MILLIS = 120_000;
 
     private final String backendId;
-    private final InetSocketAddress remoteAddress;
+    private final String remoteHost;
+    private final int remotePort;
+    private final BiFunction<String, Integer, InetSocketAddress> addressResolver;
     private final SSLSocketFactory socketFactory;
     private final EnvelopeAuthenticator verifier;
     private final EnvelopeAuthenticator signer;
@@ -77,11 +81,23 @@ public final class PersistentChannelClient implements AutoCloseable {
             ChannelMessageHandler handler,
             Consumer<String> stateSink
     ) {
+        this(configuration, clock, handler, stateSink, InetSocketAddress::new);
+    }
+
+    PersistentChannelClient(
+            Configuration configuration,
+            Clock clock,
+            ChannelMessageHandler handler,
+            Consumer<String> stateSink,
+            BiFunction<String, Integer, InetSocketAddress> addressResolver
+    ) {
         if (configuration == null || clock == null || handler == null || stateSink == null) {
             throw new IllegalArgumentException("persistent channel client configuration is invalid");
         }
         this.backendId = configuration.backendId();
-        this.remoteAddress = new InetSocketAddress(configuration.host(), configuration.port());
+        this.remoteHost = configuration.host();
+        this.remotePort = configuration.port();
+        this.addressResolver = Objects.requireNonNull(addressResolver, "addressResolver");
         this.socketFactory = configuration.tlsContext().getSocketFactory();
         this.clock = clock;
         this.handler = handler;
@@ -189,7 +205,8 @@ public final class PersistentChannelClient implements AutoCloseable {
         SSLSocket opened = (SSLSocket) socketFactory.createSocket();
         try (opened) {
             configureTls(opened);
-            opened.connect(remoteAddress, CONNECT_TIMEOUT_MILLIS);
+            // A proxy restart can replace the address behind its hostname.
+            opened.connect(addressResolver.apply(remoteHost, remotePort), CONNECT_TIMEOUT_MILLIS);
             opened.setKeepAlive(true);
             opened.setTcpNoDelay(true);
             opened.setSoTimeout(HANDSHAKE_TIMEOUT_MILLIS);

@@ -172,7 +172,7 @@ final class StaffToolSpectateFlow {
             followAttempts.remove(actor.getUniqueId(), attempt);
             actor.sendMessage(StaffMessageStyle.style(Component.text(
                     "Unable to keep following this player; no continuous follow was started.",
-                    NamedTextColor.RED)));
+                    StaffMessageStyle.THEME_CRIMSON)));
         }
     }
 
@@ -313,7 +313,7 @@ final class StaffToolSpectateFlow {
             followAttempts.remove(actor.getUniqueId(), attempt);
             actor.sendMessage(StaffMessageStyle.style(Component.text(
                     "Direct spectating was cancelled because the target connection changed.",
-                    NamedTextColor.YELLOW
+                    StaffMessageStyle.THEME_GOLD
             )));
             return;
         }
@@ -321,7 +321,7 @@ final class StaffToolSpectateFlow {
             followAttempts.remove(actor.getUniqueId(), attempt);
             actor.sendMessage(StaffMessageStyle.style(Component.text(
                     "Direct spectating was cancelled because that target entered vanish.",
-                    NamedTextColor.YELLOW
+                    StaffMessageStyle.THEME_GOLD
             )));
             return;
         }
@@ -337,7 +337,7 @@ final class StaffToolSpectateFlow {
             ownedSpectators.remove(actor.getUniqueId());
             actor.sendMessage(StaffMessageStyle.style(Component.text(
                     "Teleported to " + snapshot.name() + "; direct spectator attachment was unavailable.",
-                    NamedTextColor.YELLOW
+                    StaffMessageStyle.THEME_GOLD
             )));
         }
     }
@@ -362,7 +362,7 @@ final class StaffToolSpectateFlow {
             ownedSpectators.remove(actor.getUniqueId());
             actor.sendMessage(StaffMessageStyle.style(Component.text(
                     "Direct spectating was cancelled because its safety monitor could not start.",
-                    NamedTextColor.RED
+                    StaffMessageStyle.THEME_CRIMSON
             )));
             return false;
         }
@@ -398,7 +398,7 @@ final class StaffToolSpectateFlow {
             stop(actor);
             actor.sendMessage(StaffMessageStyle.style(Component.text(
                     "Follow/Spectate was cancelled because your staff session or permission changed.",
-                    NamedTextColor.RED
+                    StaffMessageStyle.THEME_CRIMSON
             )));
             cancelTask.run();
             return true;
@@ -407,7 +407,7 @@ final class StaffToolSpectateFlow {
             stop(actor);
             actor.sendMessage(StaffMessageStyle.style(Component.text(
                     "Spectating stopped because that target entered vanish.",
-                    NamedTextColor.YELLOW
+                    StaffMessageStyle.THEME_GOLD
             )));
             cancelTask.run();
             return true;
@@ -458,7 +458,7 @@ final class StaffToolSpectateFlow {
         }
         actor.sendMessage(StaffMessageStyle.style(Component.text(
                 "Follow/Spectate was cancelled because your staff session or permission changed.",
-                NamedTextColor.RED
+                StaffMessageStyle.THEME_CRIMSON
         )));
         return false;
     }

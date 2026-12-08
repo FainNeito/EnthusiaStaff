@@ -1,6 +1,5 @@
 package net.enthusia.staff.velocity;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.time.Instant;
 import java.util.List;
@@ -13,6 +12,7 @@ import net.enthusia.staff.domain.player.PlayerIdentity;
 import net.enthusia.staff.domain.player.PlayerPlatform;
 import net.kyori.adventure.text.Component;
 import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class AltRelationshipPresentationTest {
     private static final Instant CREATED = Instant.parse("2026-09-10T12:00:00Z");
@@ -28,7 +28,7 @@ class AltRelationshipPresentationTest {
                 List.of(new CurrentLinkedMinecraftAccount(linkedId, Optional.of("VerifiedLink"), CREATED)),
                 true,
                 List.of(new AltRelationshipSummary(networkId, AltRelationshipState.CONFIDENT, 0.75, false, CREATED)),
-                java.util.Map.of(networkId, "NetworkAlt")
+                id -> ".OfflineBedrockPlayer"
         );
 
         assertEquals(List.of(
@@ -36,28 +36,7 @@ class AltRelationshipPresentationTest {
                 Component.text("Verified linked Minecraft accounts: 1"),
                 Component.text("- VerifiedLink (linked 2026-09-10T12:00:00Z)"),
                 Component.text("Network relationships: 1"),
-                Component.text("- NetworkAlt CONFIDENT confidence=75%")
-        ), rendered);
-    }
-
-    @Test
-    void fallsBackToUuidWhenRelatedPlayerNameIsUnknown() {
-        UUID targetId = UUID.fromString("00000000-0000-0000-0000-000000000021");
-        UUID networkId = UUID.fromString("00000000-0000-0000-0000-000000000022");
-
-        List<Component> rendered = AltRelationshipPresentation.render(
-                player(targetId, "Target"),
-                List.of(),
-                true,
-                List.of(new AltRelationshipSummary(networkId, AltRelationshipState.LOW_CONFIDENCE, 0.4, true, CREATED)),
-                java.util.Map.of()
-        );
-
-        assertEquals(List.of(
-                Component.text("Alt review for Target:"),
-                Component.text("Verified linked Minecraft accounts: 0"),
-                Component.text("Network relationships: 1"),
-                Component.text("- " + networkId + " LOW_CONFIDENCE confidence=40% locked")
+                Component.text("- .OfflineBedrockPlayer CONFIDENT confidence=75%")
         ), rendered);
     }
 
@@ -70,7 +49,7 @@ class AltRelationshipPresentationTest {
                 List.of(),
                 false,
                 List.of(),
-                java.util.Map.of()
+                id -> { throw new AssertionError("No player name should be looked up"); }
         );
 
         assertEquals(List.of(
@@ -82,5 +61,22 @@ class AltRelationshipPresentationTest {
 
     private static PlayerIdentity player(UUID playerId, String username) {
         return new PlayerIdentity(playerId, Optional.of(username), PlayerPlatform.JAVA, CREATED, CREATED);
+    }
+
+    @Test
+    void resolvesUnnamedVerifiedLinkAndKeepsUnknownNetworkPlayerDistinct() {
+        UUID linked = UUID.randomUUID();
+        UUID unknown = UUID.randomUUID();
+        List<Component> lines = AltRelationshipPresentation.render(
+                player(UUID.randomUUID(), "Target"),
+                List.of(new CurrentLinkedMinecraftAccount(linked, Optional.of(linked.toString()), CREATED)),
+                true,
+                List.of(new AltRelationshipSummary(unknown, AltRelationshipState.CONFIDENT, 0.75, true, CREATED)),
+                id -> id.equals(linked) ? "OfflineJavaPlayer"
+                        : unknown.toString()
+        );
+        assertEquals(Component.text("- OfflineJavaPlayer (linked 2026-09-10T12:00:00Z)"), lines.get(2));
+        assertEquals(Component.text("- Unknown player CONFIDENT confidence=75% locked"),
+                lines.get(4));
     }
 }

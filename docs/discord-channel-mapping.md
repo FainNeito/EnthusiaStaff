@@ -21,12 +21,7 @@ Fired for every freeze/unfreeze from **every** source (staff `/freeze` command, 
 reconciliation). These are punishments: they land in #in-game-punishments with the target,
 the acting staffer, and the freeze reason.
 
-**Fields eligible for the punishment webhook embed:**
-| Field | Description |
-|---|---|
-| `targetId` | Frozen player's UUID |
-| `actorId` | Staff member who froze/unfroze |
-| `reason` | Freeze reason |
+The card identifies the player and staff member by name when available and shows the freeze reason and time.
 
 ### Event: `PUNISHMENT_CREATED`
 Emitted for new punishments committed through **EnthusiaStaff's punishment pipeline** (not independent external punishment sources):
@@ -34,22 +29,9 @@ Emitted for new punishments committed through **EnthusiaStaff's punishment pipel
 - RoseChat AI automated moderation (30-day public mutes)
 - Other sources invoking `PunishmentService.create()` with the required authority and policy
 
-**Rich fields included:**
-| Field | Description |
-|---|---|
-| `caseId` | Unique case identifier |
-| `targetId` | Punished player's UUID |
-| `reasonId` | Configured reason ID (e.g., `chat.ai-moderation`) |
-| `family` | Punishment family/category |
-| `publicReason` | Human-readable public reason |
-| `issuedAt` | Timestamp of issuance |
-| `actorName` | Display name of issuer (staff name or "Enthusia AI Moderation") |
-| `actorRank` | Rank of issuer (HELPER, MOD, ADMIN, FOUNDER, SYSTEM) |
-| `sanctionTypes` | List of sanction types (e.g., `["PUBLIC_MUTE"]`) |
-| `sanctionDetails` | Human-readable per-sanction details (e.g., `["PUBLIC_MUTE (30 days)"]`) |
-| `sanctionIds` | Individual sanction UUIDs |
+The card shows the player's current Minecraft name, a readable reason, the outcome and duration, staff name and rank where available, and a Discord-localized timestamp. Confirmed Java profiles use an MC Heads skin thumbnail. Bedrock and unresolved profiles appear without a thumbnail.
 
-The `PUNISHMENT_CREATED` webhook view is a **whitelisted projection**, not a dump of the persisted punishment case. The private `internalExplanation` field may exist in MariaDB, including sensitive moderation evidence, but the outbound Discord renderer excludes it (PR #531). Do not copy raw outbox payloads into Discord or public CI logs to bypass this boundary. The public reason, sanction type/duration, actor and case identifiers remain visible.
+Case, request and sanction identifiers remain available in durable audit records. The webhook excludes raw identifiers and internal investigation notes.
 
 ### Event: `SANCTION_CHANGED`
 Fired when a sanction is modified after creation:
@@ -58,8 +40,7 @@ Fired when a sanction is modified after creation:
 - Revoked (`REVOKE`)
 - Fully overturned on appeal (`FULL_OVERTURN`)
 
-**Fields:** `caseId`, `sanctionId`, `action`, `previousStatus`, `resultingStatus`,
-`previousExpiration`, `resultingExpiration`, `reason`, `actorId`, `actorName`
+The update card shows the action, player and staff names when found, reason, event time, and a new expiration when available.
 
 ### Event: `PUNISHMENT_REQUEST_*`
 Helper punishment request workflow (not final punishments):

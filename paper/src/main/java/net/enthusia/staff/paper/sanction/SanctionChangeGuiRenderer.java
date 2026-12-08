@@ -8,6 +8,7 @@ import net.enthusia.staff.domain.auth.Actor;
 import net.enthusia.staff.domain.casefile.CaseReview;
 import net.enthusia.staff.domain.casefile.SanctionReview;
 import net.enthusia.staff.domain.sanction.SanctionChangeAction;
+import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -56,14 +57,14 @@ final class SanctionChangeGuiRenderer {
         for (int slot = 0; slot < CONTENT_SIZE && offset + slot < state.cases().size(); slot++) {
             CaseReview review = state.cases().get(offset + slot);
             List<Component> lore = new ArrayList<>();
-            lore.add(Component.text(review.publicReason(), NamedTextColor.WHITE));
-            lore.add(Component.text(review.exactReasonId(), NamedTextColor.DARK_GRAY));
-            lore.add(Component.text("State: " + review.state(), NamedTextColor.GRAY));
-            lore.add(Component.text("Issued: " + review.issuedAt(), NamedTextColor.GRAY));
+            lore.add(Component.text(review.publicReason(), StaffMessageStyle.THEME_CREAM));
+            lore.add(Component.text(review.exactReasonId(), StaffMessageStyle.THEME_MUTED));
+            lore.add(Component.text("State: " + review.state(), StaffMessageStyle.THEME_MUTED));
+            lore.add(Component.text("Issued: " + review.issuedAt(), StaffMessageStyle.THEME_MUTED));
             lore.add(Component.text("Actor: " + review.actorName() + " (" + review.actorRank() + ')',
-                    NamedTextColor.GRAY));
-            lore.add(Component.text("Sanctions: " + review.sanctions().size(), NamedTextColor.GRAY));
-            lore.add(Component.text("Click to inspect available actions", NamedTextColor.YELLOW));
+                    StaffMessageStyle.THEME_MUTED));
+            lore.add(Component.text("Sanctions: " + review.sanctions().size(), StaffMessageStyle.THEME_MUTED));
+            lore.add(Component.text("Click to inspect available actions", StaffMessageStyle.THEME_GOLD));
             inventory.setItem(slot, item(caseMaterial(review), review.caseId().value(), lore));
         }
         if (state.page() > 0) {
@@ -86,13 +87,13 @@ final class SanctionChangeGuiRenderer {
                 Material.WRITTEN_BOOK,
                 "Case " + review.caseId(),
                 List.of(
-                        Component.text(review.publicReason(), NamedTextColor.WHITE),
-                        Component.text(review.exactReasonId(), NamedTextColor.DARK_GRAY),
+                        Component.text(review.publicReason(), StaffMessageStyle.THEME_CREAM),
+                        Component.text(review.exactReasonId(), StaffMessageStyle.THEME_MUTED),
                         Component.text("State: " + review.state() + "; visibility: " + review.visibility(),
-                                NamedTextColor.GRAY),
+                                StaffMessageStyle.THEME_MUTED),
                         Component.text("Issued by " + review.actorName() + " (" + review.actorRank() + ')',
-                                NamedTextColor.GRAY),
-                        Component.text("Configuration: " + review.configurationVersion(), NamedTextColor.DARK_GRAY)
+                                StaffMessageStyle.THEME_MUTED),
+                        Component.text("Configuration: " + review.configurationVersion(), StaffMessageStyle.THEME_MUTED)
                 )
         ));
         for (int index = 0; index < review.sanctions().size() && index < 9; index++) {
@@ -101,11 +102,11 @@ final class SanctionChangeGuiRenderer {
                     sanctionMaterial(sanction),
                     sanction.type().name(),
                     List.of(
-                            Component.text("Status: " + sanction.status(), NamedTextColor.GRAY),
-                            Component.text("Issued: " + sanction.issuedAt(), NamedTextColor.DARK_GRAY),
+                            Component.text("Status: " + sanction.status(), StaffMessageStyle.THEME_MUTED),
+                            Component.text("Issued: " + sanction.issuedAt(), StaffMessageStyle.THEME_MUTED),
                             Component.text("Expiration: " + sanction.expirationAt()
-                                    .map(Instant::toString).orElse("none"), NamedTextColor.GRAY),
-                            Component.text(sanction.sanctionId().toString(), NamedTextColor.DARK_GRAY)
+                                    .map(Instant::toString).orElse("none"), StaffMessageStyle.THEME_MUTED),
+                            Component.text(sanction.sanctionId().toString(), StaffMessageStyle.THEME_MUTED)
                     )
             ));
         }
@@ -114,18 +115,18 @@ final class SanctionChangeGuiRenderer {
                 "Escalation contribution",
                 List.of(
                         Component.text("Step " + step.effectiveOrdinal() + ": " + step.label(),
-                                NamedTextColor.GRAY),
+                                StaffMessageStyle.THEME_MUTED),
                         Component.text(step.escalationContributes() ? "Currently contributes" : "Currently removed",
-                                step.escalationContributes() ? NamedTextColor.GREEN : NamedTextColor.YELLOW)
+                                step.escalationContributes() ? NamedTextColor.GREEN : StaffMessageStyle.THEME_GOLD)
                 )
         )));
         review.openOverturnRequest().ifPresent(request -> inventory.setItem(24, item(
                 Material.ENCHANTED_BOOK,
                 "Open overturn request",
                 List.of(
-                        Component.text("Requested: " + request.requestedAt(), NamedTextColor.GRAY),
-                        Component.text("Expires: " + request.expiresAt(), NamedTextColor.GRAY),
-                        Component.text(request.explanation(), NamedTextColor.DARK_GRAY)
+                        Component.text("Requested: " + request.requestedAt(), StaffMessageStyle.THEME_MUTED),
+                        Component.text("Expires: " + request.expiresAt(), StaffMessageStyle.THEME_MUTED),
+                        Component.text(request.explanation(), StaffMessageStyle.THEME_MUTED)
                 )
         )));
         List<SanctionChangeAction> actions = catalog.actions(
@@ -136,7 +137,7 @@ final class SanctionChangeGuiRenderer {
             inventory.setItem(ACTION_START + index, item(
                     actionMaterial(action),
                     actionName(action),
-                    List.of(Component.text(actionDescription(action), NamedTextColor.GRAY))
+                    List.of(Component.text(actionDescription(action), StaffMessageStyle.THEME_MUTED))
             ));
         }
         if (state.origin().isPresent()) {
@@ -150,16 +151,16 @@ final class SanctionChangeGuiRenderer {
                 Material.WRITTEN_BOOK,
                 "Case " + state.caseReview().caseId(),
                 List.of(
-                        Component.text(state.caseReview().publicReason(), NamedTextColor.WHITE),
-                        Component.text("Current state: " + state.caseReview().state(), NamedTextColor.GRAY)
+                        Component.text(state.caseReview().publicReason(), StaffMessageStyle.THEME_CREAM),
+                        Component.text("Current state: " + state.caseReview().state(), StaffMessageStyle.THEME_MUTED)
                 )
         ));
         inventory.setItem(13, item(
                 actionMaterial(state.action()),
                 actionName(state.action()),
                 List.of(
-                        Component.text(actionDescription(state.action()), NamedTextColor.GRAY),
-                        Component.text("Current authority is checked again on confirm", NamedTextColor.YELLOW)
+                        Component.text(actionDescription(state.action()), StaffMessageStyle.THEME_MUTED),
+                        Component.text("Current authority is checked again on confirm", StaffMessageStyle.THEME_GOLD)
                 )
         ));
         inventory.setItem(15, item(
@@ -167,7 +168,7 @@ final class SanctionChangeGuiRenderer {
                 "Replacement expiration",
                 List.of(Component.text(
                         state.replacementExpiration().map(Instant::toString).orElse("Not applicable"),
-                        NamedTextColor.GRAY
+                        StaffMessageStyle.THEME_MUTED
                 ))
         ));
         inventory.setItem(31, item(
@@ -180,8 +181,8 @@ final class SanctionChangeGuiRenderer {
                 Material.LIME_CONCRETE,
                 "Confirm change",
                 List.of(
-                        Component.text("This click changes sanction state", NamedTextColor.YELLOW),
-                        Component.text("History and the original actor remain immutable", NamedTextColor.GRAY)
+                        Component.text("This click changes sanction state", StaffMessageStyle.THEME_GOLD),
+                        Component.text("History and the original actor remain immutable", StaffMessageStyle.THEME_MUTED)
                 )
         ));
         inventory.setItem(CLOSE_SLOT, item(Material.BARRIER, "Close without changing", List.of()));
@@ -261,7 +262,7 @@ final class SanctionChangeGuiRenderer {
         for (int start = 0; start < compact.length() && lines.size() < 8; start += 48) {
             lines.add(Component.text(
                     compact.substring(start, Math.min(compact.length(), start + 48)),
-                    NamedTextColor.GRAY
+                    StaffMessageStyle.THEME_MUTED
             ));
         }
         return List.copyOf(lines);
@@ -270,7 +271,7 @@ final class SanctionChangeGuiRenderer {
     private static ItemStack item(Material material, String name, List<Component> lore) {
         ItemStack item = ItemStack.of(material);
         ItemMeta meta = item.getItemMeta();
-        meta.displayName(Component.text(name, NamedTextColor.WHITE));
+        meta.displayName(Component.text(name, StaffMessageStyle.THEME_CREAM));
         meta.lore(lore);
         item.setItemMeta(meta);
         return item;

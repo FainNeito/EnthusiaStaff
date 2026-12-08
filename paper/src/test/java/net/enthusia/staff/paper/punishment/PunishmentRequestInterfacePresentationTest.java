@@ -76,7 +76,7 @@ final class PunishmentRequestInterfacePresentationTest {
     void offlineTargetPresentationNeverLeaksTheTargetUuid() {
         String presented = PunishmentRequestPresentation.targetName(directory(Optional.empty()), TARGET_ID);
 
-        assertEquals("Offline player (name unavailable)", presented);
+        assertEquals("Unknown player", presented);
         assertFalse(presented.contains(TARGET_ID.toString()));
     }
 

@@ -1,6 +1,8 @@
 package net.enthusia.staff.velocity;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.command.SimpleCommand;
@@ -8,10 +10,22 @@ import com.velocitypowered.api.permission.Tristate;
 import com.velocitypowered.api.proxy.ProxyServer;
 import java.lang.reflect.Proxy;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import net.enthusia.staff.domain.OperationalMode;
+import net.enthusia.staff.domain.alt.AltRelationshipState;
+import net.enthusia.staff.domain.alt.AltRelationshipSummary;
+import net.enthusia.staff.domain.player.PlayerIdentity;
+import net.enthusia.staff.domain.player.PlayerPlatform;
+import net.enthusia.staff.domain.ports.NetworkIdentityStore;
+import net.enthusia.staff.domain.ports.PlayerDirectory;
 import net.kyori.adventure.text.Component;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
@@ -136,6 +150,56 @@ class VelocityAdministrationCommandTest {
                 styled("Admin permission is required to reopen a not-related decision."),
                 source.onlyMessage()
         );
+    }
+
+    @Test
+    void altsCommandResolvesCurrentNamesForOfflineRelationships() throws Exception {
+        var plugin = plugin();
+        UUID target = UUID.randomUUID();
+        UUID known = UUID.randomUUID();
+        UUID unknown = UUID.randomUUID();
+        Instant seen = Instant.parse("2026-12-04T01:00:00Z");
+        Map<String, PlayerIdentity> directory = Map.of(
+                "Target", new PlayerIdentity(target, Optional.of("Target"), PlayerPlatform.JAVA, seen, seen),
+                known.toString(), new PlayerIdentity(known, Optional.of(".OfflineBedrock"),
+                        PlayerPlatform.BEDROCK, seen, seen));
+        List<AltRelationshipSummary> relationships = List.of(
+                new AltRelationshipSummary(known, AltRelationshipState.CONFIDENT, 0.75, false, seen),
+                new AltRelationshipSummary(unknown, AltRelationshipState.CONFIDENT, 0.75, false, seen));
+        var source = new RecordingSource(Set.of("enthusiastaff.alts.view"));
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            setPluginField(plugin, "workers", executor);
+            setPluginField(plugin, "playerDirectory", Proxy.newProxyInstance(PlayerDirectory.class.getClassLoader(),
+                    new Class<?>[]{PlayerDirectory.class}, (proxy, method, args) -> {
+                        assertEquals("find", method.getName());
+                        return Optional.ofNullable(directory.get(args[0]));
+                    }));
+            setPluginField(plugin, "networkIdentityStore",
+                    Proxy.newProxyInstance(NetworkIdentityStore.class.getClassLoader(),
+                            new Class<?>[]{NetworkIdentityStore.class}, (proxy, method, args) -> {
+                                assertEquals("relationships", method.getName());
+                                assertEquals(target, args[0]);
+                                return relationships;
+                            }));
+            var constructor = Class.forName(EnthusiaStaffVelocityPlugin.class.getName() + "$AltsCommand")
+                    .getDeclaredConstructor(EnthusiaStaffVelocityPlugin.class);
+            constructor.setAccessible(true);
+            ((SimpleCommand) constructor.newInstance(plugin)).execute(new TestInvocation(source, "alts",
+                    new String[]{"Target"}));
+            executor.shutdown();
+            assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
+        }
+        assertTrue(source.messages().contains(Component.text("- .OfflineBedrock CONFIDENT confidence=75%")));
+        assertTrue(source.messages().contains(Component.text("- Unknown player CONFIDENT confidence=75%")));
+        assertFalse(source.messages().toString().contains(known.toString()));
+        assertFalse(source.messages().toString().contains(unknown.toString()));
+    }
+
+    private static void setPluginField(EnthusiaStaffVelocityPlugin plugin, String name, Object value)
+            throws ReflectiveOperationException {
+        var field = EnthusiaStaffVelocityPlugin.class.getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(plugin, value);
     }
 
     private static Component styled(String text) {

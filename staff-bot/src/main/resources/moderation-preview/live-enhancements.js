@@ -98,14 +98,13 @@ function accountsNode() {
 }
 
 function minecraftAccountCard(account) {
-  const username = firstText(account.username, account.playerId, 'Unknown Minecraft account');
+  const username = linkedAccountName(account);
   return liveAccountCard(
     account.main ? 'Minecraft main' : 'Linked Minecraft account',
     username,
     minecraftAccountDetail(account),
     [
       ['Username', username],
-      ['UUID', account.playerId],
       ['Relationship', account.main ? 'Main' : 'Linked account']
     ],
     minecraftProfileAvatar(account.skinTextureUrl, username));
@@ -186,8 +185,7 @@ window.applyIdentity = function applyLiveIdentity(source) {
     displayName:firstText(source.displayName, source.serverName, source.globalName, source.username, source.discordId, 'Unknown Discord user'),
     username:firstText(source.username, 'unknown'),
     discordId:firstText(source.discordId, 'Unavailable'),
-    minecraft:firstText(source.minecraftMain, linkedAccountName(main), 'No linked Minecraft account'),
-    minecraftUuid:firstText(main?.playerId, 'Unavailable'),
+    minecraft:firstText(minecraftUsername(source.minecraftMain), linkedAccountName(main), 'No linked Minecraft account'),
     alts,
     status:firstText(source.targetStatus, 'Unknown'),
     statusDetail:sanctionStatusDetail(),

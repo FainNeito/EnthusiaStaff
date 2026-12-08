@@ -6,6 +6,7 @@ import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import net.enthusia.staff.domain.tester.CheatTesterType;
+import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -116,7 +117,7 @@ final class CheatTesterConfigurationMenu implements Listener {
 
     private Inventory render(Player viewer) {
         Holder holder = new Holder(viewer.getUniqueId());
-        Inventory inventory = Bukkit.createInventory(holder, SIZE, Component.text("Cheat Tester", NamedTextColor.DARK_AQUA));
+        Inventory inventory = Bukkit.createInventory(holder, SIZE, Component.text("Cheat Tester", StaffMessageStyle.THEME_GOLD));
         holder.attach(inventory);
         fill(inventory);
         CheatTesterType selected = controls.selected(viewer.getUniqueId());
@@ -126,9 +127,9 @@ final class CheatTesterConfigurationMenu implements Listener {
                 Material.PAPER,
                 "Probe status",
                 List.of(
-                        Component.text("Active: " + activeCount.getAsInt() + "/" + settings.maximumActiveGlobal(), NamedTextColor.GRAY),
-                        Component.text("Timeout: " + settings.sessionTimeout().toMillis() + " ms", NamedTextColor.GRAY),
-                        Component.text("Left-click a player with the tester tool to run the selected probe.", NamedTextColor.DARK_GRAY)
+                        Component.text("Active: " + activeCount.getAsInt() + "/" + settings.maximumActiveGlobal(), StaffMessageStyle.THEME_MUTED),
+                        Component.text("Timeout: " + settings.sessionTimeout().toMillis() + " ms", StaffMessageStyle.THEME_MUTED),
+                        Component.text("Left-click a player with the tester tool to run the selected probe.", StaffMessageStyle.THEME_MUTED)
                 )
         ));
         inventory.setItem(CLOSE_SLOT, item(Material.BARRIER, "Close", List.of()));
@@ -139,11 +140,11 @@ final class CheatTesterConfigurationMenu implements Listener {
         boolean totemSafetyHold = type == CheatTesterType.TOTEM_REFILL;
         boolean unavailable = type == CheatTesterType.FAKE_ENTITY && !fakeReady;
         List<Component> lore = totemSafetyHold
-                ? List.of(Component.text("Temporarily disabled: reported totem loss during restore.", NamedTextColor.RED))
+                ? List.of(Component.text("Temporarily disabled: reported totem loss during restore.", StaffMessageStyle.THEME_CRIMSON))
                 : unavailable
-                        ? List.of(Component.text("Unavailable: ProtocolLib packet support is not healthy.", NamedTextColor.RED))
+                        ? List.of(Component.text("Unavailable: ProtocolLib packet support is not healthy.", StaffMessageStyle.THEME_CRIMSON))
                         : List.of(Component.text(type == selected ? "Selected" : "Click to select", type == selected
-                                ? NamedTextColor.GREEN : NamedTextColor.GRAY));
+                                ? NamedTextColor.GREEN : StaffMessageStyle.THEME_MUTED));
         return item(material(type), type.displayName(), lore);
     }
 
@@ -167,7 +168,7 @@ final class CheatTesterConfigurationMenu implements Listener {
     private static ItemStack item(Material material, String name, List<Component> lore) {
         ItemStack item = ItemStack.of(material);
         ItemMeta meta = item.getItemMeta();
-        meta.displayName(Component.text(name, NamedTextColor.WHITE));
+        meta.displayName(Component.text(name, StaffMessageStyle.THEME_CREAM));
         meta.lore(lore);
         item.setItemMeta(meta);
         return item;

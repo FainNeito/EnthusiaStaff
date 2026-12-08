@@ -22,6 +22,7 @@ import net.enthusia.staff.domain.ports.AtomicReasonPolicyRepository;
 import net.enthusia.staff.domain.ports.EconomyJournalStore;
 import net.enthusia.staff.domain.ports.InventoryJournalStore;
 import net.enthusia.staff.paper.auth.DiscordStaffAuthorityEndpoint;
+import net.enthusia.staff.paper.auth.PaperStaffRankResolver;
 import net.enthusia.staff.paper.automod.AutomodListener;
 import net.enthusia.staff.paper.automod.StrictVariantMatcher;
 import net.enthusia.staff.paper.economy.CurrencyAssetSource;
@@ -41,11 +42,13 @@ import net.enthusia.staff.paper.integration.ReputationIntegration;
 import net.enthusia.staff.paper.integration.ReputationRestrictionSynchronizer;
 import net.enthusia.staff.paper.integration.RoseChatInboundBridgeIntegration;
 import net.enthusia.staff.paper.integration.RoseChatIntegration;
+import net.enthusia.staff.paper.integration.DiscordSrvPresenceIntegration;
 import net.enthusia.staff.paper.integration.RoseChatOutboundBridgeIntegration;
 import net.enthusia.staff.paper.integration.RoseChatOutboundRenderBridgeIntegration;
 import net.enthusia.staff.paper.inventory.ConfiscationCoordinator;
 import net.enthusia.staff.paper.inventory.InventoryCoordinator;
 import net.enthusia.staff.paper.inventory.InventoryOperationContext;
+import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import net.enthusia.staff.paper.report.ChatContextBuffer;
 import net.enthusia.staff.paper.visibility.DefaultStaffVisibilityService;
 import net.enthusia.staff.paper.visibility.VanishManager;
@@ -53,6 +56,8 @@ import net.enthusia.staff.protocol.ChatBridgeHealthMessage;
 import net.enthusia.staff.protocol.ChatBridgeMessages;
 import net.enthusia.staff.protocol.PersistentChannelClient;
 import net.enthusia.staff.protocol.ProtocolEnvelope;
+import net.enthusia.staff.protocol.StaffPresenceNotice;
+import net.kyori.adventure.text.Component;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
@@ -85,6 +90,7 @@ final class PaperIntegrationManager implements Listener {
     private EconomyCoordinator economy;
     private ConfiscationCoordinator confiscation;
     private RoseChatIntegration roseChat;
+    private DiscordSrvPresenceIntegration discordSrvPresence;
     private RoseChatOutboundBridgeIntegration roseChatOutbound;
     private RoseChatOutboundRenderBridgeIntegration roseChatOutboundRender;
     private RoseChatInboundBridgeIntegration roseChatInbound;
@@ -246,6 +252,7 @@ final class PaperIntegrationManager implements Listener {
 
     void initializeRoseChat() {
         registerRoseChatLifecycle();
+        initializeDiscordSrvPresence();
         startChatAuthorityWatchdog();
         refreshRoseChatIntegration();
     }
@@ -253,6 +260,9 @@ final class PaperIntegrationManager implements Listener {
     @EventHandler
     public void onPluginEnable(PluginEnableEvent event) {
         String pluginName = event.getPlugin().getName();
+        if ("DiscordSRV".equals(pluginName)) {
+            initializeDiscordSrvPresence();
+        }
         if (isRoseChat(pluginName)) {
             refreshRoseChatIntegration();
             return;
@@ -266,6 +276,9 @@ final class PaperIntegrationManager implements Listener {
     @EventHandler
     public void onPluginDisable(PluginDisableEvent event) {
         String pluginName = event.getPlugin().getName();
+        if ("DiscordSRV".equals(pluginName)) {
+            closeDiscordSrvPresence();
+        }
         if (InteractiveChatStagingArtifactProvider.INTERACTIVE_CHAT.equals(pluginName)) {
             releaseLegacyDiscordSuppression();
             closeInteractiveChatRenderer();
@@ -352,6 +365,46 @@ final class PaperIntegrationManager implements Listener {
         return true;
     }
 
+    boolean handleStaffPresence(String expectedProxyId, ProtocolEnvelope envelope) {
+        if (!expectedProxyId.equals(envelope.serverId()) || envelope.payloadJson().length() > 512) {
+            return false;
+        }
+        final StaffPresenceNotice notice;
+        try {
+            notice = dependencies.environment().json().readValue(envelope.payloadJson(), StaffPresenceNotice.class);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException failure) {
+            return false;
+        }
+        if (notice == null) {
+            return false;
+        }
+        String backend = dependencies.environment().serverId();
+        if ((notice.inGame() && !notice.concernsBackend(backend))
+                || (notice.discord() && !StaffPresenceNotice.DISCORD_BACKEND.equalsIgnoreCase(backend))) {
+            return false;
+        }
+        JavaPlugin owner = plugin();
+        owner.getServer().getGlobalRegionScheduler().execute(owner, () -> deliverStaffPresence(notice));
+        return true;
+    }
+
+    private void deliverStaffPresence(StaffPresenceNotice notice) {
+        if (notice.inGame()) {
+            JavaPlugin owner = plugin();
+            Component message = StaffMessageStyle.style(Component.text(notice.message()));
+            owner.getServer().getOnlinePlayers().forEach(player -> player.getScheduler().run(owner, task -> {
+                if (PaperStaffRankResolver.resolveIdentity(player::hasPermission).isPresent()
+                        && player.hasPermission("enthusiastaff.staffchat")) {
+                    player.sendMessage(message);
+                }
+            }, null));
+        }
+        DiscordSrvPresenceIntegration discord = discordSrvPresence;
+        if (notice.discord() && discord != null) {
+            discord.announceStaffPresence(notice.message());
+        }
+    }
+
     void bindChatChannel(PersistentChannelClient client) {
         PersistentChannelClient required = java.util.Objects.requireNonNull(client, "client");
         chatChannel.set(required);
@@ -388,8 +441,25 @@ final class PaperIntegrationManager implements Listener {
             watchdog.cancel();
         }
         closeRoseChatIntegration();
+        closeDiscordSrvPresence();
         deactivateMuteFallback();
         closeModerationProviders();
+    }
+
+    private void initializeDiscordSrvPresence() {
+        closeDiscordSrvPresence();
+        VanishManager vanish = dependencies.players().vanish();
+        discordSrvPresence = DiscordSrvPresenceIntegration.discover(plugin(),
+                playerId -> !vanish.presenceStateReady(playerId) || vanish.isVanished(playerId)).orElse(null);
+        if (discordSrvPresence != null) {
+            vanish.setPublicDepartureSink(discordSrvPresence::announceDeparture);
+        }
+    }
+
+    private void closeDiscordSrvPresence() {
+        dependencies.players().vanish().setPublicDepartureSink(ignored -> { });
+        resources.close("DiscordSRV vanish presence hook", discordSrvPresence);
+        discordSrvPresence = null;
     }
 
     void closeModerationProviders() {
@@ -466,6 +536,14 @@ final class PaperIntegrationManager implements Listener {
             issue(ROSECHAT, "RoseChat or Discord chat bridge configuration is invalid");
             issue(ROSECHAT_AUTHORITY, "Discord chat authority configuration is invalid");
             plugin().getLogger().log(Level.SEVERE, "RoseChat integration configuration failed", exception);
+        } catch (LinkageError exception) {
+            rollbackDiscordChatTransport();
+            activateMuteFallback();
+            issue(ROSECHAT, "RoseChat is missing a compatible optional moderation API; staff plugin remains available without the RoseChat bridge");
+            issue(ROSECHAT_AUTHORITY, "RoseChat moderation bridge is unavailable; legacy chat authority remains active");
+            plugin().getLogger().log(Level.WARNING,
+                    "RoseChat moderation API is incompatible; keeping EnthusiaStaff enabled with the RoseChat bridge disabled",
+                    exception);
         }
     }
 

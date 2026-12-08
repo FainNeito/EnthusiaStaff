@@ -6,6 +6,7 @@ author: P2wn
 description: Enthusia Network staff and moderation runtime for Paper
 load: POSTWORLD
 softdepend:
+  - UnlimitedNameTags
   - voicechat
   - ViaVersion
   - floodgate
@@ -107,7 +108,7 @@ commands:
     permission: enthusiastaff.staffmode
   stafftools:
     description: Use the staff-mode operational tool menu and text fallbacks
-    usage: /stafftools [help | random | launch | spectate <player>]
+    usage: /stafftools [help | random | launch | spectate <player> | flyspeed <1-10>]
     permission: enthusiastaff.stafftools.menu
   cheattester:
     description: Configure and run bounded evidence-only cheat tester probes and virtual fake bases
@@ -160,6 +161,9 @@ commands:
 permissions:
   enthusiastaff.punish.offduty:
     description: Use /punish without an active Staff Mode session (grant deliberately, e.g. Mod and above)
+    default: false
+  rosechat.channel.staff:
+    description: Access the private RoseChat staff channel
     default: false
   enthusiastaff.investigation.view:
     description: View active player investigation flags
@@ -308,14 +312,29 @@ permissions:
     default: false
   enthusiastaff.identity.helper:
     default: false
+    children:
+      enthusiastaff.staffchat: true
+      rosechat.channel.staff: true
   enthusiastaff.identity.mod:
     default: false
+    children:
+      enthusiastaff.staffchat: true
+      rosechat.channel.staff: true
   enthusiastaff.identity.admin:
     default: false
+    children:
+      enthusiastaff.staffchat: true
+      rosechat.channel.staff: true
   enthusiastaff.identity.owner:
     default: false
+    children:
+      enthusiastaff.staffchat: true
+      rosechat.channel.staff: true
   enthusiastaff.identity.developer:
     default: false
+    children:
+      enthusiastaff.staffchat: true
+      rosechat.channel.staff: true
   enthusiastaff.rank.helper:
     default: false
     children:
@@ -330,7 +349,6 @@ permissions:
       enthusiastaff.alerts: true
       enthusiastaff.freeze: true
       enthusiastaff.freeze.chat: true
-      enthusiastaff.staffmode: true
       enthusiastaff.stafftools.teleport: true
       enthusiastaff.stafftools.spectate: true
       enthusiastaff.stafftools.menu: true
@@ -373,6 +391,7 @@ permissions:
     default: false
     children:
       enthusiastaff.rank.helper: true
+      enthusiastaff.staffmode: true
       enthusiastaff.vanish: true
       enthusiastaff.history.view-sensitive: true
       enthusiastaff.punishment.requests.review: true

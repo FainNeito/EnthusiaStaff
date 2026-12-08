@@ -1,5 +1,6 @@
 package net.enthusia.staff.paper.freeze;
 
+import net.enthusia.staff.domain.player.PlayerNames;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import java.time.Clock;
 import java.time.Duration;
@@ -171,9 +172,7 @@ public final class FreezeManager implements Listener {
     }
 
     public void verify(UUID playerId, String playerName) {
-        String displayName = playerName == null || playerName.isBlank()
-                ? playerId.toString()
-                : playerName;
+        String displayName = PlayerNames.display(playerName);
         long verificationToken = runtimeState.beginVerification(playerId);
         if (submit(() -> verifyStoredState(playerId, displayName, verificationToken))) {
             return;

@@ -200,7 +200,7 @@ final class ModerationReadApiModel {
     ) {
     }
 
-    record NoteDto(String noteId, String text, Instant createdAt, String actorId) {
+    record NoteDto(String noteId, String text, Instant createdAt, String actorId, String actorName) {
     }
 
     record ChannelDto(

@@ -15,6 +15,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Supplier;
 import net.enthusia.staff.common.IdempotencyKey;
 import net.enthusia.staff.domain.ports.ReportStore;
+import net.enthusia.staff.domain.player.PlayerNames;
 import net.enthusia.staff.domain.ports.PlayerDirectory;
 import net.enthusia.staff.domain.report.ReportAction;
 import net.enthusia.staff.domain.report.ReportDetails;
@@ -410,18 +411,11 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     private String playerName(UUID playerId) {
         try {
-            PlayerDirectory directory = players.get();
-            if (directory != null) {
-                String name = directory.find(playerId.toString())
-                        .flatMap(identity -> identity.currentUsername()).orElse(null);
-                if (name != null && name.matches("\\*?[A-Za-z0-9_]{1,32}")) {
-                    return name;
-                }
-            }
+            return new PlayerNames(players.get()).apply(playerId);
         } catch (RuntimeException exception) {
             plugin.getLogger().fine("A current report player name could not be resolved");
         }
-        return "Unknown player";
+        return PlayerNames.UNKNOWN_PLAYER;
     }
 
     private void send(CommandSender sender, String message) {

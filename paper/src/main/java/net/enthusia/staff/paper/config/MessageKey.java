@@ -84,7 +84,7 @@ public enum MessageKey {
     ),
     ESTAFF_USAGE(
             "estaff.usage",
-            "<gray>Usage: <aqua>/{label} {operations}</aqua></gray>",
+            "<#fff6e0>Usage: <#ffcf1f>/{label} {operations}</#ffcf1f></#fff6e0>",
             Set.of("label", "operations")
     ),
     ESTAFF_RELOAD_DETAILS_OMITTED(
@@ -113,7 +113,7 @@ public enum MessageKey {
     ),
     VANISH_USAGE(
             "vanish.usage",
-            "<gray>Usage: </gray><aqua>/{label} | /{label} tab {choices}</aqua>",
+            "<#fff6e0>Usage: </#fff6e0><#ffcf1f>/{label} | /{label} tab {choices}</#ffcf1f>",
             Set.of("label", "choices"),
             2
     ),

@@ -4,8 +4,15 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Function;
 import net.enthusia.staff.domain.discord.DiscordOutboxMessage;
+import net.enthusia.staff.domain.player.PlayerIdentity;
+import net.enthusia.staff.domain.player.PlayerNames;
+import net.enthusia.staff.domain.player.PlayerPlatform;
 import net.enthusia.staff.domain.report.ReportReasonLabel;
 
 final class DiscordEventRenderer {
@@ -15,30 +22,19 @@ final class DiscordEventRenderer {
     private static final int MAX_CONTENT_CHARACTERS = 1_800;
     private static final char BACKTICK = '`';
     private static final char REPLACEMENT_CHARACTER = '\uFFFD';
+    private static final String PUNISHMENTS = "punishments";
     private static final String TARGET_ID = "targetId";
     private static final String STATE = "state";
+    private static final Map<String, String> PLAYER_FIELDS = Map.of(
+            TARGET_ID, "targetName",
+            "actorId", "actorName",
+            "staffId", "staffName",
+            "relatedPlayerId", "relatedPlayerName",
+            "sourcePlayerId", "sourcePlayerName",
+            "requesterId", "requesterName"
+    );
     private static final Map<String, List<String>> ALLOWED_FIELDS = Map.of(
-            "punishments", List.of(
-                    // Curated for the public punishment log: who was punished first,
-                    // then the action, the public reason, the staff member and the
-                    // outcome. Internal identifiers (reasonId, family, sanctionId(s),
-                    // requestId, actorId, previousStatus) stay out of the card; the
-                    // approval review hint in render() reads requestId from the
-                    // payload directly, so hiding it here does not break approvals.
-                    // Internal case notes (internalExplanation, investigationNotes)
-                    // remain in case storage, never in webhook embeds.
-                    "targetName", "targetDiscordUserId",
-                    "sanctionTypes", "sanctionType", "action",
-                    "publicReason",
-                    // Freeze/unfreeze events land here too (see JdbcFreezeStore): keep their
-                    // free-form reason visible in #in-game-punishments.
-                    "reason",
-                    "actorName", "actorRank",
-                    "status", "resultingStatus", "inheritedStatus", "inherited",
-                    "sanctionDetails", "resultingExpiration", "previousExpiration",
-                    "issuedAt", "decision", "outcome",
-                    STATE, "type", "caseId", TARGET_ID, "subjectId"
-            ),
+            PUNISHMENTS, List.of(),
             "reports", List.of("reportId", "targetName", "reporterName", "reasonId", "serverId", "status", STATE),
             "logs-staffmode", List.of(
                     "eventId", "staffId", TARGET_ID, "actorId", "actor", "name", "sessionId",
@@ -56,16 +52,15 @@ final class DiscordEventRenderer {
     );
 
     private final ObjectMapper json;
+    private final Function<String, Optional<PlayerIdentity>> players;
 
     DiscordEventRenderer() {
-        this(new ObjectMapper());
+        this(ignored -> Optional.empty());
     }
 
-    DiscordEventRenderer(ObjectMapper json) {
-        if (json == null) {
-            throw new IllegalArgumentException("Discord renderer JSON mapper is required");
-        }
-        this.json = json;
+    DiscordEventRenderer(Function<String, Optional<PlayerIdentity>> players) {
+        this.json = new ObjectMapper();
+        this.players = java.util.Objects.requireNonNull(players, "players");
     }
 
     String render(DiscordOutboxMessage message) {
@@ -82,15 +77,15 @@ final class DiscordEventRenderer {
         JsonNode payload = parseObject(message.payloadJson());
         StringBuilder rendered = new StringBuilder();
         rendered.append(message.eventType());
+        if (PUNISHMENTS.equals(message.destination())) {
+            appendPunishment(rendered, payload, message);
+            return truncateWithEllipsis(rendered.toString(), MAX_CONTENT_CHARACTERS);
+        }
         for (String field : allowed) {
             JsonNode value = payload.get(field);
             String safe = safeValue(value);
             if (safe != null) {
-                if ("reports".equals(message.destination()) && "reasonId".equals(field)) {
-                    appendField(rendered, "reason", ReportReasonLabel.display(safe));
-                } else {
-                    appendField(rendered, field, safe);
-                }
+                appendEventField(rendered, message.destination(), field, safe);
             }
         }
         if ("PUNISHMENT_APPROVAL_REQUIRED".equals(message.eventType())) {
@@ -101,6 +96,98 @@ final class DiscordEventRenderer {
             }
         }
         return truncateWithEllipsis(rendered.toString(), MAX_CONTENT_CHARACTERS);
+    }
+
+    private void appendEventField(StringBuilder rendered, String destination, String field, String value) {
+        String playerLabel = PLAYER_FIELDS.get(field);
+        if (playerLabel != null) {
+            appendField(rendered, playerLabel, currentPlayerName(value));
+        } else if ("reports".equals(destination) && "reasonId".equals(field)) {
+            appendField(rendered, "reason", ReportReasonLabel.display(value));
+        } else if ("actor".equals(field) || "name".equals(field)
+                || "targetName".equals(field) || "reporterName".equals(field)) {
+            appendField(rendered, field, PlayerNames.display(value));
+        } else {
+            appendField(rendered, field, value);
+        }
+    }
+
+    private String currentPlayerName(String rawId) {
+        return findPlayer(rawId).map(PlayerNames::label).map(DiscordEventRenderer::sanitize)
+                .orElse(PlayerNames.UNKNOWN_PLAYER);
+    }
+
+    private void appendPunishment(StringBuilder rendered, JsonNode payload, DiscordOutboxMessage message) {
+        Optional<PlayerIdentity> target = findPlayer(firstText(payload, TARGET_ID, "subjectId"));
+        appendField(rendered, "player", target.map(PlayerNames::label).map(DiscordEventRenderer::sanitize)
+                .orElse(PlayerNames.UNKNOWN_PLAYER));
+        String reason = firstText(payload, "publicReason", "reason");
+        if (reason.isEmpty()) {
+            String reasonId = firstText(payload, "reasonId");
+            if (!reasonId.isEmpty()) {
+                reason = ReportReasonLabel.display(reasonId.substring(reasonId.indexOf('.') + 1));
+            }
+        }
+        appendField(rendered, "reason", reason);
+        appendField(rendered, "outcome", truncateWithEllipsis(punishmentOutcome(payload), MAX_FIELD_CHARACTERS));
+        appendField(rendered, "actor", truncateWithEllipsis(staffLabel(payload), MAX_FIELD_CHARACTERS));
+        appendField(rendered, "ends", firstText(payload, "resultingExpiration"));
+        target.filter(identity -> identity.platform() == PlayerPlatform.JAVA)
+                .filter(identity -> identity.playerId().version() == 4 && identity.playerId().variant() == 2)
+                .ifPresent(identity -> appendField(
+                        rendered, "avatarId", identity.playerId().toString().replace("-", "")
+                ));
+        appendField(rendered, "when", message.createdAt().toString());
+    }
+
+    private Optional<PlayerIdentity> findPlayer(String rawId) {
+        if (rawId.length() != 36) {
+            return Optional.empty();
+        }
+        try {
+            UUID id = UUID.fromString(rawId);
+            if (!id.toString().equalsIgnoreCase(rawId)) {
+                return Optional.empty();
+            }
+            return players.apply(id.toString()).filter(identity -> identity.playerId().equals(id));
+        } catch (RuntimeException unavailable) {
+            // An unavailable directory must not block delivery of the original event.
+            return Optional.empty();
+        }
+    }
+
+    private String staffLabel(JsonNode payload) {
+        String recordedName = firstText(payload, "actorName");
+        String actorId = firstText(payload, "actorId");
+        String rank = firstText(payload, "actorRank");
+        if (recordedName.isEmpty() && actorId.isEmpty() && rank.isEmpty()) {
+            return "";
+        }
+        String name = PlayerNames.display(recordedName);
+        if (PlayerNames.UNKNOWN_PLAYER.equals(name) && !actorId.isEmpty()) {
+            name = currentPlayerName(actorId);
+        }
+        return rank.isEmpty() ? name : name + " (" + ReportReasonLabel.display(rank) + ")";
+    }
+
+    private static String punishmentOutcome(JsonNode payload) {
+        String details = firstText(payload, "sanctionDetails", "sanctionTypes", "sanctionType");
+        if (!details.isEmpty()) {
+            String words = details.toLowerCase(Locale.ROOT).replace('_', ' ');
+            return Character.toUpperCase(words.charAt(0)) + words.substring(1);
+        }
+        String status = firstText(payload, "action", "resultingStatus", "status", STATE, "decision", "outcome");
+        return status.isEmpty() ? "" : ReportReasonLabel.display(status);
+    }
+
+    private static String firstText(JsonNode payload, String... fields) {
+        for (String field : fields) {
+            String value = safeValue(payload.get(field));
+            if (value != null && !value.isBlank()) {
+                return value;
+            }
+        }
+        return "";
     }
 
     private JsonNode parseObject(String raw) {

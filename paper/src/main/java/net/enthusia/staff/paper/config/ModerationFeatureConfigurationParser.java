@@ -17,6 +17,15 @@ final class ModerationFeatureConfigurationParser {
                 "sanction-actions",
                 errors
         );
+        JsonNode duty = ConfigurationNodes.optionalMapping(
+                root, "moderation-duty", "moderation-duty", errors
+        );
+        ConfigurationNodes.rejectUnknown(
+                duty,
+                Set.of("require-staff-mode-for-punishments", "require-staff-mode-for-report-changes"),
+                "moderation-duty",
+                errors
+        );
         ConfigurationNodes.rejectUnknown(
                 history,
                 Set.of("page-size", "include-request-events", "include-appeal-events", "timezone"),
@@ -101,7 +110,21 @@ final class ModerationFeatureConfigurationParser {
                 includeRequests,
                 includeAppeals,
                 timezone,
-                new SanctionActionLimits(minimum, maximum, allowPermanentReduction)
+                new SanctionActionLimits(minimum, maximum, allowPermanentReduction),
+                ConfigurationNodes.bool(
+                        duty,
+                        "require-staff-mode-for-punishments",
+                        "moderation-duty.require-staff-mode-for-punishments",
+                        defaults.requireStaffModeForPunishments(),
+                        errors
+                ),
+                ConfigurationNodes.bool(
+                        duty,
+                        "require-staff-mode-for-report-changes",
+                        "moderation-duty.require-staff-mode-for-report-changes",
+                        defaults.requireStaffModeForReportChanges(),
+                        errors
+                )
         );
     }
 }

@@ -67,8 +67,9 @@ class PunishmentRequestAlertRendererTest {
 
         assertNotNull(event);
         assertEquals(ClickEvent.Action.RUN_COMMAND, event.action());
-                assertEquals("/punish review " + request.requestId(), ClickEventTestValues.textValue(event));
-        assertTrue(plain(message).contains(PunishmentRequestAlertTestFixtures.TARGET_ID.toString()));
+        assertEquals("/punish review " + request.requestId(), ClickEventTestValues.textValue(event));
+        assertTrue(plain(message).contains("Unknown player"));
+        assertFalse(plain(message).contains(PunishmentRequestAlertTestFixtures.TARGET_ID.toString()));
     }
 
     @Test

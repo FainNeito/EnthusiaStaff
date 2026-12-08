@@ -29,7 +29,7 @@ final class ReportPlayerNames {
     }
 
     static String display(String currentName) {
-        if (currentName == null || !currentName.matches("\\*?[A-Za-z0-9_]{1,32}")) {
+        if (currentName == null || !currentName.matches("[*.]?[A-Za-z0-9_]{1,32}")) {
             return "Unknown player";
         }
         return currentName;

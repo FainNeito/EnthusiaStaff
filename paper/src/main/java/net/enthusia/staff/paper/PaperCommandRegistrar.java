@@ -187,7 +187,11 @@ final class PaperCommandRegistrar {
         Supplier<CaseReviewStore> cases = storage(PaperStorageBindings::caseReviewStore);
         Supplier<SanctionLookup> sanctions = storage(PaperStorageBindings::sanctionLookup);
         Supplier<ReportStore> reports = storage(PaperStorageBindings::reportStore);
-        AuthorizationPolicy activeAuthorization = activeAuthorization();
+        AuthorizationPolicy punishmentAuthorization = new ActiveDutyAuthorizationPolicy(
+                authorization(),
+                dependencies.players().staffMode()::authorityActiveOrUnrestricted,
+                () -> moderationSettings.current().requireStaffModeForPunishments()
+        );
         PunishmentGuiController punishmentGui = new PunishmentGuiController(
                 new PunishmentGuiController.Dependencies(
                         plugin(),
@@ -195,7 +199,7 @@ final class PaperCommandRegistrar {
                         writeMode(),
                         drafts,
                         players,
-                        activeAuthorization,
+                        punishmentAuthorization,
                         reasons(),
                         histories,
                         cases,
@@ -207,14 +211,14 @@ final class PaperCommandRegistrar {
         );
         plugin().getServer().getPluginManager().registerEvents(punishmentGui, plugin());
         PunishmentRequestGuiController requestGui = new PunishmentRequestGuiController(
-                plugin(), requests, players, activeAuthorization, workers()
+                plugin(), requests, players, punishmentAuthorization, workers()
         );
         requestGui.register();
         PunishmentRequestCommandHandler requestHandler = new PunishmentRequestCommandHandler(
-                plugin(), requests, activeAuthorization, requestGui, workers()
+                plugin(), requests, punishmentAuthorization, requestGui, workers()
         );
         PunishmentCommand command = new PunishmentCommand(
-                plugin(), writeMode(), drafts, players, activeAuthorization, punishmentGui, requestHandler, workers()
+                plugin(), writeMode(), drafts, players, punishmentAuthorization, punishmentGui, requestHandler, workers()
         );
         PUNISHMENT_COMMANDS.forEach(name -> bindCompleting(name, command, command));
     }
@@ -255,7 +259,8 @@ final class PaperCommandRegistrar {
             ReportStore loaded = reportStore.get();
             return loaded == null ? null : new net.enthusia.staff.paper.report.ActiveDutyReportStore(
                     loaded,
-                    dependencies.players().staffMode()::authorityActiveOrUnrestricted
+                    dependencies.players().staffMode()::authorityActiveOrUnrestricted,
+                    () -> moderationSettings.current().requireStaffModeForReportChanges()
             );
         };
         ReportCommand report = new ReportCommand(
@@ -309,7 +314,8 @@ final class PaperCommandRegistrar {
                 writeMode(),
                 dependencies.players().staffMode(),
                 staffEntry,
-                dependencies.players().vanish()
+                dependencies.players().vanish(),
+                dependencies.environment().serverId()
         );
         bindCompleting("staff", staffMode, staffMode);
         bind("staffsession", new StaffSessionInspectionCommand(
@@ -320,7 +326,8 @@ final class PaperCommandRegistrar {
         VanishCommand vanish = new VanishCommand(writeMode(), dependencies.players().vanish());
         vanish.configureMessages(MessageConfigurationRuntime::catalog);
         bind("vanish", vanish);
-        bind("staffchat", new StaffChatCommand(dependencies.integrations().roseChat()));
+        bind("staffchat", new StaffChatCommand(
+                dependencies.integrations().roseChat(), dependencies.environment().serverId()));
         bind("staffwho", new StaffWhoCommand(
                 plugin(),
                 storage(PaperStorageBindings::punishmentRequestService),
@@ -380,7 +387,7 @@ final class PaperCommandRegistrar {
         bindCompleting("history", history, history);
         CaseCommand caseCommand = new CaseCommand(
                 plugin(), cases, dependencies.integrations().confiscation(), histories,
-                moderationSettings::current, activeAuthorization, workers()
+                moderationSettings::current, players, activeAuthorization, workers()
         );
         InventoryRecoveryCoordinator recovery = new InventoryRecoveryCoordinator(
                 clock(), storage(PaperStorageBindings::inventoryRecoveryStore), activeAuthorization

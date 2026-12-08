@@ -7,23 +7,19 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import net.enthusia.staff.domain.application.PunishmentApprovalRequest;
 import net.enthusia.staff.domain.application.PunishmentRequestStatus;
-import net.enthusia.staff.domain.player.PlayerIdentity;
+import net.enthusia.staff.domain.player.PlayerNames;
 import net.enthusia.staff.domain.ports.PlayerDirectory;
 import net.enthusia.staff.domain.sanction.SanctionSpec;
+import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 
 public final class PunishmentRequestPresentation {
     private PunishmentRequestPresentation() {
     }
 
     public static String targetName(PlayerDirectory directory, UUID targetId) {
-        if (directory == null || targetId == null) {
-            return "Offline player (name unavailable)";
-        }
-        return directory.find(targetId.toString())
-                .flatMap(PlayerIdentity::currentUsername)
-                .filter(name -> !name.isBlank())
-                .orElse("Offline player (name unavailable)");
+        return targetId == null ? PlayerNames.UNKNOWN_PLAYER : new PlayerNames(directory).apply(targetId);
     }
 
     public static String sanctions(List<SanctionSpec> sanctions) {
@@ -48,12 +44,12 @@ public final class PunishmentRequestPresentation {
         };
     }
 
-    public static NamedTextColor statusColor(PunishmentRequestStatus status) {
+    public static TextColor statusColor(PunishmentRequestStatus status) {
         if (status == null) {
             return NamedTextColor.GRAY;
         }
         return switch (status) {
-            case PENDING -> NamedTextColor.AQUA;
+            case PENDING -> StaffMessageStyle.THEME_COPPER;
             case APPROVED, FULFILLED_EXTERNALLY -> NamedTextColor.GREEN;
             case DENIED -> NamedTextColor.YELLOW;
             case EXPIRED -> NamedTextColor.RED;

@@ -61,17 +61,14 @@ class StaffModeEntryVanishWiringTest {
                 source.indexOf("private void rememberCommittedState(")
         );
 
-        int firstEligibility = persistence.indexOf("pendingEnableStillEligible(playerId, vanished)");
-        int persist = persistence.indexOf("persistState(loaded, playerId, rank, vanished");
-        int secondEligibility = persistence.indexOf(
-                "pendingEnableStillEligible(playerId, vanished)",
-                firstEligibility + 1
-        );
+        int fence = persistence.indexOf("VanishEnableAuthorityFence.commitIfEligible(");
+        int liveRank = persistence.indexOf("() -> onlineStaffRanks.get(playerId)");
+        int enable = persistence.indexOf("persistState(loaded, playerId, rank, true");
+        int compensate = persistence.indexOf("VanishStore.PreferenceUpdate.KEEP", enable);
         int publish = persistence.indexOf("rememberCommittedState(");
 
-        assertTrue(firstEligibility >= 0 && firstEligibility < persist);
-        assertTrue(secondEligibility > persist && secondEligibility < publish);
-        assertTrue(persistence.contains("VanishStore.PreferenceUpdate.KEEP"));
+        assertTrue(fence >= 0 && fence < liveRank);
+        assertTrue(liveRank < enable && enable < compensate && compensate < publish);
         assertTrue(persistence.contains("return false;"));
     }
     @Test

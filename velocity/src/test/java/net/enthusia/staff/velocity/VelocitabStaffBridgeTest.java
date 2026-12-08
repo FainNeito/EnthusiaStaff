@@ -183,6 +183,37 @@ class VelocitabStaffBridgeTest {
     }
 
     @Test
+    void founderSeesVerifiedStaffModeEvenWhenAnotherTabIntegrationHidesTheEntry() throws ReflectiveOperationException {
+        Player founder = player(UUID.randomUUID(), "Founder", "founder");
+        Player admin = player(UUID.randomUUID(), ADMIN, "admin", "Frontier");
+        Player mod = player(UUID.randomUUID(), MOD, MOD_RANK, SMP_SERVER);
+        FakeApi api = new FakeApi();
+        api.integration = new VanishIntegration() {
+            public boolean canSee(String viewer, String target) { return false; }
+            public boolean isVanished(String name) { return true; }
+        };
+        try (VelocitabStaffBridge bridge = bridge(api, List.of(founder, admin, mod))) {
+            setPresence(bridge, new StaffTabPresence(
+                    Map.of(admin.getUniqueId(), StaffRank.ADMIN, mod.getUniqueId(), StaffRank.MOD),
+                    Set.of(admin.getUniqueId())),
+                    Map.of(founder.getUniqueId(), StaffRank.FOUNDER, admin.getUniqueId(), StaffRank.ADMIN,
+                            mod.getUniqueId(), StaffRank.MOD),
+                    Set.of(founder.getUniqueId(), admin.getUniqueId(), mod.getUniqueId()), System.nanoTime());
+
+            assertTrue(api.integration.canSee("Founder", ADMIN));
+            assertFalse(api.integration.canSee("Founder", MOD));
+            assertFalse(api.integration.canSee(MOD, ADMIN));
+            var plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText();
+            assertEquals("[SM] Admin", plain.serialize(bridge.founderStaffModeRoster(founder)));
+            assertEquals("", plain.serialize(bridge.founderStaffModeRoster(mod)));
+            var verified = VelocitabStaffBridge.class.getDeclaredField("verifiedPresence");
+            verified.trySetAccessible();
+            verified.set(bridge, null);
+            assertEquals("", plain.serialize(bridge.founderStaffModeRoster(founder)));
+        }
+    }
+
+    @Test
     void markersPreserveForeignNamesAndCleanupRestoresOnlyOwnedValues() throws ReflectiveOperationException {
         Player player = player(UUID.randomUUID(), STAFF, MOD_RANK);
         FakeApi api = new FakeApi();

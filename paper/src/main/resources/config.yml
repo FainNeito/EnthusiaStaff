@@ -40,7 +40,7 @@ staff-tools:
     # Successful recent targets per staff actor, 0 disables preference; range 0..1000.
     recent-targets: 20
     # Optional heuristic using local observed movement/actions, not an external AFK verdict.
-    skip-idle: false
+    skip-idle: true
     idle-seconds: 300
     disabled-servers: []
     disabled-worlds: []
@@ -77,6 +77,11 @@ history:
   include-appeal-events: true
   # Any valid IANA timezone is accepted, such as UTC or America/Chicago.
   timezone: UTC
+
+# Reloadable Staff Mode requirements for in-game moderation.
+moderation-duty:
+  require-staff-mode-for-punishments: false
+  require-staff-mode-for-report-changes: true
 
 # Reloadable validation settings for sanction lifecycle changes.
 sanction-actions:

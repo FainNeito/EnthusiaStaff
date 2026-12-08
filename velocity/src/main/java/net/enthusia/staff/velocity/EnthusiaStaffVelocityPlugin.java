@@ -68,6 +68,7 @@ import net.enthusia.staff.domain.ports.DiscordOutboxStore;
 import net.enthusia.staff.domain.ports.EconomyJournalStore;
 import net.enthusia.staff.domain.ports.FreezeStore;
 import net.enthusia.staff.domain.ports.InventoryJournalStore;
+import net.enthusia.staff.domain.player.PlayerNames;
 import net.enthusia.staff.domain.ports.NetworkIdentityStore;
 import net.enthusia.staff.domain.ports.NetworkOutboxStore;
 import net.enthusia.staff.domain.ports.PlayerDirectory;
@@ -144,6 +145,8 @@ public final class EnthusiaStaffVelocityPlugin {
     private final VelocitySecurityEventDispatcher securityEventDispatcher;
     private final VelocityNetworkVerifier networkVerifier;
     private final ObjectMapper json = new ObjectMapper();
+    private final java.util.concurrent.ConcurrentMap<UUID, String> staffPresenceBackends =
+            new java.util.concurrent.ConcurrentHashMap<>();
     private final java.util.concurrent.ConcurrentHashMap<UUID, CompletableFuture<Void>> presenceUpdates =
             new java.util.concurrent.ConcurrentHashMap<>();
     private final StaffModeReconnectCoordinator staffReconnects = new StaffModeReconnectCoordinator();
@@ -383,6 +386,7 @@ public final class EnthusiaStaffVelocityPlugin {
             return;
         }
         String backend = event.getPlayer().getCurrentServer().orElseThrow().getServerInfo().getName();
+        announceStaffArrival(event, backend);
         enqueuePresence(event.getPlayer().getUniqueId(), () -> directory.recordSeen(
                 event.getPlayer().getUniqueId(),
                 event.getPlayer().getUsername(),
@@ -395,6 +399,10 @@ public final class EnthusiaStaffVelocityPlugin {
     @Subscribe
     public void onDisconnect(DisconnectEvent event) {
         staffReconnects.disconnected(event.getPlayer().getUniqueId());
+        String previousStaffBackend = staffPresenceBackends.remove(event.getPlayer().getUniqueId());
+        if (previousStaffBackend != null) {
+            relayStaffPresence(event.getPlayer().getUsername(), previousStaffBackend, null);
+        }
         // Drop any cached transfer snapshot: a disconnect mid-transfer must not leak state
         // into a later, unrelated transfer.
         transferSnapshots.evict(event.getPlayer().getUniqueId());
@@ -411,6 +419,50 @@ public final class EnthusiaStaffVelocityPlugin {
                 currentServer,
                 Clock.systemUTC().instant()
         ));
+    }
+
+    private void announceStaffArrival(ServerPostConnectEvent event, String backend) {
+        Player player = event.getPlayer();
+        if (!VelocityStaffDutyContext.hasStaffIdentity(player)) {
+            staffPresenceBackends.remove(player.getUniqueId());
+            return;
+        }
+        String destination = backend.toUpperCase(java.util.Locale.ROOT);
+        String previous = staffPresenceBackends.put(player.getUniqueId(), destination);
+        if (previous == null && event.getPreviousServer() != null) {
+            previous = event.getPreviousServer().getServerInfo().getName().toUpperCase(java.util.Locale.ROOT);
+        }
+        if (!destination.equals(previous)) {
+            relayStaffPresence(player.getUsername(), previous, destination);
+        }
+    }
+
+    private void relayStaffPresence(String player, String from, String to) {
+        PersistentChannelServer channel = channelServer;
+        if (channel == null || shuttingDown.get()) {
+            return;
+        }
+        String discordBackend = net.enthusia.staff.protocol.StaffPresenceNotice.DISCORD_BACKEND;
+        for (String backend : channel.connectedServers()) {
+            boolean inGame = backend.equalsIgnoreCase(from) || backend.equalsIgnoreCase(to);
+            boolean discord = backend.equalsIgnoreCase(discordBackend);
+            if (inGame || discord) {
+                sendStaffPresence(channel, player, from, to, backend, inGame, discord);
+            }
+        }
+    }
+
+    private void sendStaffPresence(PersistentChannelServer channel, String player, String from, String to,
+            String backend, boolean inGame, boolean discord) {
+        try {
+            var notice = new net.enthusia.staff.protocol.StaffPresenceNotice(
+                    player, from, to, inGame, discord
+            );
+            channel.send(backend, UUID.randomUUID(), net.enthusia.staff.protocol.StaffPresenceNotice.TYPE,
+                    json.writeValueAsString(notice), Duration.ofSeconds(2));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException | IllegalArgumentException failure) {
+            logger.debug("Staff presence notice was unavailable");
+        }
     }
 
     private void initializeStorageAttempt() {
@@ -468,7 +520,7 @@ public final class EnthusiaStaffVelocityPlugin {
     private void initializeStorageResources(VelocityConfiguration loaded, MariaDbRuntime runtime) {
         initializeNetworkIdentity(loaded, runtime.networkIdentityStore());
         initializeChannel(loaded, runtime.networkOutboxStore());
-        initializeDiscord(loaded, runtime.discordOutboxStore());
+        initializeDiscord(loaded, runtime.discordOutboxStore(), runtime.playerDirectory());
         initializeWebsiteApi(loaded, runtime);
     }
 
@@ -968,7 +1020,9 @@ public final class EnthusiaStaffVelocityPlugin {
         );
     }
 
-    private void initializeDiscord(VelocityConfiguration loaded, DiscordOutboxStore store) {
+    private void initializeDiscord(
+            VelocityConfiguration loaded, DiscordOutboxStore store, PlayerDirectory players
+    ) {
         if (!loaded.discordEnabled()) {
             logger.warn("Discord outbox delivery is disabled; events remain durable in MariaDB");
             return;
@@ -984,7 +1038,8 @@ public final class EnthusiaStaffVelocityPlugin {
                 loaded.discordMaximumAttempts(),
                 loaded.discordFailureThreshold(),
                 Duration.ofSeconds(loaded.discordCircuitOpenSeconds()),
-                Duration.ofMillis(loaded.discordRequestTimeoutMillis())
+                Duration.ofMillis(loaded.discordRequestTimeoutMillis()),
+                players
         );
         worker.start();
         discordOutboxWorker = worker;
@@ -1241,7 +1296,7 @@ public final class EnthusiaStaffVelocityPlugin {
                 ActiveSanction sanction = sanctions.getFirst();
                 event.setResult(ResultedEvent.ComponentResult.denied(
                         VelocityPunishmentDisconnectRenderer.render(
-                                sanction, now, appealsUrl(), appealCode(sanction)
+                                sanction, event.getPlayer().getUsername(), now, appealsUrl(), appealCode(sanction)
                         )
                 ));
             }
@@ -1351,14 +1406,7 @@ public final class EnthusiaStaffVelocityPlugin {
             return;
         }
         if (event.getPreviousServer() == null) {
-            // Asset recovery owns the first hop. Do not let a separate Staff Mode
-            // reconnect redirect override a backend selected for durable asset recovery.
-            if (!selectedServerName(event).equalsIgnoreCase(
-                    event.getOriginalServer().getServerInfo().getName()
-            )) {
-                return;
-            }
-            enforceStaffReconnectOwnership(event);
+            // Initial asset routing invokes Staff reconnect only when no asset owns admission.
             return;
         }
         enforceModerationSwitchSafety(event);
@@ -1477,7 +1525,11 @@ public final class EnthusiaStaffVelocityPlugin {
         }
 
         Optional<String> owner = inventoryOwner.isPresent() ? inventoryOwner : economyOwner;
-        if (owner.isEmpty() || owner.orElseThrow().equalsIgnoreCase(requested)) {
+        if (owner.isEmpty()) {
+            enforceStaffReconnectOwnership(event);
+            return true;
+        }
+        if (owner.orElseThrow().equalsIgnoreCase(requested)) {
             return true;
         }
 
@@ -1536,6 +1588,9 @@ public final class EnthusiaStaffVelocityPlugin {
                     required,
                     requested
             );
+            if (remainingOwner.isEmpty()) {
+                enforceStaffReconnectOwnership(event);
+            }
             return true;
         }
 
@@ -1891,13 +1946,6 @@ public final class EnthusiaStaffVelocityPlugin {
         }
     }
 
-    private static String selectedServerName(ServerPreConnectEvent event) {
-        return event.getResult().getServer()
-                .orElse(event.getOriginalServer())
-                .getServerInfo()
-                .getName();
-    }
-
     private void denyServerSwitch(ServerPreConnectEvent event, String message) {
         event.setResult(ServerPreConnectEvent.ServerResult.denied());
         Component styled = VelocityMessageStyle.style(Component.text(message));
@@ -2131,7 +2179,7 @@ public final class EnthusiaStaffVelocityPlugin {
                         linkedAccounts.orElseGet(List::of),
                         linkedAccounts.isPresent(),
                         relationships,
-                        relatedPlayerNames(directory, relationships)
+                        new PlayerNames(directory)
                 ).forEach(source::sendMessage);
             });
         }
@@ -2143,19 +2191,6 @@ public final class EnthusiaStaffVelocityPlugin {
     }
 
     /** Resolves display names for alt-related accounts; unknown accounts stay absent so the presentation falls back to the UUID. */
-    private Map<UUID, String> relatedPlayerNames(
-            net.enthusia.staff.domain.ports.PlayerDirectory directory,
-            List<AltRelationshipSummary> relationships
-    ) {
-        Map<UUID, String> names = new java.util.HashMap<>();
-        for (AltRelationshipSummary relationship : relationships) {
-            directory.find(relationship.otherPlayerId().toString())
-                    .flatMap(net.enthusia.staff.domain.player.PlayerIdentity::currentUsername)
-                    .ifPresent(name -> names.put(relationship.otherPlayerId(), name));
-        }
-        return Map.copyOf(names);
-    }
-
     private Optional<List<CurrentLinkedMinecraftAccount>> currentLinkedAccounts(UUID playerId) {
         AccountLinkingStore links = accountLinkingStore;
         if (links == null) {

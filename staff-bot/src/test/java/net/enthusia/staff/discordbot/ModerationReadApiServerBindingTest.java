@@ -77,7 +77,7 @@ class ModerationReadApiServerBindingTest {
         Instant createdAt = Instant.parse("2026-09-08T16:24:30Z");
 
         String body = ModerationReadApiServer.jsonMapper().writeValueAsString(
-                new ModerationReadApiModel.NoteDto("note-1", "text", createdAt, "actor-1"));
+                new ModerationReadApiModel.NoteDto("note-1", "text", createdAt, "actor-1", "Moderator"));
 
         assertTrue(body.contains("\"createdAt\":\"2026-09-08T16:24:30Z\""));
     }
