@@ -23,6 +23,7 @@ final class DiscordEventRenderer {
     private static final char BACKTICK = '`';
     private static final char REPLACEMENT_CHARACTER = '\uFFFD';
     private static final String PUNISHMENTS = "punishments";
+    private static final String REQUEST_SUBMITTED = "PUNISHMENT_REQUEST_SUBMITTED";
     private static final String TARGET_ID = "targetId";
     private static final String STATE = "state";
     private static final Map<String, String> PLAYER_FIELDS = Map.of(
@@ -130,7 +131,9 @@ final class DiscordEventRenderer {
         }
         appendField(rendered, "reason", reason);
         appendField(rendered, "outcome", truncateWithEllipsis(punishmentOutcome(payload), MAX_FIELD_CHARACTERS));
-        appendField(rendered, "actor", truncateWithEllipsis(staffLabel(payload), MAX_FIELD_CHARACTERS));
+        String staff = REQUEST_SUBMITTED.equals(message.eventType())
+                ? staffLabel(payload, "requester") : staffLabel(payload, "actor");
+        appendField(rendered, "actor", truncateWithEllipsis(staff, MAX_FIELD_CHARACTERS));
         appendField(rendered, "ends", firstText(payload, "resultingExpiration"));
         target.filter(identity -> identity.platform() == PlayerPlatform.JAVA)
                 .filter(identity -> identity.playerId().version() == 4 && identity.playerId().variant() == 2)
@@ -156,16 +159,16 @@ final class DiscordEventRenderer {
         }
     }
 
-    private String staffLabel(JsonNode payload) {
-        String recordedName = firstText(payload, "actorName");
-        String actorId = firstText(payload, "actorId");
-        String rank = firstText(payload, "actorRank");
-        if (recordedName.isEmpty() && actorId.isEmpty() && rank.isEmpty()) {
+    private String staffLabel(JsonNode payload, String role) {
+        String recordedName = firstText(payload, role + "Name");
+        String staffId = firstText(payload, role + "Id");
+        String rank = firstText(payload, role + "Rank");
+        if (recordedName.isEmpty() && staffId.isEmpty() && rank.isEmpty()) {
             return "";
         }
         String name = PlayerNames.display(recordedName);
-        if (PlayerNames.UNKNOWN_PLAYER.equals(name) && !actorId.isEmpty()) {
-            name = currentPlayerName(actorId);
+        if (PlayerNames.UNKNOWN_PLAYER.equals(name) && !staffId.isEmpty()) {
+            name = currentPlayerName(staffId);
         }
         return rank.isEmpty() ? name : name + " (" + ReportReasonLabel.display(rank) + ")";
     }

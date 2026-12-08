@@ -166,7 +166,8 @@ interface DiscordWebhookTransport {
         }
 
         private static void buildPunishmentEmbed(ObjectNode embed, String[] lines) {
-            embed.put("title", punishmentTitle(lines[0]));
+            String eventType = lines[0];
+            embed.put("title", punishmentTitle(eventType));
             embed.put("color", color("punishments"));
             var fields = embed.putArray("fields");
             for (int index = 1; index < lines.length; index++) {
@@ -181,13 +182,21 @@ interface DiscordWebhookTransport {
                     case "outcome" -> fields.addObject()
                             .put("name", "Outcome").put("value", value).put("inline", true);
                     case "actor" -> fields.addObject()
-                            .put("name", "Staff").put("value", value).put("inline", true);
+                            .put("name", punishmentStaffLabel(eventType)).put("value", value).put("inline", true);
                     case "ends" -> addExpirationField(fields, value);
                     case "avatarId" -> addPlayerAvatar(embed, value);
                     case "when" -> addEventTimestamp(embed, value);
                     default -> { }
                 }
             }
+        }
+
+        private static String punishmentStaffLabel(String eventType) {
+            return switch (eventType) {
+                case "PUNISHMENT_CREATED" -> "Issued by";
+                case "PUNISHMENT_REQUEST_SUBMITTED" -> "Submitted by";
+                default -> "Staff";
+            };
         }
 
         private static String punishmentTitle(String eventType) {

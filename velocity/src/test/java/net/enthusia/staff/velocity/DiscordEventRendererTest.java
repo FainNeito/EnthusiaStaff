@@ -92,6 +92,22 @@ final class DiscordEventRendererTest {
     }
 
     @Test
+    void submittedRequestUsesTheRecordedRequesterOrResolvesLegacyRows() {
+        UUID requester = UUID.fromString("8667ba71-b85a-4004-af54-457a9734eed7");
+        DiscordEventRenderer resolved = new DiscordEventRenderer(key -> key.equals(requester.toString())
+                ? Optional.of(identity(requester, "RenamedHelper", PlayerPlatform.JAVA)) : Optional.empty());
+        String event = "PUNISHMENT_REQUEST_SUBMITTED";
+        String legacy = "{\"requesterId\":\"" + requester + "\"}";
+        String current = "{\"requesterId\":\"" + requester
+                + "\",\"requesterName\":\"OriginalHelper\",\"requesterRank\":\"HELPER\"}";
+
+        assertTrue(resolved.render(message(PUNISHMENTS, event, legacy)).contains("actor=RenamedHelper"));
+        assertTrue(resolved.render(message(PUNISHMENTS, event, current)).contains("actor=OriginalHelper (Helper)"));
+        assertTrue(renderer.render(message(PUNISHMENTS, event, legacy)).contains("actor=Unknown player"));
+        assertFalse(resolved.render(message(PUNISHMENTS, event, current)).contains(requester.toString()));
+    }
+
+    @Test
     void punishmentArraysAreBoundedAndNestedValuesAreWithheld() {
         String rendered = renderer.render(message(
                 PUNISHMENTS,
