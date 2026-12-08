@@ -191,6 +191,7 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
+        spectateFlow.forget(event.getPlayer().getUniqueId());
         randomTeleport.forget(event.getPlayer().getUniqueId());
         cooldowns.clear(event.getPlayer().getUniqueId());
     }
@@ -239,6 +240,10 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
     }
 
     private void dispatch(Player player, StaffToolDefinition tool, UUID targetId) {
+        dispatch(player, tool, targetId, false);
+    }
+
+    private void dispatch(Player player, StaffToolDefinition tool, UUID targetId, boolean cameraFollow) {
         if (!hasToolAuthority(player, tool) || !hasValidTarget(player, tool, targetId)) {
             return;
         }
@@ -250,7 +255,11 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
             player.sendMessage(StaffMessageStyle.style(Component.text("That staff tool is unavailable on this runtime.", NamedTextColor.RED)));
             return;
         }
-        action.execute(player, targetId);
+        if (cameraFollow) {
+            spectateFlow.beginFollow(player, targetId);
+        } else {
+            action.execute(player, targetId);
+        }
         auditToolInvocation(player, tool, targetId != null);
     }
 
@@ -455,14 +464,14 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
         return "enthusiastaff:" + commandLine;
     }
 
-    private void beginNamedFollowOrSpectate(UUID actorId, String targetName) {
+    private void beginNamedFollowOrSpectate(UUID actorId, String targetName, boolean cameraFollow) {
         plugin.getServer().getGlobalRegionScheduler().execute(plugin, () -> {
             UUID targetId = findOnlinePlayerId(targetName);
             if (targetId == null) {
                 message(actorId, "That player is not online on this backend.");
                 return;
             }
-            onEntity(actorId, actor -> dispatch(actor, StaffToolDefinition.SPECTATE, targetId));
+            onEntity(actorId, actor -> dispatch(actor, StaffToolDefinition.SPECTATE, targetId, cameraFollow));
         });
     }
 
@@ -484,13 +493,21 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
             sender.sendMessage(StaffMessageStyle.style("Staff tools require an in-game staff session."));
             return true;
         }
-        handlePlayerCommand(player, label, arguments);
+        handlePlayerCommand(player, label, arguments, command.getName().equalsIgnoreCase("follow"));
         return true;
     }
 
-    private void handlePlayerCommand(Player player, String label, String[] arguments) {
+    private void handlePlayerCommand(Player player, String label, String[] arguments, boolean standaloneFollow) {
         if (!staffMode.authorityActiveOrUnrestricted(player.getUniqueId())) {
             player.sendMessage(StaffMessageStyle.style(Component.text("Enter staff mode before using /" + label + '.')));
+            return;
+        }
+        if (standaloneFollow) {
+            if (arguments.length == ACTION_ARGUMENTS) {
+                beginNamedFollowOrSpectate(player.getUniqueId(), arguments[0], true);
+            } else {
+                player.sendMessage(StaffMessageStyle.usage("Usage: /" + label + " <player>"));
+            }
             return;
         }
         if (arguments.length == NO_ARGUMENTS) {
@@ -520,7 +537,7 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
             return;
         }
         if (isFollowCommand(arguments)) {
-            beginNamedFollowOrSpectate(player.getUniqueId(), arguments[1]);
+            beginNamedFollowOrSpectate(player.getUniqueId(), arguments[1], arguments[0].equalsIgnoreCase("follow"));
             return;
         }
         if (arguments.length == TARGET_ARGUMENTS && arguments[0].equalsIgnoreCase("flyspeed")) {
@@ -528,7 +545,7 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
             return;
         }
         player.sendMessage(StaffMessageStyle.style(Component.text(
-                "Usage: /" + label + " [help | random | launch | spectator | spectate <player> | flyspeed <1-10>]"
+                "Usage: /" + label + " [help | random | launch | spectator | follow <player> | spectate <player> | flyspeed <1-10>]"
         )));
     }
 

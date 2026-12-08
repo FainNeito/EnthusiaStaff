@@ -108,7 +108,7 @@ public final class PlayerNameCompletion implements Listener {
     private boolean baseAllowed(CommandSender sender, Command command, String name) {
         if (!command.testPermissionSilent(sender)) { return false; }
         if (name.equals("inspect") && !sender.hasPermission("enthusiastaff.inspect")) { return false; }
-        if (name.equals("stafftools")) {
+        if (name.equals("stafftools") || name.equals("follow")) {
             return sender instanceof Player player && sessions.active(player.getUniqueId());
         }
         return true;
