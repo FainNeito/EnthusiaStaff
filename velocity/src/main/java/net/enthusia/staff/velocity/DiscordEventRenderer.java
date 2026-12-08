@@ -22,11 +22,12 @@ final class DiscordEventRenderer {
     private static final int MAX_CONTENT_CHARACTERS = 1_800;
     private static final char BACKTICK = '`';
     private static final char REPLACEMENT_CHARACTER = '\uFFFD';
+    private static final String ACTOR = "actor";
     private static final String PUNISHMENTS = "punishments";
     private static final String REPORTS = "reports";
     private static final String REASON_ID = "reasonId";
     private static final java.util.Set<String> STORED_PLAYER_LABELS = java.util.Set.of(
-            "actor", "name", "targetName", "reporterName");
+            ACTOR, "name", "targetName", "reporterName");
     private static final int UUID_TEXT_LENGTH = 36;
     private static final String REQUEST_SUBMITTED = "PUNISHMENT_REQUEST_SUBMITTED";
     private static final String TARGET_ID = "targetId";
@@ -43,7 +44,7 @@ final class DiscordEventRenderer {
             PUNISHMENTS, List.of(),
             "reports", List.of("reportId", "targetName", "reporterName", REASON_ID, "serverId", "status", STATE),
             "logs-staffmode", List.of(
-                    "eventId", "staffId", TARGET_ID, "actorId", "actor", "name", "sessionId",
+                    "eventId", "staffId", TARGET_ID, "actorId", ACTOR, "name", "sessionId",
                     "rank", "active", "vanished", "staffMode", "server", "serverId",
                     "action", "detail", "reason", "ts", STATE
             ),
@@ -136,8 +137,8 @@ final class DiscordEventRenderer {
         appendField(rendered, "reason", reason);
         appendField(rendered, "outcome", truncateWithEllipsis(punishmentOutcome(payload), MAX_FIELD_CHARACTERS));
         String staff = REQUEST_SUBMITTED.equals(message.eventType())
-                ? staffLabel(payload, "requester") : staffLabel(payload, "actor");
-        appendField(rendered, "actor", truncateWithEllipsis(staff, MAX_FIELD_CHARACTERS));
+                ? staffLabel(payload, "requester") : staffLabel(payload, ACTOR);
+        appendField(rendered, ACTOR, truncateWithEllipsis(staff, MAX_FIELD_CHARACTERS));
         appendField(rendered, "ends", firstText(payload, "resultingExpiration"));
         target.filter(identity -> identity.platform() == PlayerPlatform.JAVA)
                 .filter(identity -> identity.playerId().version() == 4 && identity.playerId().variant() == 2)

@@ -20,7 +20,7 @@ class StaffToolDispatcherSpectateFlowTest {
 
         assertEquals(GameMode.SPECTATOR, harness.actor.gameMode);
         assertSame(harness.target.player, harness.actor.lastSpectator);
-        harness.actor.lastSpectator = null;
+        harness.actor.player.setSpectatorTarget(null);
         harness.actor.runRecurring();
         assertEquals(GameMode.SURVIVAL, harness.actor.gameMode);
     }

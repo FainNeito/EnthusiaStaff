@@ -39,6 +39,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  * availability behavior.
  */
 public final class StaffToolDispatcher implements Listener, CommandExecutor, TabCompleter {
+    private static final String FOLLOW = "follow";
     private static final int NO_ARGUMENTS = 0;
     private static final int ACTION_ARGUMENTS = 1;
     private static final int TARGET_ARGUMENTS = 2;
@@ -493,7 +494,7 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
             sender.sendMessage(StaffMessageStyle.style("Staff tools require an in-game staff session."));
             return true;
         }
-        handlePlayerCommand(player, label, arguments, command.getName().equalsIgnoreCase("follow"));
+        handlePlayerCommand(player, label, arguments, command.getName().equalsIgnoreCase(FOLLOW));
         return true;
     }
 
@@ -503,47 +504,52 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
             return;
         }
         if (standaloneFollow) {
-            if (arguments.length == ACTION_ARGUMENTS) {
-                beginNamedFollowOrSpectate(player.getUniqueId(), arguments[0], true);
-            } else {
-                player.sendMessage(StaffMessageStyle.usage("Usage: /" + label + " <player>"));
-            }
+            handleStandaloneFollow(player, label, arguments);
             return;
         }
-        if (arguments.length == NO_ARGUMENTS) {
-            dispatch(player, StaffToolDefinition.STAFF_TOOLS, null);
-            return;
+        switch (arguments.length) {
+            case NO_ARGUMENTS -> dispatch(player, StaffToolDefinition.STAFF_TOOLS, null);
+            case ACTION_ARGUMENTS -> handleToolAction(player, label, arguments[0]);
+            case TARGET_ARGUMENTS -> handleToolTarget(player, label, arguments[0], arguments[1]);
+            default -> showToolUsage(player, label);
         }
-        if (arguments.length == ACTION_ARGUMENTS && arguments[0].equalsIgnoreCase("help")) {
-            showMenuHelp(player);
-            return;
+    }
+
+    private void handleStandaloneFollow(Player player, String label, String[] arguments) {
+        if (arguments.length == ACTION_ARGUMENTS) {
+            beginNamedFollowOrSpectate(player.getUniqueId(), arguments[0], true);
+        } else {
+            player.sendMessage(StaffMessageStyle.usage("Usage: /" + label + " <player>"));
         }
-        if (isRandomCommand(arguments)) {
-            dispatch(player, StaffToolDefinition.RANDOM_TELEPORT, null);
-            return;
+    }
+
+    private void handleToolAction(Player player, String label, String action) {
+        switch (action.toLowerCase(Locale.ROOT)) {
+            case "help" -> showMenuHelp(player);
+            case "random" -> dispatch(player, StaffToolDefinition.RANDOM_TELEPORT, null);
+            case "launch" -> launch(player);
+            case "spectator" -> onEntity(player.getUniqueId(), this::toggleSpectator);
+            default -> showToolUsage(player, label);
         }
-        if (arguments.length == ACTION_ARGUMENTS && arguments[0].equalsIgnoreCase("launch")) {
-            launch(player);
-            return;
+    }
+
+    private void handleToolTarget(Player player, String label, String action, String target) {
+        switch (action.toLowerCase(Locale.ROOT)) {
+            case FOLLOW -> beginNamedFollowOrSpectate(player.getUniqueId(), target, true);
+            case "spectate" -> beginNamedFollowOrSpectate(player.getUniqueId(), target, false);
+            case "flyspeed" -> onEntity(player.getUniqueId(), current -> setFlightSpeed(current, target));
+            default -> showToolUsage(player, label);
         }
-        if (arguments.length == ACTION_ARGUMENTS && arguments[0].equalsIgnoreCase("spectator")) {
-            onEntity(player.getUniqueId(), current -> {
-                if (!staffMode.toggleSpectator(current)) {
-                    current.sendMessage(StaffMessageStyle.warning(
-                            "Spectator mode requires an active Staff Mode session and permission to spectate."
-                    ));
-                }
-            });
-            return;
+    }
+
+    private void toggleSpectator(Player player) {
+        if (!staffMode.toggleSpectator(player)) {
+            player.sendMessage(StaffMessageStyle.warning(
+                    "Spectator mode requires an active Staff Mode session and permission to spectate."));
         }
-        if (isFollowCommand(arguments)) {
-            beginNamedFollowOrSpectate(player.getUniqueId(), arguments[1], arguments[0].equalsIgnoreCase("follow"));
-            return;
-        }
-        if (arguments.length == TARGET_ARGUMENTS && arguments[0].equalsIgnoreCase("flyspeed")) {
-            onEntity(player.getUniqueId(), current -> setFlightSpeed(current, arguments[1]));
-            return;
-        }
+    }
+
+    private void showToolUsage(Player player, String label) {
         player.sendMessage(StaffMessageStyle.style(Component.text(
                 "Usage: /" + label + " [help | random | launch | spectator | follow <player> | spectate <player> | flyspeed <1-10>]"
         )));
@@ -575,18 +581,6 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
         }
     }
 
-    private static boolean isRandomCommand(String[] arguments) {
-        return arguments.length == ACTION_ARGUMENTS && arguments[0].equalsIgnoreCase("random");
-    }
-
-    private static boolean isFollowCommand(String[] arguments) {
-        return arguments.length == TARGET_ARGUMENTS && isFollowAction(arguments[0]);
-    }
-
-    private static boolean isFollowAction(String argument) {
-        return argument.equalsIgnoreCase("spectate") || argument.equalsIgnoreCase("follow");
-    }
-
     @Override
     public List<String> onTabComplete(
             CommandSender sender,
@@ -602,7 +596,7 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
             return List.of();
         }
         String prefix = arguments[0].toLowerCase(Locale.ROOT);
-        return List.of("help", "random", "launch", "spectator", "spectate", "follow", "flyspeed").stream()
+        return List.of("help", "random", "launch", "spectator", "spectate", FOLLOW, "flyspeed").stream()
                 .filter(value -> value.startsWith(prefix))
                 .toList();
     }

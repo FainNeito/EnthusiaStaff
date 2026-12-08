@@ -318,36 +318,14 @@ final class StaffToolSpectateFlow {
             return;
         }
         Player currentTarget = plugin.getServer().getPlayer(snapshot.playerId());
-        if (currentTarget == null || connectionChanged(snapshot, currentTarget)) {
+        String rejection = attachmentRejection(snapshot, currentTarget);
+        if (rejection != null) {
             followAttempts.remove(actor.getUniqueId(), attempt);
-            actor.sendMessage(StaffMessageStyle.style(Component.text(
-                    "Direct spectating was cancelled because the target connection changed.",
-                    StaffMessageStyle.THEME_GOLD
-            )));
-            return;
-        }
-        if (vanished.test(snapshot.playerId())) {
-            followAttempts.remove(actor.getUniqueId(), attempt);
-            actor.sendMessage(StaffMessageStyle.style(Component.text(
-                    "Direct spectating was cancelled because that target entered vanish.",
-                    StaffMessageStyle.THEME_GOLD
-            )));
+            actor.sendMessage(StaffMessageStyle.style(Component.text(rejection, StaffMessageStyle.THEME_GOLD)));
             return;
         }
         try {
-            if (attempt.firstPerson) {
-                attempt.previousMode = actor.getGameMode();
-                if (attempt.previousMode != GameMode.SPECTATOR) {
-                    actor.setGameMode(GameMode.SPECTATOR);
-                }
-                if (actor.getGameMode() != GameMode.SPECTATOR) {
-                    throw new IllegalStateException("Spectator transition was denied");
-                }
-            }
-            actor.setSpectatorTarget(currentTarget);
-            if (attempt.firstPerson && !sameConnection(currentTarget, actor.getSpectatorTarget())) {
-                throw new IllegalStateException("Spectator camera attachment was denied");
-            }
+            attachCamera(actor, attempt, currentTarget);
             ownedSpectators.put(actor.getUniqueId(), currentTarget);
             if (!monitorAttachment(actor, attempt, snapshot)) {
                 return;
@@ -361,6 +339,32 @@ final class StaffToolSpectateFlow {
                     "Teleported to " + snapshot.name() + "; direct spectator attachment was unavailable.",
                     StaffMessageStyle.THEME_GOLD
             )));
+        }
+    }
+
+    private String attachmentRejection(TargetSnapshot snapshot, Player currentTarget) {
+        if (currentTarget == null || connectionChanged(snapshot, currentTarget)) {
+            return "Direct spectating was cancelled because the target connection changed.";
+        }
+        if (vanished.test(snapshot.playerId())) {
+            return "Direct spectating was cancelled because that target entered vanish.";
+        }
+        return null;
+    }
+
+    private static void attachCamera(Player actor, FollowAttempt attempt, Player target) {
+        if (attempt.firstPerson) {
+            attempt.previousMode = actor.getGameMode();
+            if (attempt.previousMode != GameMode.SPECTATOR) {
+                actor.setGameMode(GameMode.SPECTATOR);
+            }
+            if (actor.getGameMode() != GameMode.SPECTATOR) {
+                throw new IllegalStateException("Spectator transition was denied");
+            }
+        }
+        actor.setSpectatorTarget(target);
+        if (attempt.firstPerson && !sameConnection(target, actor.getSpectatorTarget())) {
+            throw new IllegalStateException("Spectator camera attachment was denied");
         }
     }
 
