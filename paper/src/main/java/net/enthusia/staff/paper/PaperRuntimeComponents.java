@@ -41,6 +41,7 @@ import net.enthusia.staff.paper.staff.StaffCombatProtectionListener;
 import net.enthusia.staff.paper.staff.StaffDoubleCrouchListener;
 import net.enthusia.staff.paper.staff.StaffModeManager;
 import net.enthusia.staff.paper.staff.StaffModeWorldInteractionListener;
+import net.enthusia.staff.paper.staff.StaffModeArmadilloProtection;
 import net.enthusia.staff.paper.staff.StaffStatePresentation;
 import net.enthusia.staff.paper.staff.StaffToolDispatcher;
 import net.enthusia.staff.paper.staff.StaffToolTransferListener;
@@ -75,7 +76,8 @@ record PaperRuntimeComponents(
         InventoryOperationContext inventoryContext,
         InventoryCoordinator inventory,
         StaffTransferSnapshotCoordinator transferSnapshots,
-        StaffActionLogger staffActionLogger
+        StaffActionLogger staffActionLogger,
+        StaffModeArmadilloProtection armadilloProtection
 ) {
     static PaperRuntimeComponents create(Dependencies dependencies) {
         ReportEvidenceMaintenance evidence = new ReportEvidenceMaintenance(
@@ -166,7 +168,8 @@ record PaperRuntimeComponents(
                 inventoryContext,
                 inventory,
                 transferSnapshots,
-                staffActionLogger
+                staffActionLogger,
+                StaffModeArmadilloProtection.install(dependencies.environment().plugin(), staffMode)
         );
     }
 
