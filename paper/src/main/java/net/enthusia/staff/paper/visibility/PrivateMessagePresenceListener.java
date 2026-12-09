@@ -1,6 +1,8 @@
 package net.enthusia.staff.paper.visibility;
 
+import com.destroystokyo.paper.event.brigadier.AsyncPlayerSendSuggestionsEvent;
 import com.destroystokyo.paper.event.server.AsyncTabCompleteEvent;
+import com.mojang.brigadier.suggestion.Suggestions;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -21,25 +23,31 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.server.TabCompleteEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
-/** Keeps message and guild-invite presence probes behind the same viewer visibility policy. */
+/** Filters public player discovery and preserves the viewer policy for moderation commands. */
 public final class PrivateMessagePresenceListener implements Listener {
     private static final int COMMAND_WITH_TARGET_PARTS = 2;
     private static final Set<String> COMMANDS = Set.of("msg", "message", "m", "pm", "whisper", "w", "tell", "t");
     private static final Set<String> GUILD_COMMANDS = Set.of("g", "guild");
+    private static final Set<String> MODERATION_COMMANDS = Set.of(
+            "alts", "case", "cheattester", "fakebase", "follow", "freeze", "history",
+            "inspect", "inventory", "punish", "stafftools", "staffwho");
     private final Map<UUID, String> localNames = new ConcurrentHashMap<>();
     private final BiPredicate<UUID, UUID> canSee;
+    private final BiPredicate<UUID, UUID> canSeePublicly;
 
     public PrivateMessagePresenceListener(JavaPlugin plugin, VanishManager vanish) {
         this.canSee = vanish::canSee;
+        this.canSeePublicly = (viewer, target) -> viewer.equals(target) || !vanish.hiddenFromPublic(target);
         plugin.getServer().getOnlinePlayers().forEach(player -> localNames.put(player.getUniqueId(), player.getName()));
     }
 
     PrivateMessagePresenceListener(BiPredicate<UUID, UUID> canSee, Map<UUID, String> names) {
         this.canSee = canSee;
+        this.canSeePublicly = canSee;
         localNames.putAll(names);
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onJoin(PlayerJoinEvent event) {
         localNames.put(event.getPlayer().getUniqueId(), event.getPlayer().getName());
     }
@@ -64,6 +72,39 @@ public final class PrivateMessagePresenceListener implements Listener {
         if (event.getSender() instanceof Player player) {
             suggestions(player.getUniqueId(), event.getBuffer()).ifPresent(event::setCompletions);
         }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onOutgoingSuggestions(AsyncPlayerSendSuggestionsEvent event) {
+        UUID viewer = event.getPlayer().getUniqueId();
+        String[] parts = event.getBuffer().split("\\s+", 2);
+        if (parts.length < 2 || !parts[0].startsWith("/")) {
+            return;
+        }
+        Suggestions original = event.getSuggestions();
+        boolean moderationCommand = isModerationCommand(parts[0]);
+        var filtered = original.getList().stream().filter(suggestion -> moderationCommand
+                ? !isHiddenSuggestion(viewer, suggestion.getText(), canSee)
+                : !isHiddenSuggestion(viewer, suggestion.getText())).toList();
+        if (filtered.size() != original.getList().size()) {
+            event.setSuggestions(new Suggestions(original.getRange(), filtered));
+        }
+    }
+
+    boolean isHiddenSuggestion(UUID viewer, String suggestion) {
+        return isHiddenSuggestion(viewer, suggestion, canSeePublicly);
+    }
+
+    private boolean isHiddenSuggestion(UUID viewer, String suggestion, BiPredicate<UUID, UUID> visibility) {
+        return localNames.entrySet().stream().anyMatch(entry ->
+                (entry.getValue().equalsIgnoreCase(suggestion) || entry.getKey().toString().equalsIgnoreCase(suggestion))
+                        && !visibility.test(viewer, entry.getKey()));
+    }
+
+    private static boolean isModerationCommand(String command) {
+        String label = command.substring(1).toLowerCase(Locale.ROOT);
+        return MODERATION_COMMANDS.contains(label) || (label.startsWith("enthusiastaff:")
+                && MODERATION_COMMANDS.contains(label.substring("enthusiastaff:".length())));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -95,13 +136,13 @@ public final class PrivateMessagePresenceListener implements Listener {
         String prefix = parts[1].toLowerCase(Locale.ROOT);
         return Optional.of(localNames.entrySet().stream()
                 .filter(entry -> entry.getValue().toLowerCase(Locale.ROOT).startsWith(prefix))
-                .filter(entry -> canSee.test(viewer, entry.getKey()))
+                .filter(entry -> canSeePublicly.test(viewer, entry.getKey()))
                 .map(Map.Entry::getValue).sorted(String.CASE_INSENSITIVE_ORDER).toList());
     }
 
     boolean targetAllowed(UUID viewer, String target) {
         return localNames.entrySet().stream().anyMatch(entry -> entry.getValue().equalsIgnoreCase(target)
-                && canSee.test(viewer, entry.getKey()));
+                && canSeePublicly.test(viewer, entry.getKey()));
     }
 
     boolean unavailableGuildInvite(UUID viewer, String buffer) {

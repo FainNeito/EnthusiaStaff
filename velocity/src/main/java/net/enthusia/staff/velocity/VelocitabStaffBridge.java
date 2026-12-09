@@ -135,6 +135,11 @@ final class VelocitabStaffBridge implements AutoCloseable {
         return PublicOnlineCountPolicy.count(fresh(), lastPlayers, vanished);
     }
 
+    boolean publiclyListed(UUID playerId) {
+        StaffTabPresence current = presence;
+        return current != null && fresh() && !current.hiddenFromPublic(playerId);
+    }
+
     int localPublicOnlineCount(Player viewer) {
         StaffTabPresence current = presence;
         Set<UUID> vanished = current == null ? Set.of() : current.hiddenFromPublic();
