@@ -118,6 +118,10 @@ commands:
     description: Configure and run bounded evidence-only cheat tester probes and virtual fake bases
     usage: /cheattester <select|run|cancel|status|config|base>
     permission: enthusiastaff.cheattester
+  staffprobe:
+    description: Visit a probe from a moderation staff alert
+    usage: /staffprobe <probe-id>
+    permission: enthusiastaff.staffmode
   fakebase:
     description: Manage client-only fake bases and ore decoys
     usage: /fakebase <create|ore|extend|clear|teleport|status> [player]

@@ -61,6 +61,7 @@ final class AllFeatureSurfaceContractTest {
             "staffflags",
             "cheattester",
             "fakebase",
+            "staffprobe",
             "vanish",
             "staffchat",
             "staffapi",

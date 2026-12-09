@@ -67,18 +67,17 @@ final class FakeBasePlacementPlanner {
             int y = anchor.y() + cell.y();
             int z = anchor.z() + cell.z();
             if (!inAnchorChunk(anchor, x - 1, z - 1) || !inAnchorChunk(anchor, x + 1, z + 1)
-                    || !isOreHost(blocks.oreHost(x, y, z))
-                    || !blocks.occludes(x, y - 1, z) || !blocks.occludes(x, y + 1, z)
-                    || !blocks.occludes(x - 1, y, z) || !blocks.occludes(x + 1, y, z)
-                    || !blocks.occludes(x, y, z - 1) || !blocks.occludes(x, y, z + 1)) {
+                    || !template.ore().acceptsHost(blocks.oreHost(x, y, z)) || !enclosed(blocks, x, y, z)) {
                 return false;
             }
         }
         return true;
     }
 
-    private static boolean isOreHost(Material material) {
-        return material == Material.STONE || material == Material.DEEPSLATE;
+    private static boolean enclosed(BlockView blocks, int x, int y, int z) {
+        return blocks.occludes(x, y - 1, z) && blocks.occludes(x, y + 1, z)
+                && blocks.occludes(x - 1, y, z) && blocks.occludes(x + 1, y, z)
+                && blocks.occludes(x, y, z - 1) && blocks.occludes(x, y, z + 1);
     }
 
     private static boolean templateCellsAreClear(

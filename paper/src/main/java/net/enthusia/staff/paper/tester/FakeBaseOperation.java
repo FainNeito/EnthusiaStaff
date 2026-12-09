@@ -18,6 +18,10 @@ final class FakeBaseOperation {
     final Instant createdAt;
     final FakeBaseTemplate template;
     final String targetName;
+    final FakeProbeBounds bounds;
+
+    private volatile boolean displayed;
+    private final AtomicBoolean reacted = new AtomicBoolean();
 
     private final AtomicReference<Instant> expiresAt;
     private final AtomicBoolean warned = new AtomicBoolean();
@@ -43,11 +47,29 @@ final class FakeBaseOperation {
         this.anchor = java.util.Objects.requireNonNull(anchor, "anchor");
         this.template = template;
         this.targetName = targetName;
+        this.bounds = FakeProbeBounds.of(anchor, template);
         this.createdAt = java.util.Objects.requireNonNull(createdAt, "createdAt");
         if (lifetime == null || lifetime.isZero() || lifetime.isNegative()) {
             throw new IllegalArgumentException("fake-base lifetime must be positive");
         }
         this.expiresAt = new AtomicReference<>(createdAt.plus(lifetime));
+    }
+
+    void markDisplayed() {
+        displayed = true;
+    }
+
+    boolean markReaction(Instant now) {
+        return displayed && open() && !expired(now) && reacted.compareAndSet(false, true);
+    }
+
+    boolean reacted() {
+        return reacted.get();
+    }
+
+    boolean occupies(int x, int y, int z) {
+        return template.cells().stream().anyMatch(cell -> x == anchor.x() + cell.x()
+                && y == anchor.y() + cell.y() && z == anchor.z() + cell.z());
     }
 
     boolean open() {
