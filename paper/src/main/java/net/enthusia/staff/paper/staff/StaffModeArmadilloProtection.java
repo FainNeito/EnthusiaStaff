@@ -2,8 +2,9 @@ package net.enthusia.staff.paper.staff;
 
 import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
 import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
 import java.lang.reflect.Constructor;
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Map;
 import java.util.UUID;
@@ -100,12 +101,12 @@ public final class StaffModeArmadilloProtection implements Listener, AutoCloseab
             Method getHandle,
             Method getBrain,
             Method getUuid,
-            Field sensors,
-            Field scanRate,
-            Field mobTest,
-            Field readyTest,
-            Field memory,
-            Field memoryTimeToLive,
+            VarHandle sensors,
+            VarHandle scanRate,
+            VarHandle mobTest,
+            VarHandle readyTest,
+            VarHandle memory,
+            VarHandle memoryTimeToLive,
             Constructor<?> constructor
     ) {
         static SensorAccess resolve() throws ReflectiveOperationException {
@@ -116,20 +117,23 @@ public final class StaffModeArmadilloProtection implements Listener, AutoCloseab
             Class<?> craftArmadillo = Class.forName("org.bukkit.craftbukkit.entity.CraftArmadillo");
             Class<?> brain = Class.forName("net.minecraft.world.entity.ai.Brain");
             Class<?> serverPlayer = Class.forName("net.minecraft.server.level.ServerPlayer");
-            Field memory = readableField(mobSensor, "toSet");
+            Class<?> memoryType = mobSensor.getDeclaredField("toSet").getType();
+            MethodHandles.Lookup mobSensorLookup = MethodHandles.privateLookupIn(mobSensor, MethodHandles.lookup());
             return new SensorAccess(
                     sensorType.getField("ARMADILLO_SCARE_DETECTED").get(null),
                     serverPlayer,
                     craftArmadillo.getMethod("getHandle"),
                     armadillo.getMethod("getBrain"),
                     serverPlayer.getMethod("getUUID"),
-                    readableField(brain, "sensors"),
-                    readableField(sensor, "scanRate"),
-                    readableField(mobSensor, "mobTest"),
-                    readableField(mobSensor, "readyTest"),
-                    memory,
-                    readableField(mobSensor, "memoryTimeToLive"),
-                    mobSensor.getConstructor(int.class, BiPredicate.class, Predicate.class, memory.getType(), int.class)
+                    MethodHandles.privateLookupIn(brain, MethodHandles.lookup())
+                            .findVarHandle(brain, "sensors", Map.class),
+                    MethodHandles.privateLookupIn(sensor, MethodHandles.lookup())
+                            .findVarHandle(sensor, "scanRate", int.class),
+                    mobSensorLookup.findVarHandle(mobSensor, "mobTest", BiPredicate.class),
+                    mobSensorLookup.findVarHandle(mobSensor, "readyTest", Predicate.class),
+                    mobSensorLookup.findVarHandle(mobSensor, "toSet", memoryType),
+                    mobSensorLookup.findVarHandle(mobSensor, "memoryTimeToLive", int.class),
+                    mobSensor.getConstructor(int.class, BiPredicate.class, Predicate.class, memoryType, int.class)
             );
         }
 
@@ -142,8 +146,8 @@ public final class StaffModeArmadilloProtection implements Listener, AutoCloseab
             BiPredicate<Object, Object> ignoreStaff = (mob, candidate) ->
                     vanilla.test(mob, candidate) && !isOnDuty(candidate, onDuty);
             Object filtered = constructor.newInstance(
-                    scanRate.getInt(original), ignoreStaff, readyTest.get(original),
-                    memory.get(original), memoryTimeToLive.getInt(original));
+                    (int) scanRate.get(original), ignoreStaff, readyTest.get(original),
+                    memory.get(original), (int) memoryTimeToLive.get(original));
             allSensors.put(scareType, filtered);
             return new InstalledSensor(allSensors, original, filtered);
         }
@@ -159,10 +163,5 @@ public final class StaffModeArmadilloProtection implements Listener, AutoCloseab
             }
         }
 
-        private static Field readableField(Class<?> owner, String name) throws NoSuchFieldException {
-            Field field = owner.getDeclaredField(name);
-            field.setAccessible(true);
-            return field;
-        }
     }
 }
