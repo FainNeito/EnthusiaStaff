@@ -8,6 +8,8 @@ import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.event.EventTask;
 import com.velocitypowered.api.event.ResultedEvent;
 import com.velocitypowered.api.event.Subscribe;
+import com.velocitypowered.api.event.player.TabCompleteEvent;
+import com.velocitypowered.api.event.proxy.ProxyPingEvent;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.event.connection.LoginEvent;
 import com.velocitypowered.api.event.player.ServerPostConnectEvent;
@@ -158,6 +160,7 @@ public final class EnthusiaStaffVelocityPlugin {
     private volatile VelocityConfiguration configuration;
     private volatile MariaDbRuntime databaseRuntime;
     private VelocitabStaffBridge staffTabBridge;
+
     private VelocityStaffDutyContext staffDutyContext;
     private volatile SanctionLookup sanctionLookup;
     private volatile PlayerDirectory playerDirectory;
@@ -214,6 +217,31 @@ public final class EnthusiaStaffVelocityPlugin {
         ));
     }
 
+    @Subscribe(priority = Short.MIN_VALUE)
+    public void filterPublicSuggestions(TabCompleteEvent event) {
+        VelocitabStaffBridge tab = staffTabBridge;
+        if (tab == null || !event.getPartialMessage().startsWith("/")) {
+            return;
+        }
+        UUID viewer = event.getPlayer().getUniqueId();
+        event.getSuggestions().removeIf(suggestion -> proxy.getPlayer(suggestion)
+                .map(Player::getUniqueId)
+                .filter(target -> !viewer.equals(target) && !tab.publiclyListed(target))
+                .isPresent());
+    }
+
+    @Subscribe(priority = Short.MIN_VALUE)
+    public void filterPublicServerStatus(ProxyPingEvent event) {
+        VelocitabStaffBridge tab = staffTabBridge;
+        if (tab != null) {
+            var ping = event.getPing();
+            ping.getPlayers().ifPresent(players -> event.setPing(ping.asBuilder()
+                    .onlinePlayers(Math.min(players.getOnline(), tab.publicOnlineCount()))
+                    .samplePlayers(players.getSample().stream()
+                            .filter(player -> tab.publiclyListed(player.getId())).toList())
+                    .build()));
+        }
+    }
     @Subscribe
     public void onProxyInitialization(ProxyInitializeEvent ignored) {
         workers = createWorkers();

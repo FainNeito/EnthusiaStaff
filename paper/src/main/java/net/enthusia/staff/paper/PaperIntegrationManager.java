@@ -450,8 +450,7 @@ final class PaperIntegrationManager implements Listener {
     private void initializeDiscordSrvPresence() {
         closeDiscordSrvPresence();
         VanishManager vanish = dependencies.players().vanish();
-        DiscordSrvPresenceIntegration.discover(plugin(),
-                playerId -> !vanish.presenceStateReady(playerId) || vanish.isVanished(playerId))
+        DiscordSrvPresenceIntegration.discover(plugin(), vanish::hiddenFromPublic)
                 .ifPresent(integration -> {
                     discordSrvPresence.set(integration);
                     vanish.setPublicDepartureSink(integration::announceDeparture);
@@ -507,7 +506,7 @@ final class PaperIntegrationManager implements Listener {
                     dependencies.evidence().muteEnforcement(),
                     dependencies.players().freeze(),
                     dependencies.players().visibility(),
-                    dependencies.players().vanish()::presenceStateReady,
+                    playerId -> !dependencies.players().vanish().hiddenFromPublic(playerId),
                     dependencies.evidence().chatContext().get(),
                     plugin(),
                     dependencies.stores().punishmentService(),
