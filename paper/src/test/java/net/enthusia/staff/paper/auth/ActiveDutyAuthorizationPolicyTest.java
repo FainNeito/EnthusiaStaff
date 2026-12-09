@@ -75,6 +75,46 @@ class ActiveDutyAuthorizationPolicyTest {
     }
 
     @Test
+    void offDutyPunishExemptionCoversDraftPreparationActionsOnly() {
+        ActiveDutyAuthorizationPolicy policy = new ActiveDutyAuthorizationPolicy(
+                (actor, action) -> true, ignored -> false, STAFF_ID::equals);
+        Actor actor = new Actor(STAFF_ID, "Mod", StaffRank.MOD);
+
+        assertTrue(policy.permits(actor, ModerationAction.ISSUE_POLICY_SANCTION));
+        assertTrue(policy.permits(actor, ModerationAction.REQUEST_POLICY_SANCTION));
+        assertFalse(policy.permits(actor, ModerationAction.END_SANCTION));
+        assertFalse(policy.permits(actor, ModerationAction.FULL_OVERTURN));
+        assertFalse(policy.permits(actor, ModerationAction.MANAGE_ACCOUNT_LINKS));
+    }
+
+    @Test
+    void offDutyPunishExemptionStillRequiresBaseAuthorization() {
+        ActiveDutyAuthorizationPolicy policy = new ActiveDutyAuthorizationPolicy(
+                (actor, action) -> false, ignored -> false, STAFF_ID::equals);
+        Actor actor = new Actor(STAFF_ID, "Mod", StaffRank.MOD);
+
+        assertFalse(policy.permits(actor, ModerationAction.ISSUE_POLICY_SANCTION));
+    }
+
+    @Test
+    void offDutyPunishExemptionDoesNotLeakToOtherPlayers() {
+        ActiveDutyAuthorizationPolicy policy = new ActiveDutyAuthorizationPolicy(
+                (actor, action) -> true, ignored -> false, STAFF_ID::equals);
+        Actor other = new Actor(UUID.randomUUID(), "Mod", StaffRank.MOD);
+
+        assertFalse(policy.permits(other, ModerationAction.ISSUE_POLICY_SANCTION));
+    }
+
+    @Test
+    void twoArgumentConstructorGrantsNoOffDutyExemption() {
+        ActiveDutyAuthorizationPolicy policy = new ActiveDutyAuthorizationPolicy(
+                (actor, action) -> true, ignored -> false);
+        Actor actor = new Actor(STAFF_ID, "Mod", StaffRank.MOD);
+
+        assertFalse(policy.permits(actor, ModerationAction.ISSUE_POLICY_SANCTION));
+    }
+
+    @Test
     void nullInputsFailClosed() {
         ActiveDutyAuthorizationPolicy policy = new ActiveDutyAuthorizationPolicy((actor, action) -> true, ignored -> true);
         Actor actor = new Actor(STAFF_ID, "Admin", StaffRank.ADMIN);

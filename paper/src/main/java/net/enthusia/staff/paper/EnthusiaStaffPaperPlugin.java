@@ -1011,7 +1011,9 @@ public final class EnthusiaStaffPaperPlugin extends JavaPlugin {
                 new PolicyV2ShadowRuntime.RuntimeServices(
                         new net.enthusia.staff.paper.auth.ActiveDutyAuthorizationPolicy(
                                 authorizationPolicy,
-                                runtimeComponents.staffMode()::authorityActive
+                                runtimeComponents.staffMode()::authorityActive,
+                                net.enthusia.staff.paper.auth.ActiveDutyAuthorizationPolicy
+                                        .punishOffDutyPermission(getServer())
                         ),
                         workers,
                         issue -> {
@@ -1055,7 +1057,9 @@ public final class EnthusiaStaffPaperPlugin extends JavaPlugin {
                         mode::get, this::effectiveWriteMode,
                         new net.enthusia.staff.paper.auth.ActiveDutyAuthorizationPolicy(
                                 authorizationPolicy,
-                                runtimeComponents.staffMode()::authorityActiveOrUnrestricted), reasonPolicies,
+                                runtimeComponents.staffMode()::authorityActiveOrUnrestricted,
+                                net.enthusia.staff.paper.auth.ActiveDutyAuthorizationPolicy
+                                        .punishOffDutyPermission(getServer())), reasonPolicies,
                         runtimeComponents.staffMode()::authorityActive
                 ),
                 new PaperIntegrationManager.Stores(

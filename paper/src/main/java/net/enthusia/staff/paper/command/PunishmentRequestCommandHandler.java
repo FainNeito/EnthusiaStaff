@@ -346,7 +346,7 @@ public final class PunishmentRequestCommandHandler {
                     NamedTextColor.YELLOW
             )));
         } else if (result instanceof PunishmentRequestResult.Rejected rejected) {
-            sender.sendMessage(StaffMessageStyle.style(Component.text(rejected.code() + ": " + rejected.message(), NamedTextColor.RED)));
+            sender.sendMessage(StaffMessageStyle.style(Component.text(rejected.message(), NamedTextColor.RED)));
         }
     }
 

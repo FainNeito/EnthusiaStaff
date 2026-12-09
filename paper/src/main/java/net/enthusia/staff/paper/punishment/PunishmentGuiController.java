@@ -833,7 +833,7 @@ public final class PunishmentGuiController implements Listener {
             PunishmentDraftEvaluation evaluation
     ) {
         if (evaluation instanceof PunishmentDraftEvaluation.Rejected rejected) {
-            message(viewer, rejected.code() + ": " + rejected.message());
+            message(viewer, rejected.message());
             return;
         }
         PunishmentDraftEvaluation.Prepared prepared = (PunishmentDraftEvaluation.Prepared) evaluation;
@@ -969,7 +969,7 @@ public final class PunishmentGuiController implements Listener {
             );
             return;
         }
-        message(viewer, rejected.code() + ": " + rejected.message());
+        message(viewer, rejected.message());
     }
 
     private PunishmentGuiOverview loadOverview(UUID targetId) {
