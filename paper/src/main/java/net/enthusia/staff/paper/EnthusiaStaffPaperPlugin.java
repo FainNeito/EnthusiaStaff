@@ -223,6 +223,7 @@ public final class EnthusiaStaffPaperPlugin extends JavaPlugin {
         }
         resources.close("AI review subsystem", aiReview);
         resources.close("mute enforcement", muteEnforcement);
+        resources.close("armadillo protection", runtimeComponents == null ? null : runtimeComponents.armadilloProtection());
         resources.close("inventory coordinator", runtimeComponents == null ? null : runtimeComponents.inventory());
         resources.close("staff action audit logger",
                 runtimeComponents == null ? null : runtimeComponents.staffActionLogger());
