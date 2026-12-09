@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import net.enthusia.staff.domain.auth.StaffRank;
 import org.junit.jupiter.api.Test;
 
 class StaffDutyCommandGateWiringTest {
@@ -41,6 +42,14 @@ class StaffDutyCommandGateWiringTest {
         assertFalse(StaffDutyCommandGate.punishExemptOffDuty("mute", granted));
         assertFalse(StaffDutyCommandGate.punishExemptOffDuty("reports", granted));
         assertFalse(StaffDutyCommandGate.punishExemptOffDuty(null, granted));
+    }
+
+    @Test
+    void registeredPunishGateHonorsTheForkConfigAndHelperPath() {
+        assertTrue(StaffDutyCommandGate.punishAllowedOffDuty("punish", StaffRank.HELPER, () -> true, node -> false));
+        assertTrue(StaffDutyCommandGate.punishAllowedOffDuty("punish", StaffRank.MOD, () -> false, node -> false));
+        assertFalse(StaffDutyCommandGate.punishAllowedOffDuty("punish", StaffRank.MOD, () -> true, node -> false));
+        assertFalse(StaffDutyCommandGate.punishAllowedOffDuty("ban", StaffRank.HELPER, () -> false, node -> true));
     }
 
     @Test
