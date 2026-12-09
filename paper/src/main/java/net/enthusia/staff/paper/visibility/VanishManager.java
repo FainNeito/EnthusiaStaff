@@ -32,6 +32,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerGameModeChangeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.metadata.LazyMetadataValue;
 import org.bukkit.event.server.PluginDisableEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -178,6 +179,7 @@ public final class VanishManager implements Listener {
 
     private void recoverOnlinePlayer(Player player) {
         UUID playerId = player.getUniqueId();
+        publishPublicPresence(player);
         audiences.register(playerId, player, player.getGameMode());
         recordViewerRank(player);
         applySpectatorPolicy(player, player.getGameMode(), false);
@@ -315,8 +317,27 @@ public final class VanishManager implements Listener {
         return visibility.canSee(viewerId, targetId);
     }
 
+    /** Conservative public presence for integrations, including persisted vanish during join. */
     public boolean hiddenFromPublic(UUID playerId) {
-        return visibility.isVanished(playerId) || staffMode.active(playerId);
+        return !presenceStateReady(playerId) || visibility.isVanished(playerId)
+                || staffMode.active(playerId) || durableVanishedRanks.containsKey(playerId);
+    }
+
+    @SuppressWarnings("deprecation") // Bukkit metadata is the on-demand cross-plugin presence signal.
+    private void publishPublicPresence(Player player) {
+        UUID playerId = player.getUniqueId();
+        player.setMetadata("enthusiastaff:hidden_presence", new LazyMetadataValue(
+                plugin, LazyMetadataValue.CacheStrategy.NEVER_CACHE, () -> hiddenFromPublic(playerId)));
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onPublicPresenceJoin(PlayerJoinEvent event) {
+        publishPublicPresence(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPublicPresenceQuit(PlayerQuitEvent event) {
+        event.getPlayer().removeMetadata("enthusiastaff:hidden_presence", plugin);
     }
 
     int vanishedOnlineCount() {
@@ -1136,7 +1157,7 @@ public final class VanishManager implements Listener {
         reconcileLiveRank(player);
         reconcileVanishGameMode(player);
         refreshDurableVanish(playerId);
-        if (visibility.isVanished(playerId)) {
+        if (hiddenFromPublic(playerId)) {
             event.joinMessage(null);
         }
         audiences.refreshViewer(playerId);
@@ -1146,7 +1167,7 @@ public final class VanishManager implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
-        if (visibility.isVanished(player.getUniqueId())) {
+        if (hiddenFromPublic(player.getUniqueId())) {
             event.quitMessage(null);
         }
         UUID playerId = player.getUniqueId();

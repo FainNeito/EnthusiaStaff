@@ -54,6 +54,15 @@ class PrivateMessagePresenceListenerTest {
     }
 
     @Test
+    void outgoingSuggestionsFilterHiddenNamesAndIdsWithoutReplacingOtherCompletions() {
+        visibility.setVanished(first, StaffRank.ADMIN, true);
+        assertTrue(listener.isHiddenSuggestion(viewer, "hiddenADMIN"));
+        assertTrue(listener.isHiddenSuggestion(viewer, first.toString()));
+        assertFalse(listener.isHiddenSuggestion(viewer, "VisiblePlayer"));
+        assertFalse(listener.isHiddenSuggestion(viewer, "heading"));
+    }
+
+    @Test
     void guildInvitesHideNamesAndCannotProbePresenceThroughAliases() {
         visibility.setVanished(first, StaffRank.ADMIN, true);
         for (String command : List.of("/g invite ", "/guild invite ", "/lumaguilds:g INVITE ")) {
