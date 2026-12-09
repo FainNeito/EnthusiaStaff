@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiPredicate;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -28,6 +29,7 @@ public final class PrivateMessagePresenceListener implements Listener {
     private static final int COMMAND_WITH_TARGET_PARTS = 2;
     private static final Set<String> COMMANDS = Set.of("msg", "message", "m", "pm", "whisper", "w", "tell", "t");
     private static final Set<String> GUILD_COMMANDS = Set.of("g", "guild");
+    private static final Set<String> PLAYER_LIST_COMMANDS = Set.of("/list", "/minecraft:list");
     private static final Set<String> MODERATION_COMMANDS = Set.of(
             "alts", "case", "cheattester", "fakebase", "follow", "freeze", "history",
             "inspect", "inventory", "punish", "stafftools", "staffwho");
@@ -109,6 +111,29 @@ public final class PrivateMessagePresenceListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onCommand(PlayerCommandPreprocessEvent event) {
+        String[] command = event.getMessage().strip().split("\\s+");
+        Player viewer = event.getPlayer();
+        boolean withIds = command.length == 2 && command[1].equalsIgnoreCase("uuids");
+        if (PLAYER_LIST_COMMANDS.contains(command[0].toLowerCase(Locale.ROOT))
+                && (command.length == 1 || withIds) && viewer.hasPermission("minecraft.command.list")) {
+            event.setCancelled(true);
+            List<Component> players = localNames.entrySet().stream()
+                    .filter(entry -> canSeePublicly.test(viewer.getUniqueId(), entry.getKey()))
+                    .filter(entry -> {
+                        Player target = viewer.getServer().getPlayer(entry.getKey());
+                        return target != null && viewer.canSee(target);
+                    })
+                    .sorted(Map.Entry.comparingByValue(String.CASE_INSENSITIVE_ORDER))
+                    .<Component>map(entry -> withIds
+                            ? Component.translatable("commands.list.nameAndId",
+                                    Component.text(entry.getValue()), Component.text(entry.getKey().toString()))
+                            : Component.text(entry.getValue()))
+                    .toList();
+            viewer.sendMessage(Component.translatable("commands.list.players",
+                    Component.text(players.size()), Component.text(viewer.getServer().getMaxPlayers()),
+                    Component.join(JoinConfiguration.separator(Component.text(", ")), players)));
+            return;
+        }
         if (unavailableGuildInvite(event.getPlayer().getUniqueId(), event.getMessage())) {
             event.setCancelled(true);
             event.getPlayer().sendMessage(Component.text("That player is not available for guild invitations.", NamedTextColor.RED));
