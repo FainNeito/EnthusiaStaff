@@ -43,6 +43,42 @@ final class DiscordEventRendererTest {
     }
 
     @Test
+    void reportCardsResolveLegacyNamesAndIncludeOnlyTheSupportedPlayerAvatar() {
+        UUID target = UUID.fromString("8667ba71-b85a-4004-af54-457a9734eed7");
+        UUID reporter = UUID.fromString("95f5036b-623a-4000-91bd-e4e134a330d1");
+        UUID actor = UUID.fromString("9e43008e-e8bd-4516-8400-91d7247abccd");
+        DiscordEventRenderer resolved = new DiscordEventRenderer(key -> {
+            if (key.equals(target.toString())) {
+                return Optional.of(identity(target, "CurrentTarget", PlayerPlatform.JAVA));
+            }
+            if (key.equals(reporter.toString())) {
+                return Optional.of(identity(reporter, "Reporter", PlayerPlatform.BEDROCK));
+            }
+            return key.equals(actor.toString())
+                    ? Optional.of(identity(actor, "Moderator", PlayerPlatform.JAVA)) : Optional.empty();
+        });
+        String payload = "{\"targetId\":\"" + target + "\",\"targetName\":\"" + target
+                + "\",\"reporterId\":\"" + reporter + "\",\"reasonId\":\"reputation.false\"}";
+        String created = resolved.render(message(REPORTS, REPORT_CREATED, payload));
+        assertTrue(created.contains("targetName=CurrentTarget"));
+        assertTrue(created.contains("reporterName=Reporter"));
+        assertTrue(created.contains("reason=False or unjustified reputation"));
+        assertTrue(created.contains("avatarId=8667ba71b85a4004af54457a9734eed7"));
+        assertTrue(created.contains("when=2026-08-10T00:00:00Z"));
+        assertFalse(created.contains(target.toString()));
+        assertFalse(created.contains(reporter.toString()));
+
+        String updated = resolved.render(message(REPORTS, "REPORT_CLOSED",
+                "{\"targetId\":\"" + reporter + "\",\"targetName\":\"RecordedTarget\",\"actorId\":\""
+                        + actor + "\",\"state\":\"CLOSED\",\"note\":\"private note\"}"));
+        assertTrue(updated.contains("targetName=RecordedTarget"));
+        assertTrue(updated.contains("actor=Moderator"));
+        assertFalse(updated.contains(actor.toString()));
+        assertFalse(updated.contains("avatarId="));
+        assertFalse(updated.contains("private note"));
+    }
+
+    @Test
     void staffActionEventsExposeStableCorrelationIdOnlyToPrivateStaffLogs() {
         String eventId = "41dfab4a-31a0-442b-8ae9-483140b1a960";
         String payload = "{\"eventId\":\"" + eventId + "\",\"action\":\"staff-mode-exited\","

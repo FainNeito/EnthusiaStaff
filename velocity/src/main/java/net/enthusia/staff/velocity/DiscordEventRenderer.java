@@ -3,6 +3,7 @@ package net.enthusia.staff.velocity;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -23,6 +24,7 @@ final class DiscordEventRenderer {
     private static final char BACKTICK = '`';
     private static final char REPLACEMENT_CHARACTER = '\uFFFD';
     private static final String PUNISHMENTS = "punishments";
+    private static final String REPORTS = "reports";
     private static final String REQUEST_SUBMITTED = "PUNISHMENT_REQUEST_SUBMITTED";
     private static final String TARGET_ID = "targetId";
     private static final String STATE = "state";
@@ -36,7 +38,7 @@ final class DiscordEventRenderer {
     );
     private static final Map<String, List<String>> ALLOWED_FIELDS = Map.of(
             PUNISHMENTS, List.of(),
-            "reports", List.of("reportId", "targetName", "reporterName", "reasonId", "serverId", "status", STATE),
+            REPORTS, List.of(),
             "logs-staffmode", List.of(
                     "eventId", "staffId", TARGET_ID, "actorId", "actor", "name", "sessionId",
                     "rank", "active", "vanished", "staffMode", "server", "serverId",
@@ -82,11 +84,15 @@ final class DiscordEventRenderer {
             appendPunishment(rendered, payload, message);
             return truncateWithEllipsis(rendered.toString(), MAX_CONTENT_CHARACTERS);
         }
+        if (REPORTS.equals(message.destination())) {
+            appendReport(rendered, payload, message.createdAt());
+            return truncateWithEllipsis(rendered.toString(), MAX_CONTENT_CHARACTERS);
+        }
         for (String field : allowed) {
             JsonNode value = payload.get(field);
             String safe = safeValue(value);
             if (safe != null) {
-                appendEventField(rendered, message.destination(), field, safe);
+                appendEventField(rendered, field, safe);
             }
         }
         if ("PUNISHMENT_APPROVAL_REQUIRED".equals(message.eventType())) {
@@ -99,18 +105,43 @@ final class DiscordEventRenderer {
         return truncateWithEllipsis(rendered.toString(), MAX_CONTENT_CHARACTERS);
     }
 
-    private void appendEventField(StringBuilder rendered, String destination, String field, String value) {
+    private void appendEventField(StringBuilder rendered, String field, String value) {
         String playerLabel = PLAYER_FIELDS.get(field);
         if (playerLabel != null) {
             appendField(rendered, playerLabel, currentPlayerName(value));
-        } else if ("reports".equals(destination) && "reasonId".equals(field)) {
-            appendField(rendered, "reason", ReportReasonLabel.display(value));
-        } else if ("actor".equals(field) || "name".equals(field)
-                || "targetName".equals(field) || "reporterName".equals(field)) {
+        } else if ("actor".equals(field) || "name".equals(field)) {
             appendField(rendered, field, PlayerNames.display(value));
         } else {
             appendField(rendered, field, value);
         }
+    }
+
+    private void appendReport(StringBuilder rendered, JsonNode payload, Instant createdAt) {
+        Optional<PlayerIdentity> target = findPlayer(firstText(payload, TARGET_ID));
+        appendField(rendered, "targetName", reportPlayerName(firstText(payload, "targetName"), target));
+        String reporter = firstText(payload, "reporterName");
+        String reporterId = firstText(payload, "reporterId");
+        if (!reporter.isEmpty() || !reporterId.isEmpty()) {
+            String name = PlayerNames.display(reporter);
+            appendField(rendered, "reporterName",
+                    PlayerNames.UNKNOWN_PLAYER.equals(name) ? currentPlayerName(reporterId) : name);
+        }
+        String reasonId = firstText(payload, "reasonId");
+        if (!reasonId.isEmpty()) {
+            appendField(rendered, "reason", "reputation.false".equalsIgnoreCase(reasonId)
+                    ? "False or unjustified reputation" : ReportReasonLabel.display(reasonId));
+        }
+        appendField(rendered, "serverId", firstText(payload, "serverId"));
+        appendField(rendered, "actor", staffLabel(payload, "actor"));
+        appendField(rendered, "reportId", firstText(payload, "reportId"));
+        appendPlayerAvatar(rendered, target);
+        appendField(rendered, "when", createdAt.toString());
+    }
+
+    private static String reportPlayerName(String recorded, Optional<PlayerIdentity> identity) {
+        String name = PlayerNames.display(recorded);
+        return PlayerNames.UNKNOWN_PLAYER.equals(name)
+                ? identity.map(PlayerNames::label).map(DiscordEventRenderer::sanitize).orElse(name) : name;
     }
 
     private String currentPlayerName(String rawId) {
@@ -135,12 +166,16 @@ final class DiscordEventRenderer {
                 ? staffLabel(payload, "requester") : staffLabel(payload, "actor");
         appendField(rendered, "actor", truncateWithEllipsis(staff, MAX_FIELD_CHARACTERS));
         appendField(rendered, "ends", firstText(payload, "resultingExpiration"));
+        appendPlayerAvatar(rendered, target);
+        appendField(rendered, "when", message.createdAt().toString());
+    }
+
+    private static void appendPlayerAvatar(StringBuilder rendered, Optional<PlayerIdentity> target) {
         target.filter(identity -> identity.platform() == PlayerPlatform.JAVA)
                 .filter(identity -> identity.playerId().version() == 4 && identity.playerId().variant() == 2)
                 .ifPresent(identity -> appendField(
                         rendered, "avatarId", identity.playerId().toString().replace("-", "")
                 ));
-        appendField(rendered, "when", message.createdAt().toString());
     }
 
     private Optional<PlayerIdentity> findPlayer(String rawId) {
