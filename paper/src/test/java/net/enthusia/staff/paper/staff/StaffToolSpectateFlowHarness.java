@@ -23,6 +23,7 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Server;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
@@ -43,6 +44,13 @@ final class StaffToolSpectateFlowHarness {
     final Plugin plugin = proxy(Plugin.class, (method, ignored) -> pluginCall(method));
     int nextEntityId = 100;
     boolean directFollow;
+    boolean ownsTarget = true;
+    final World overworld = world();
+
+    World world() {
+        return proxy(World.class, (method, ignored) -> unexpected(method));
+    }
+
     final Handle actor = new Handle(actorId, "Actor", true);
     Handle target = new Handle(targetId, "Target", false);
     final StaffToolSpectateFlow flow;
@@ -142,6 +150,7 @@ final class StaffToolSpectateFlowHarness {
         return switch (method.getName()) {
             case "getGlobalRegionScheduler" -> globalScheduler;
             case "getPlayer" -> playerById(arguments[0]);
+            case "isOwnedByCurrentRegion" -> ownsTarget;
             default -> unexpected(method);
         };
     }
@@ -174,11 +183,15 @@ final class StaffToolSpectateFlowHarness {
         final int entityId;
         final AtomicBoolean online = new AtomicBoolean(true);
         GameMode gameMode;
-        Location location = new Location(null, 10.0, 64.0, -5.0);
+        Location location = new Location(overworld, 10.0, 64.0, -5.0);
+        boolean sneaking;
+        boolean tracked = true;
+        boolean acceptCamera = true;
+        Location lastDestination;
         final AtomicBoolean permission = new AtomicBoolean(true);
         final AtomicBoolean exempt = new AtomicBoolean();
         final AtomicBoolean teleportThrows = new AtomicBoolean();
-        final CompletableFuture<Boolean> teleport = new CompletableFuture<>();
+        CompletableFuture<Boolean> teleport = new CompletableFuture<>();
         final Deque<ScheduleOutcome> outcomes = new ArrayDeque<>();
         final Deque<Pending> pending = new ArrayDeque<>();
         final Deque<Recurring> recurring = new ArrayDeque<>();
@@ -299,7 +312,7 @@ final class StaffToolSpectateFlowHarness {
 
         private Object playerCall(Method method, Object[] arguments) {
             return switch (method.getName()) {
-                case "getUniqueId", "getName", "getLocation", "getEntityId", "getScheduler", "isOnline",
+                case "getUniqueId", "getName", "getLocation", "getWorld", "getEntityId", "getScheduler", "isOnline",
                         "getSpectatorTarget" -> playerStateCall(method);
                 default -> playerActionCall(method, arguments);
             };
@@ -310,6 +323,7 @@ final class StaffToolSpectateFlowHarness {
                 case "getUniqueId" -> id;
                 case "getName" -> name;
                 case "getLocation" -> location.clone();
+                case "getWorld" -> location.getWorld();
                 case "getEntityId" -> entityId;
                 case "getScheduler" -> scheduler;
                 case "isOnline" -> online.get();
@@ -321,6 +335,14 @@ final class StaffToolSpectateFlowHarness {
         private Object playerActionCall(Method method, Object[] arguments) {
             return switch (method.getName()) {
                 case "hasPermission" -> permission((String) arguments[0]);
+                case "isSneaking" -> sneaking;
+                case "isTrackedBy" -> {
+                    if (actorHandle || !ownsTarget) {
+                        throw new AssertionError("Only read tracking on the target's owning region");
+                    }
+                    assertSame(actor.player, arguments[0]);
+                    yield tracked;
+                }
                 case "getGameMode" -> gameMode;
                 case "setGameMode" -> {
                     gameMode = (GameMode) arguments[0];
@@ -352,14 +374,23 @@ final class StaffToolSpectateFlowHarness {
             if (teleportThrows.get()) {
                 throw new IllegalStateException("teleport submission rejected");
             }
-            return teleport;
+            lastDestination = destination.clone();
+            return teleport.thenApply(success -> {
+                if (Boolean.TRUE.equals(success)) {
+                    location = destination.clone();
+                }
+                return success;
+            });
         }
 
         private Object setSpectatorTarget(Player targetPlayer) {
             if (!actorHandle) {
                 throw new AssertionError("Only the actor may attach a spectator target");
             }
-            lastSpectator = targetPlayer;
+            if (targetPlayer != null && (!ownsTarget || !target.tracked || location.getWorld() != target.location.getWorld())) {
+                throw new AssertionError("Camera issued before same-region, same-world client tracking");
+            }
+            lastSpectator = acceptCamera ? targetPlayer : null;
             if (targetPlayer == null) {
                 detachments++;
                 return null;
