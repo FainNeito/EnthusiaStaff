@@ -75,7 +75,13 @@ public final class AccountLinkCommand implements CommandExecutor {
     private void issue(Player player, UUID playerId) {
         PaperAccountLinkRuntime current = requireRuntime();
         var issued = current.issueFromMinecraft(playerId);
-        send(player, "Link code: " + issued.code() + " — enter it in Discord within five minutes.");
+        send(player, issuedCodeMessage(issued.code()));
+    }
+
+    static String issuedCodeMessage(String code) {
+        return "Private link code: " + code + " (expires in five minutes). "
+                + "Use it only in an official private linking prompt. Never post it in chat or send it to anyone. "
+                + "No prompt? Generate a new code at https://enthusia.info/account and run /link <code> here.";
     }
 
     private void complete(Player player, UUID playerId, String code) {

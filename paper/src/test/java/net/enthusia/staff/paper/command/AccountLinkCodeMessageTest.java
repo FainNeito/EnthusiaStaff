@@ -9,6 +9,17 @@ import org.junit.jupiter.api.Test;
 
 class AccountLinkCodeMessageTest {
     @Test
+    void issuedCodeGivesPrivateInstructionsAndAWebsiteAlternative() {
+        var message = AccountLinkCommand.issuedCodeMessage("ABCD2345");
+        assertEquals(message.indexOf("ABCD2345"), message.lastIndexOf("ABCD2345"));
+        assertTrue(message.contains("Private link code: ABCD2345"));
+        assertTrue(message.contains("Never post it in chat"));
+        assertTrue(message.contains("https://enthusia.info/account"));
+        assertTrue(message.contains("/link <code>"));
+        assertFalse(message.contains("enter it in Discord"));
+    }
+
+    @Test
     void expiredAndInvalidCodesHaveDistinctMessages() {
         assertEquals(
                 "That link code is invalid.",
