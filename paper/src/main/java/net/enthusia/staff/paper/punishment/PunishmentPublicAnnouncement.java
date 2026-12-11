@@ -1,9 +1,12 @@
 package net.enthusia.staff.paper.punishment;
 
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import net.enthusia.staff.domain.casefile.CaseVisibility;
+import net.enthusia.staff.domain.sanction.SanctionLength;
 import net.enthusia.staff.domain.sanction.SanctionSpec;
 import net.enthusia.staff.domain.sanction.SanctionType;
 import net.kyori.adventure.text.Component;
@@ -44,7 +47,12 @@ final class PunishmentPublicAnnouncement {
         if (action.isBlank()) {
             action = "punishment";
         }
-        return Component.text("━━━━━━━━━━━━━━━━━━━━━━━━━━", GOLD)
+        var timed = sanctions.stream()
+                .filter(sanction -> !sanction.length().isInstant())
+                .map(sanction -> new PublicDuration(label(sanction.type()), durationLabel(sanction.length())))
+                .distinct()
+                .toList();
+        Component notice = Component.text("━━━━━━━━━━━━━━━━━━━━━━━━━━", GOLD)
                 .append(Component.newline())
                 .append(Component.text("PUBLIC PUNISHMENT", CRIMSON, TextDecoration.BOLD))
                 .append(Component.newline())
@@ -54,9 +62,42 @@ final class PunishmentPublicAnnouncement {
                 .append(Component.text(".", CREAM))
                 .append(Component.newline())
                 .append(Component.text("Reason: ", CREAM))
-                .append(Component.text(reason, CREAM))
-                .append(Component.newline())
+                .append(Component.text(reason, CREAM));
+        if (!timed.isEmpty()) {
+            boolean multipleActions = sanctions.stream().map(SanctionSpec::type)
+                    .map(PunishmentPublicAnnouncement::label).distinct().count() > 1;
+            String duration = timed.size() == 1 && !multipleActions ? timed.getFirst().duration()
+                    : timed.stream().map(PublicDuration::withAction).collect(Collectors.joining("; "));
+            notice = notice.append(Component.newline())
+                    .append(Component.text("Duration: " + duration, CREAM));
+        }
+        return notice.append(Component.newline())
                 .append(Component.text("━━━━━━━━━━━━━━━━━━━━━━━━━━", GOLD));
+    }
+
+    private record PublicDuration(String action, String duration) {
+        String withAction() {
+            return action.substring(2) + ": " + duration;
+        }
+    }
+
+    private static String durationLabel(SanctionLength length) {
+        if (length.isPermanent()) {
+            return "Permanent";
+        }
+        Duration duration = length.temporary().orElseThrow();
+        List<String> parts = new ArrayList<>(4);
+        appendPart(parts, duration.toDays(), "day");
+        appendPart(parts, duration.toHoursPart(), "hour");
+        appendPart(parts, duration.toMinutesPart(), "minute");
+        appendPart(parts, duration.toSecondsPart(), "second");
+        return parts.isEmpty() ? "Less than 1 second" : String.join(" ", parts);
+    }
+
+    private static void appendPart(List<String> parts, long amount, String unit) {
+        if (amount > 0) {
+            parts.add(amount + " " + unit + (amount == 1 ? "" : "s"));
+        }
     }
 
     private static String label(SanctionType type) {
