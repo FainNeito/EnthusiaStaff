@@ -83,8 +83,10 @@ class FakeBaseOperationTest {
     @Test
     void reactionRequiresARenderedLiveProbeAndOnlyAnnouncesOnceAcrossExtensions() {
         FakeBaseOperation operation = operation();
+        assertFalse(operation.displayed());
         assertFalse(operation.markReaction(START));
         operation.markDisplayed();
+        assertTrue(operation.displayed());
         assertTrue(operation.markReaction(START.plusSeconds(1)));
         assertTrue(operation.reacted());
         assertTrue(operation.extend(START.plusSeconds(2), Duration.ofMinutes(5)));
@@ -94,6 +96,7 @@ class FakeBaseOperationTest {
         expired.markDisplayed();
         assertFalse(expired.markReaction(START.plusSeconds(300)));
         assertTrue(expired.close());
+        assertFalse(expired.displayed());
         assertFalse(expired.markReaction(START.plusSeconds(4)));
     }
 

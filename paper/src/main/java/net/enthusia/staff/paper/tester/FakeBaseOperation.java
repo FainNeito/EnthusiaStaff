@@ -59,6 +59,10 @@ final class FakeBaseOperation {
         displayed = true;
     }
 
+    boolean displayed() {
+        return displayed && open();
+    }
+
     boolean markReaction(Instant now) {
         return displayed && open() && !expired(now) && reacted.compareAndSet(false, true);
     }

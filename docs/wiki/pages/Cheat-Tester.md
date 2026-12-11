@@ -54,10 +54,14 @@ ProtocolLib is optional for the rest of EnthusiaStaff. If the adapter is missing
 
 Fake bases are bounded client-side visual probes. They do not place, break or replace real world blocks.
 
+Stand at the center of the base and run `/fakebase create PlayerName` or `/cheattester base create PlayerName`. The command uses the block at **your feet** when you run it, including when you supply a schematic. The named player is the viewer, not the center. Neither moving during setup nor a failed check will move the base elsewhere.
+
+For the standard base, choose a clear 7×7 area five blocks high with a solid, safe 5×5 floor directly below the center. Keep the entire base in one chunk. Stay in the same world and pick a spot within 48 blocks of the player. A player in a neighboring chunk can see the base if their client has been sent the chosen chunk and the server can safely check it from their region. The server briefly retries a pending chunk send; it never loads or generates terrain for this. A refusal explains what failed privately to the controller.
+
 Before rendering, the runtime requires safe conditions such as:
 
 - target online on the current backend;
-- current chunk already loaded; no chunk generation/loading for the feature;
+- chosen chunk already loaded and sent to the target; no chunk generation/loading for the feature;
 - template inside one chunk and valid build height;
 - virtual cells correspond to real air;
 - safe supporting floor/interior assumptions;
