@@ -5,6 +5,9 @@ api-version: '1.21'
 author: P2wn
 description: Enthusia Network staff and moderation runtime for Paper
 load: POSTWORLD
+# Prefer Staff for the shared report roots without requiring the legacy plugin.
+loadbefore:
+  - TigerReports
 softdepend:
   - UnlimitedNameTags
   - voicechat

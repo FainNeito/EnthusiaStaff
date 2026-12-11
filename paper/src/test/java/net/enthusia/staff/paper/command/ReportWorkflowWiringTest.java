@@ -120,6 +120,32 @@ final class ReportWorkflowWiringTest {
         assertFalse(metadata.path("permissions").path(ReportsCommand.EVIDENCE_PERMISSION).path("default").asBoolean());
     }
 
+    @Test
+    void staffOwnsPlayerAndReviewRoutesBeforeOptionalLegacyReports() throws IOException {
+        JsonNode metadata = pluginMetadata();
+        var order = metadata.path("loadbefore");
+        assertTrue(order.isArray(), "Staff must precede the optional second reports handler");
+
+        assertTrue(java.util.stream.StreamSupport.stream(order.spliterator(), false)
+                .anyMatch(e -> e.asText().equals("TigerReports")));
+        assertFalse(metadata.path("depend").toString().contains("TigerReports"));
+        assertTrue(metadata.path("commands").path("report").path("permission").isMissingNode());
+        assertEquals("enthusiastaff.reports.manage", metadata.path("commands").path("reports").path("permission").asText());
+        assertFalse(metadata.path("permissions").path("enthusiastaff.reports.manage").path("default").asBoolean());
+    }
+
+    @Test
+    void accountLinkAliasesStayPublicButUnlinkRequiresExplicitConfirmation() throws IOException {
+        JsonNode commands = pluginMetadata().path("commands");
+        assertTrue(commands.path("link").path("permission").isMissingNode());
+        assertEquals("discordlink", commands.path("link").path("aliases").path(0).asText());
+        assertEquals("/unlink CONFIRM", commands.path("unlink").path("usage").asText());
+        String source = normalizedSource(REGISTRAR_SOURCE);
+        assertTrue(source.contains("registerAccountLinkCommands();"));
+        assertTrue(source.contains("bind(\"link\","));
+        assertTrue(source.contains("bind(\"unlink\","));
+    }
+
     private static String normalizedSource(Path source) throws IOException {
         return Files.readString(source).replace("\r\n", "\n");
     }
