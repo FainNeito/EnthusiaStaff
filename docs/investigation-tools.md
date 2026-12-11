@@ -14,6 +14,8 @@ The compass and `/stafftools random` use the same patrol rotation. By default, `
 
 Use `/follow <player>` or `/stafftools follow <player>` in Staff Mode to enter Spectator and attach your camera to that player. Sneak to detach and return to the game mode you were using. Follow respects the same target protections as the Spectate tool.
 
+You only need to run the command once while the player moves or changes dimensions on the same backend. The camera waits for the client to track the player and can reconnect after a temporary loss. A recovery window lasts up to 100 server ticks; an already submitted teleport may still complete after you stop, but it will not restart the camera. A deliberate camera or game-mode switch, loss of staff access, or a disconnect or new session ends the follow. The hotbar tool's ordinary movement-follow mode is unchanged.
+
 ## Durable flags and notes
 
 All new permissions default to false and require explicit grants plus an explicit staff rank. Flag edits require ACTIVE mode.

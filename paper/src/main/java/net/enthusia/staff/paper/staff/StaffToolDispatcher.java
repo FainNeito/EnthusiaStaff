@@ -25,6 +25,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.player.PlayerInputEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -187,6 +188,14 @@ public final class StaffToolDispatcher implements Listener, CommandExecutor, Tab
             return;
         }
         dispatchCheatRun(player, target, resolution.tool());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onFollowInput(PlayerInputEvent event) {
+        if (event.getInput().isSneak()) {
+            // A quick tap can start and end between camera monitor ticks.
+            spectateFlow.stopCamera(event.getPlayer());
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
