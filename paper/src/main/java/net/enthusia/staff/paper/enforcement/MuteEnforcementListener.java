@@ -63,6 +63,7 @@ public final class MuteEnforcementListener implements Listener, AutoCloseable {
     private final PaperPlayerPlatformResolver platforms;
     private final PlayerMessageDispatcher messages;
     private final DiscordMuteVerifier discordMutes;
+    private final MuteRefreshGate refreshes;
     private final ConcurrentHashMap<UUID, Entry> cache = new ConcurrentHashMap<>();
     private ScheduledTask refreshTask;
 
@@ -95,6 +96,7 @@ public final class MuteEnforcementListener implements Listener, AutoCloseable {
         this.sanctions = sanctions;
         this.players = players;
         this.workers = workers;
+        this.refreshes = new MuteRefreshGate(workers);
         this.muteEvasionAlerts = Objects.requireNonNull(muteEvasionAlerts, "muteEvasionAlerts");
         this.platforms = PaperPlayerPlatformResolver.discover(plugin);
         this.messages = new PlayerMessageDispatcher(plugin);
@@ -294,18 +296,30 @@ public final class MuteEnforcementListener implements Listener, AutoCloseable {
     }
 
     private void refresh(UUID playerId) {
-        submit(() -> refreshNow(playerId));
+        try {
+            refreshes.enqueue(() -> refreshNow(playerId));
+        } catch (RejectedExecutionException exception) {
+            plugin.getLogger().warning("Mute refresh skipped because the bounded work queue is full");
+        }
     }
 
     private void refreshNow(UUID playerId) {
-        SanctionLookup lookup = sanctions.get();
-        if (lookup == null) {
-            cache.remove(playerId);
-            return;
-        }
+        // onJoin writes the verified directory record outside this read-only gate.
         try {
-            Instant now = clock.instant();
-            cache.put(playerId, new Entry(lookup.activeFor(playerId, MUTE_TYPES, now), now.plus(CACHE_TTL)));
+            refreshes.read(() -> {
+                SanctionLookup lookup = sanctions.get();
+                if (lookup == null) {
+                    return null;
+                }
+                Instant now = clock.instant();
+                return new Entry(lookup.activeFor(playerId, MUTE_TYPES, now), now.plus(CACHE_TTL));
+            }, entry -> {
+                if (entry == null) {
+                    cache.remove(playerId);
+                } else {
+                    cache.put(playerId, entry);
+                }
+            });
         } catch (RuntimeException exception) {
             cache.remove(playerId);
             plugin.getLogger().log(Level.SEVERE, "Authoritative mute lookup failed; chat remains fail-closed", exception);
@@ -326,6 +340,7 @@ public final class MuteEnforcementListener implements Listener, AutoCloseable {
 
     @Override
     public void close() {
+        refreshes.close();
         discordMutes.close();
         if (refreshTask != null) {
             refreshTask.cancel();
