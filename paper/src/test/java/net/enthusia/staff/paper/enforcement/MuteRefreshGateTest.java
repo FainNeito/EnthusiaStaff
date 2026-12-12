@@ -1,7 +1,6 @@
 package net.enthusia.staff.paper.enforcement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -16,19 +15,20 @@ import java.util.List;
 import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
 import java.util.UUID;
-import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Logger;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import net.enthusia.staff.paper.ShutdownPoolFixture;
 import net.enthusia.staff.paper.audit.StaffActionLogger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class MuteRefreshGateTest {
     @TempDir Path directory;
@@ -55,49 +55,65 @@ class MuteRefreshGateTest {
         };
     }
 
-    private static ThreadPoolExecutor pool() {
-        return new ThreadPoolExecutor(1, 1, 0L, TimeUnit.SECONDS, new ArrayBlockingQueue<>(256));
-    }
-
-    @Test
-    void missingProviderPathCannotTurnClosedReadsIntoSerialRetriesOrDiscardAQueuedWrite() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void forcedDrainDoesNotRetryMissingProvidersOrDiscardTheAcceptedWrite(boolean guarded) throws Exception {
         var loader = missingProviderArchive();
         assertThrows(ServiceConfigurationError.class, () -> ServiceLoader.load(Probe.class, loader).findFirst());
-        var workers = pool();
+        var workers = ShutdownPoolFixture.create(4, 256);
         var gate = new MuteRefreshGate(workers);
-        var release = new CompletableFuture<Void>();
-        var started = new CountDownLatch(1);
-        var reads = new AtomicInteger();
+        var release = new CountDownLatch(1);
+        var started = new CountDownLatch(4);
+        var attempts = new AtomicInteger();
+        var inlineErrors = new AtomicInteger();
         var writes = new AtomicInteger();
+        var caller = Thread.currentThread();
         var journal = new StaffActionLogger(Logger.getAnonymousLogger(), workers, () -> null, "fixture", "", directory);
-        Runnable lookup = () -> gate.read(() -> {
-            reads.incrementAndGet();
-            return ServiceLoader.load(Probe.class, loader).findFirst();
-        }, ignored -> { });
+        Runnable lookup = () -> {
+            attempts.incrementAndGet();
+            try {
+                ServiceLoader.load(Probe.class, loader).findFirst();
+            } catch (ServiceConfigurationError missingArchive) {
+                if (Thread.currentThread() == caller) {
+                    inlineErrors.incrementAndGet();
+                }
+            }
+        };
         try {
-            workers.execute(() -> {
-                started.countDown();
-                release.join();
-            });
+            for (int i = 0; i < 4; i++) {
+                workers.execute(() -> {
+                    started.countDown();
+                    try {
+                        release.await(10, TimeUnit.SECONDS);
+                    } catch (InterruptedException stopping) {
+                        Thread.currentThread().interrupt();
+                    }
+                });
+            }
             assertTrue(started.await(2, TimeUnit.SECONDS));
             for (int i = 0; i < 255; i++) {
-                gate.enqueue(lookup);
+                if (guarded) {
+                    gate.enqueue(lookup);
+                } else {
+                    workers.execute(lookup); // Control: the old path had no shutdown gate.
+                }
             }
-            // Like the join path, this accepted task has a write followed by a disposable read.
             workers.execute(() -> {
                 journal.recordStaffAction(UUID.randomUUID(), "Example", null, false, true,
                         "control-write", "accepted-before-close");
                 writes.incrementAndGet();
-                lookup.run();
             });
             assertEquals(256, workers.getQueue().size());
-            gate.close();
-            assertEquals(1, workers.getQueue().size());
-            gate.enqueue(lookup);
+            if (guarded) {
+                gate.close();
+                gate.enqueue(lookup);
+            }
+            assertEquals(guarded ? 1 : 256, workers.getQueue().size());
             workers.shutdown();
-            release.complete(null);
-            assertTrue(workers.awaitTermination(3, TimeUnit.SECONDS));
-            assertEquals(0, reads.get());
+            workers.shutdownNow(); // Runs the actual Staff forced drain with all four workers occupied.
+            assertTrue(workers.isTerminated());
+            assertEquals(guarded ? 0 : 255, attempts.get());
+            assertEquals(guarded ? 0 : 255, inlineErrors.get());
             assertEquals(1, writes.get());
             try (var files = Files.list(directory.resolve("discord-outbox"))) {
                 Path record = files.filter(path -> path.toString().endsWith(".jsonl")).findFirst().orElseThrow();
@@ -106,7 +122,7 @@ class MuteRefreshGateTest {
                 assertTrue(lines.getFirst().contains("accepted-before-close"));
             }
         } finally {
-            release.complete(null);
+            release.countDown();
             workers.shutdownNow();
             journal.close();
         }
@@ -114,7 +130,7 @@ class MuteRefreshGateTest {
 
     @Test
     void aReadAlreadyInFlightCannotRepublishAfterClosure() throws Exception {
-        var workers = pool();
+        var workers = ShutdownPoolFixture.create(1, 2);
         var gate = new MuteRefreshGate(workers);
         var started = new CountDownLatch(1);
         var release = new CompletableFuture<Integer>();
@@ -138,7 +154,7 @@ class MuteRefreshGateTest {
 
     @Test
     void closureAffectsOnlyItsOwnReadsAndRejectedAdmissionDoesNotReviveOne() throws Exception {
-        var workers = pool();
+        var workers = ShutdownPoolFixture.create(1, 2);
         var first = new MuteRefreshGate(workers);
         var second = new MuteRefreshGate(workers);
         var publishes = new AtomicInteger();
@@ -146,13 +162,14 @@ class MuteRefreshGateTest {
             first.close();
             first.close();
             first.enqueue(() -> publishes.set(-1));
+            first.read(() -> { throw new AssertionError("post-close read"); }, ignored -> { });
             second.enqueue(() -> second.read(() -> 42, publishes::set));
             workers.shutdown();
             assertTrue(workers.awaitTermination(2, TimeUnit.SECONDS));
             assertEquals(42, publishes.get());
             assertThrows(RejectedExecutionException.class, () -> second.enqueue(() -> publishes.set(-1)));
             second.close();
-            assertFalse(workers.getQueue().iterator().hasNext());
+            assertTrue(workers.getQueue().isEmpty());
             assertEquals(42, publishes.get());
         } finally {
             workers.shutdownNow();
