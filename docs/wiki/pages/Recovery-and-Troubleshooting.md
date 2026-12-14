@@ -6,13 +6,13 @@ Recovery begins by preserving evidence and stopping conflicting work. It does **
 
 | Symptom or area | Product/source hub | Procedure or deep dive |
 | --- | --- | --- |
-| Startup, MariaDB, protocol, modes, reload or identity | [[Core Platform and Infrastructure]] | [[Configuration]], [[Protocol and Network Traffic]] |
-| Punishment, request, history, report or evidence | [[Moderation, Punishments, and Reports]] | [[Punishment System]], [[Reports and Evidence]] |
-| Staff mode, vanish, freeze, inventory, confiscation, economy or alts | [[Staff Tools, Investigations, and Player-State Safety]] | [[Staff-Mode-Vanish-and-Freeze]], [[Inventory and Confiscation Safety]], [[Vanish Internals]] |
-| StaffBot, Discord moderation, linking or Discord effects | [[Discord Moderation Platform]] | [[Staff Bot Runtime and Operations]], [[Discord Delivery]] |
-| Public site, Velocity website API or moderation web workspace | [[Website and Web API]] | [[Privacy and Data Handling]], [[Configuration]] |
-| Provider, migration, shadow or cutover | [[Integrations, Migration, and Release Readiness]] | [[Integrations]], [[LiteBans Migration]], [[Shadow Mode and Cutover]] |
-| Code defect / source tracing | [[Developer Code Guide]] | [[Code Review Guide]], [[Build and Testing]] |
+| Startup, MariaDB, protocol, modes, reload or identity | [Core Platform and Infrastructure](https://github.com/wsg138/EnthusiaStaff/wiki/Core-Platform-and-Infrastructure) | [Configuration](https://github.com/wsg138/EnthusiaStaff/wiki/Configuration), [Protocol and Network Traffic](https://github.com/wsg138/EnthusiaStaff/wiki/Protocol-and-Network-Traffic) |
+| Punishment, request, history, report or evidence | [Moderation, Punishments, and Reports](https://github.com/wsg138/EnthusiaStaff/wiki/Moderation%2C-Punishments%2C-and-Reports) | [Punishment System](https://github.com/wsg138/EnthusiaStaff/wiki/Punishment-System), [Reports and Evidence](https://github.com/wsg138/EnthusiaStaff/wiki/Reports-and-Evidence) |
+| Staff mode, vanish, freeze, inventory, confiscation, economy or alts | [Staff Tools, Investigations, and Player State Safety](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Tools%2C-Investigations%2C-and-Player-State-Safety) | [Staff Mode Vanish and Freeze](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Mode-Vanish-and-Freeze), [Inventory and Confiscation Safety](https://github.com/wsg138/EnthusiaStaff/wiki/Inventory-and-Confiscation-Safety), [Vanish Internals](https://github.com/wsg138/EnthusiaStaff/wiki/Vanish-Internals) |
+| StaffBot, Discord moderation, linking or Discord effects | [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform) | [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations), [Discord Delivery](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Delivery) |
+| Public site, Velocity website API or moderation web workspace | [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API) | [Privacy and Data Handling](https://github.com/wsg138/EnthusiaStaff/wiki/Privacy-and-Data-Handling), [Configuration](https://github.com/wsg138/EnthusiaStaff/wiki/Configuration) |
+| Provider, migration, shadow or cutover | [Integrations, Migration, and Release Readiness](https://github.com/wsg138/EnthusiaStaff/wiki/Integrations%2C-Migration%2C-and-Release-Readiness) | [Integrations](https://github.com/wsg138/EnthusiaStaff/wiki/Integrations), [LiteBans Migration](https://github.com/wsg138/EnthusiaStaff/wiki/LiteBans-Migration), [Shadow Mode and Cutover](https://github.com/wsg138/EnthusiaStaff/wiki/Shadow-Mode-and-Cutover) |
+| Code defect / source tracing | [Developer Code Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Code-Guide) | [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide), [Build and Testing](https://github.com/wsg138/EnthusiaStaff/wiki/Build-and-Testing) |
 
 ## First response
 
@@ -67,12 +67,12 @@ Stop unsafe startup/work and compare migrations with the exact runtime artifact.
 Current merged history is through:
 
 ```text
-V20__discord_account_linking.sql
+V31__discord_investigation_state.sql
 ```
 
-Recent milestones are V17 website appeals, V18 Cheat Tester recovery, V19 Discord moderation persistence, and V20 account linking.
+Recent milestones include V17 appeals, V18 Cheat Tester recovery, V19–V20 Discord moderation/linking, V21/V24–V27 staff/vanish/investigation state, V28–V30 Policy v2 and V31 Discord investigations. Some migration numbers are absent.
 
-Do not edit an applied migration or use Flyway repair merely to make a modified historical file pass. A V21+ file visible only on an open PR is not current merged schema.
+Do not edit an applied migration or use Flyway repair merely to make a modified historical file pass. A file visible only on an open PR is not current merged schema.
 
 ## Paper–Velocity channel failure
 
@@ -82,7 +82,7 @@ Check certificate/hostname/trust, server identity/allowlist, protocol version, r
 
 A successful socket write is not necessarily a durable consumer acknowledgement.
 
-See [[Protocol and Network Traffic]].
+See [Protocol and Network Traffic](https://github.com/wsg138/EnthusiaStaff/wiki/Protocol-and-Network-Traffic).
 
 ## StaffBot unhealthy
 
@@ -100,7 +100,7 @@ Check, as applicable:
 - health listener configuration;
 - exact deployed StaffBot artifact/release identity.
 
-Do **not** enable punishment enforcement merely to test liveness. Use health/read-only behavior first. If the current release is unhealthy and the cause is not a safe configuration correction, use the documented known-good rollback/update path from [[Staff Bot Runtime and Operations]].
+Do **not** enable punishment enforcement merely to test liveness. Use health/read-only behavior first. If the current release is unhealthy and the cause is not a safe configuration correction, use the documented known-good rollback/update path from [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations).
 
 After restart/rollback, reconcile outstanding durable punishment/retry/expiry state before resuming destructive work.
 
@@ -176,7 +176,7 @@ For vanish, record the exact leak surface: tab/player-info, entity packets, comm
 
 For freeze, record the exact bypass sequence/client/backend. Do not repeatedly exercise an unsafe bypass on a live player merely to collect more attempts.
 
-See [[Vanish Internals]] and [[Staff-Mode-Vanish-and-Freeze]].
+See [Vanish Internals](https://github.com/wsg138/EnthusiaStaff/wiki/Vanish-Internals) and [Staff Mode Vanish and Freeze](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Mode-Vanish-and-Freeze).
 
 ## Legacy Discord webhook delivery stalled
 
@@ -184,7 +184,7 @@ This is separate from StaffBot.
 
 Check due time/attempt count, lease owner/fence, sanitized error, configured destination, circuit/dead-letter state, consumer result and whether the producer transaction committed.
 
-Never delete a row blindly when the remote webhook may already have accepted it. See [[Discord Delivery]].
+Never delete a row blindly when the remote webhook may already have accepted it. See [Discord Delivery](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Delivery).
 
 ## Velocity website API failure
 
@@ -223,11 +223,11 @@ If a launch fails:
 6. confirm cookies/session/CSRF are behaving as designed;
 7. keep the raw Discord bot token out of Cloudflare/browser debugging.
 
-The current moderation workspace is read/simulation-oriented. Do not add an emergency direct MariaDB or punishment-write path to “restore” functionality.
+Staging is read/simulation-oriented; production has configured action paths via owning authority. If confirmation is uncertain, check the existing punishment/case ID and action status before preparing another. Do not add an emergency direct MariaDB or punishment-write path.
 
 ## Optional provider unavailable
 
-Confirm only the dependent feature is disabled where safe. Do not substitute raw provider SQL/reflection or guess an unsupported API. See [[Integrations]].
+Confirm only the dependent feature is disabled where safe. Do not substitute raw provider SQL/reflection or guess an unsupported API. See [Integrations](https://github.com/wsg138/EnthusiaStaff/wiki/Integrations).
 
 ## Migration mismatch / cutover incident
 
@@ -238,12 +238,12 @@ After a destructive cutover, an emergency read-only/freeze mode may be appropria
 ## Maintainer debugging path
 
 1. identify the owning hub/deep dive;
-2. locate the exact source trace in [[Developer Code Guide]];
-3. identify the failed invariant in [[Code Review Guide]];
+2. locate the exact source trace in [Developer Code Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Code-Guide);
+3. identify the failed invariant in [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide);
 4. preserve durable/external evidence before reproducing a destructive path;
 5. reproduce in a disposable environment when possible;
 6. add the narrow test proving the bug/fix;
-7. rerun the strongest applicable runtime/staging layer from [[Build and Testing]];
+7. rerun the strongest applicable runtime/staging layer from [Build and Testing](https://github.com/wsg138/EnthusiaStaff/wiki/Build-and-Testing);
 8. do not declare the original incident resolved until the relevant acceptance has been rerun for the fixed candidate.
 
 ## Sanitized support evidence
@@ -264,19 +264,23 @@ Keep credentials, raw addresses, private messages, link/alt history, coordinates
 
 ## Related pages
 
-- [[Core Platform and Infrastructure]]
-- [[Discord Moderation Platform]]
-- [[Staff Bot Runtime and Operations]]
-- [[Website and Web API]]
-- [[Discord Delivery]]
-- [[Moderation, Punishments, and Reports]]
-- [[Staff Tools, Investigations, and Player-State Safety]]
-- [[Integrations, Migration, and Release Readiness]]
-- [[Developer Code Guide]]
-- [[Code Review Guide]]
-- [[Build and Testing]]
-- [[Configuration]]
-- [[Privacy and Data Handling]]
-- [[Protocol and Network Traffic]]
-- [[LiteBans Migration]]
-- [[Shadow Mode and Cutover]]
+- [Core Platform and Infrastructure](https://github.com/wsg138/EnthusiaStaff/wiki/Core-Platform-and-Infrastructure)
+- [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform)
+- [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations)
+- [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API)
+- [Discord Delivery](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Delivery)
+- [Moderation, Punishments, and Reports](https://github.com/wsg138/EnthusiaStaff/wiki/Moderation%2C-Punishments%2C-and-Reports)
+- [Staff Tools, Investigations, and Player State Safety](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Tools%2C-Investigations%2C-and-Player-State-Safety)
+- [Integrations, Migration, and Release Readiness](https://github.com/wsg138/EnthusiaStaff/wiki/Integrations%2C-Migration%2C-and-Release-Readiness)
+- [Developer Code Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Code-Guide)
+- [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide)
+- [Build and Testing](https://github.com/wsg138/EnthusiaStaff/wiki/Build-and-Testing)
+- [Configuration](https://github.com/wsg138/EnthusiaStaff/wiki/Configuration)
+- [Privacy and Data Handling](https://github.com/wsg138/EnthusiaStaff/wiki/Privacy-and-Data-Handling)
+- [Protocol and Network Traffic](https://github.com/wsg138/EnthusiaStaff/wiki/Protocol-and-Network-Traffic)
+- [LiteBans Migration](https://github.com/wsg138/EnthusiaStaff/wiki/LiteBans-Migration)
+- [Shadow Mode and Cutover](https://github.com/wsg138/EnthusiaStaff/wiki/Shadow-Mode-and-Cutover)
+
+## AI review unavailable or stale
+
+Check the authorized AI review queue status and service health. Do not promote a stale label to a finding, repeat a correction with an unknown outcome, or widen permissions to restore queue visibility. Check current active duty, queue/detail/correction permissions and exact recorded outcome; use [AI Moderation Review](https://github.com/wsg138/EnthusiaStaff/wiki/AI-Moderation-Review) for the workflow.

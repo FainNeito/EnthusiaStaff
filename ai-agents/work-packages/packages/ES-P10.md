@@ -46,7 +46,7 @@ Covered by command/permission, lifecycle, visibility/audience, duplicate/limit, 
 Satisfied on frozen head `1997caa864847049d51bfc58402f019e0a0d65c6`: Codacy static check `93015840928` succeeded with zero issues. The oversized manager was structurally decomposed into focused fake-entity state/support and durable-completion collaborators rather than suppressed. All live PR review threads were resolved or outdated; zero valid unresolved threads remained at merge.
 
 ## 16. Documentation requirements
-Complete: commands, permissions, configuration, operational limits, evidence/privacy, cleanup/recovery, repository-managed Wiki, `reports/ES-P10-CHEAT-TESTER-IMPLEMENTATION.md`, package registry, workspace state, and canonical handoff.
+Complete: commands, permissions, configuration, operational limits, evidence/privacy, cleanup/recovery, repository-managed Wiki, `docs/history/archive/early-implementation-reports/ES-P10-CHEAT-TESTER-IMPLEMENTATION.md`, package registry, workspace state, and canonical handoff.
 
 ## 17. Security and privacy requirements
 Strict authorization; bounded entities/evidence; no hidden staff/private data leakage; fail closed if packet/provider support is absent. Fake-entity evidence counts only target interactions; controlling-staff observer interaction is excluded from suspect evidence. `/cheattester status` requires tester permission and active staff mode before session identities are exposed.

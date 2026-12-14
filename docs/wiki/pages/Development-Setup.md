@@ -1,6 +1,6 @@
 # Development Setup
 
-Use this page to prepare a clean EnthusiaStaff development environment. Before changing behavior, use [[Developer Guide Index]] to find the owning feature and [[Code Review Guide]] for its invariants.
+Use this page to prepare a clean EnthusiaStaff development environment. Before changing behavior, use [Developer Guide Index](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Guide-Index) to find the owning feature and [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide) for its invariants.
 
 ## Prerequisites
 
@@ -27,10 +27,10 @@ Create work from current legitimate `main`. Preserve existing worker branches/co
 
 1. Authoritative goals/focused specification for intended behavior.
 2. Current merged code/config/migrations/tests for implemented behavior.
-3. [[Implementation Status]] and the matching feature/deep-dive page.
-4. [[Developer Code Guide]] for source ownership.
-5. [[Code Review Guide]] for failure/security boundaries.
-6. [[Build and Testing]] for what evidence is required.
+3. [Implementation Status](https://github.com/wsg138/EnthusiaStaff/wiki/Implementation-Status) and the matching feature/deep-dive page.
+4. [Developer Code Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Code-Guide) for source ownership.
+5. [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide) for failure/security boundaries.
+6. [Build and Testing](https://github.com/wsg138/EnthusiaStaff/wiki/Build-and-Testing) for what evidence is required.
 
 Historical package records explain prior execution; they are not automatically the current product state.
 
@@ -41,9 +41,9 @@ java -version
 ./gradlew --version
 ```
 
-Both should use Java 25.
+Use a **Java 25 JDK for the Gradle build**. The [root Gradle configuration](https://github.com/wsg138/EnthusiaStaff/blob/main/build.gradle.kts) sets a Java 25 toolchain but normally emits Java 21 bytecode; the [Paper module](https://github.com/wsg138/EnthusiaStaff/blob/main/paper/build.gradle.kts) overrides its target to Java 25 for the Paper 26.2 API. This build requirement is not a claim that every separately deployed runtime requires Java 25.
 
-Complete Java validation is documented in [[Build and Testing]]. The root `runtimeJars` task builds/verifies four Java runtimes:
+Complete Java validation is documented in [Build and Testing](https://github.com/wsg138/EnthusiaStaff/wiki/Build-and-Testing). The root `runtimeJars` task builds/verifies four Java runtimes:
 
 ```text
 paper/build/libs/EnthusiaStaff-Paper-<version>.jar
@@ -70,7 +70,7 @@ npm run check
 
 `components/enthusia-site/` is a synchronized public site component. Before editing aggregate component code, check its component metadata/parity process and the standalone-source relationship.
 
-See [[Website and Web API]].
+See [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API).
 
 ## Local secrets
 
@@ -80,7 +80,7 @@ See [[Website and Web API]].
 - do not copy production provider jars/configuration/data into committed paths;
 - never commit `.env`, secrets, runtime folders, DBs, logs, private evidence or generated reports.
 
-StaffBot’s file-backed configuration mode is staging-only and must use the supported complete secret-file pair. See [[Staff Bot Runtime and Operations]].
+StaffBot’s file-backed configuration requires the supported complete private file pair. The production startup and staging startup contracts use separately validated application identities; never reuse a production secret in a local test. See [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations).
 
 ## Repository shape
 
@@ -89,6 +89,7 @@ common/
 domain/
 integration-contracts/
 discord-platform-api/
+moderation-platform-api/
 persistence/
 protocol/
 paper/
@@ -101,7 +102,7 @@ components/enthusia-site/
 docs/
 ```
 
-See [[Architecture]] for dependency/runtime ownership.
+See [Architecture](https://github.com/wsg138/EnthusiaStaff/wiki/Architecture) for dependency/runtime ownership.
 
 ## Development loop
 
@@ -112,7 +113,7 @@ See [[Architecture]] for dependency/runtime ownership.
 5. Add authority/stale-state/duplicate/replay/restart/failure/concurrency coverage appropriate to the risk.
 6. Review thread/lifecycle ownership for every async hop.
 7. Review Java/Bedrock/provider/Discord/browser fallback assumptions.
-8. Run the complete clean gate from [[Build and Testing]].
+8. Run the complete clean gate from [Build and Testing](https://github.com/wsg138/EnthusiaStaff/wiki/Build-and-Testing).
 9. Inspect all relevant runtime artifacts and web checks.
 10. Run exact-candidate staging appropriate to the claim.
 11. Update the focused Wiki page that owns changed human-facing behavior.
@@ -121,11 +122,11 @@ A green local branch does not waive provider, Velocity, multi-server, Bedrock, F
 
 ## Focused entry points
 
-- Discord/StaffBot: [[Discord Moderation Platform]], [[Staff Bot Runtime and Operations]]
-- Website/API/browser UI: [[Website and Web API]]
-- Paper/Velocity transport: [[Protocol and Network Traffic]]
-- Player-state safety: [[Staff Tools, Investigations, and Player-State Safety]]
-- Detailed source map: [[Developer Code Guide]]
+- Discord/StaffBot: [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform), [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations)
+- Website/API/browser UI: [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API)
+- Paper/Velocity transport: [Protocol and Network Traffic](https://github.com/wsg138/EnthusiaStaff/wiki/Protocol-and-Network-Traffic)
+- Player-state safety: [Staff Tools, Investigations, and Player State Safety](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Tools%2C-Investigations%2C-and-Player-State-Safety)
+- Detailed source map: [Developer Code Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Code-Guide)
 
 ## Wiki documentation
 
@@ -135,13 +136,13 @@ Repository-managed Wiki source lives in `docs/wiki/pages/`.
 python scripts/wiki/validate_wiki.py
 ```
 
-Keep common pages concise; move implementation/source/review detail to focused pages. Do not hand-edit the live Wiki as the source of truth. See [[Wiki Maintenance]].
+Keep common pages concise; move implementation/source/review detail to focused pages. Do not hand-edit the live Wiki as the source of truth. See [Wiki Maintenance](https://github.com/wsg138/EnthusiaStaff/wiki/Wiki-Maintenance).
 
 ## Related pages
 
-- [[Developer Guide Index]]
-- [[Architecture]]
-- [[Developer Code Guide]]
-- [[Code Review Guide]]
-- [[Build and Testing]]
-- [[Wiki Maintenance]]
+- [Developer Guide Index](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Guide-Index)
+- [Architecture](https://github.com/wsg138/EnthusiaStaff/wiki/Architecture)
+- [Developer Code Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Code-Guide)
+- [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide)
+- [Build and Testing](https://github.com/wsg138/EnthusiaStaff/wiki/Build-and-Testing)
+- [Wiki Maintenance](https://github.com/wsg138/EnthusiaStaff/wiki/Wiki-Maintenance)

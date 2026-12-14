@@ -1,144 +1,60 @@
 # Helper Guide
 
-Helpers are the first level of moderation. Their main job is to handle ordinary
-issues, gather useful evidence and escalate anything severe, unclear or outside
-their authority.
+Helpers are the first level of staff support. Help players, handle ordinary permitted moderation, collect useful facts, and hand more complex incidents to an eligible Moderator or above. Read [Staff Handbook](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Handbook) first and use [Moderator Quick Start](https://github.com/wsg138/EnthusiaStaff/wiki/Moderator-Quick-Start) as a command reference.
 
-> **Deployment note:** Follow the permissions and procedures actually approved on
-> the live server. Current design and implementation status are documented in
-> [[Moderation, Punishments, and Reports]] and
-> [[Staff Tools, Investigations, and Player-State Safety]].
+## Getting started as a Helper
 
-## Quick navigation
+There are no scheduled staff shifts. You can play normally and help when you are online and available. Use Staff Mode for active staff work when required.
 
-- General expectations: [[Staff Handbook]]
-- Ordinary workflow: [[Staff Quick Start|Moderator-Quick-Start]]
-- Punishments and approval requests: [[Punishment System]]
-- Reports and evidence: [[Reports and Evidence]]
-- Staff mode, vanish and freeze: [[Staff Mode, Vanish, and Freeze|Staff-Mode-Vanish-and-Freeze]]
-- Privacy rules: [[Privacy and Data Handling]]
-- Exact role boundaries: [[Roles and Permissions|Rank-Authority]]
+1. When you are available to help, check `/staffwho`, staff chat and `/reports` if those interfaces are available and authorized.
+2. Enter `/staff` when performing active staff work. Helper Staff Mode is visible and starts in Spectator; Helpers may use their permitted protected Survival/Spectator profile but cannot use full vanish or Creative.
+3. Take one report, read its full context and find out whether another staff member is already handling it.
+4. Collect evidence and decide whether an ordinary response is justified. Ask for help if unsure.
+5. When returning to gameplay or logging off, record the outcome or hand it off. If you entered Staff Mode, exit it and check that your regular state has returned.
 
-## What Helpers should focus on
+## What to do yourself
 
-- Help players and answer straightforward questions.
-- Handle ordinary chat issues and minor disruption.
-- Gather evidence for reports, cheating concerns, bugs and exploits.
-- Use warnings, mutes and kicks only when they clearly fit the situation.
-- Submit an approval request when the calculated result requires higher authority.
-- Ask a Mod or above to take over complicated, severe or uncertain cases.
-- Keep reports, private evidence and staff discussion internal.
+- Answer questions and explain rules without arguing.
+- Handle minor disruption through the configured warning or other limited, authorized moderation path.
+- Review reports and observe possible cheating without interfering with normal gameplay.
+- Use your permitted inspection tools only for a relevant staff purpose.
+- Submit an approval request when the calculated outcome exceeds your authority.
 
-Asking before acting is a good staff habit. Helpers are not expected to know every
-rule, edge case or technical system immediately.
+A configured temporary outcome may still be rejected because of the target, reason, scope, duty state or active policy. Do not assume that a visible button grants permission. The actual policy and [Rank Authority](https://github.com/wsg138/EnthusiaStaff/wiki/Rank-Authority) control what you may do.
 
-## General expectations
+## What to hand off
 
-- Treat players respectfully, including when they are upset with you.
-- Use common sense and avoid turning small issues into arguments.
-- Be fair when friends, enemies or guild members are involved.
-- Never use staff permissions for personal benefit.
-- Do not share staff-chat screenshots, reports, private messages or base coordinates.
-- Raise staff-conduct concerns privately with a Mod, Admin or Founder.
-- Step away or hand off a hostile conversation rather than arguing publicly.
+Ask a Moderator or above when evidence conflicts, the incident involves a serious exploit, cheating or significant harm, the policy requires approval, a player may have evaded a sanction, the action may be permanent, or you have a personal connection to the case. Developers have a separate technical role; do not assume a Developer can approve a Minecraft punishment.
 
-## Choosing an ordinary action
+Never punish someone merely because a report, an AI review item, an anticheat signal or a shared network relationship points to them.
 
-### Warning
+## Punishment example
 
-Use a warning for minor or first-time behavior the player should be able to stop
-after a clear reminder.
+Suppose a player repeatedly disrupts public chat after a clear reminder.
 
-Examples include light spam, minor chat misconduct or a straightforward rule
-reminder. State what needs to stop rather than writing a vague message such as
-“behave.”
+1. Check the relevant captured context and target identity.
+2. Enter the appropriate duty state and open `/punish <player>`.
+3. Select the exact reason that fits the observed behavior.
+4. Read the configured outcome and relevant history rather than choosing a duration from memory.
+5. Add a factual note and permitted evidence reference.
+6. Confirm once if authorized, or submit the request when review is required.
+7. Check the outcome; close or hand off the associated report accordingly.
 
-### Mute
+This is an example of the workflow, not an additional punishment rule. If the facts are unclear, do not force them into the nearest category.
 
-Use a mute for continued or serious chat disruption, including repeated spam,
-excessive toxicity, slurs, sexually inappropriate comments or ignoring earlier
-warnings. Save the relevant captured context or screenshot.
+## Discord and review queues
 
-### Kick
+Use only approved StaffBot commands in appropriate private staff channels. The linked Minecraft staff identity and current policy control your authority, not a Discord role alone. If you can access a report queue but not a punishment/alt queue, do not seek a workaround. [AI Moderation Review](https://github.com/wsg138/EnthusiaStaff/wiki/AI-Moderation-Review) access, if granted, is also separate; evaluate the available evidence independently.
 
-Use a kick to stop immediate disruption, get a player's attention, require a
-reconnect or remove an inappropriate username/skin until it is changed. A kick is
-not a substitute for the proper punishment if the behavior continues.
+## Important boundaries
 
-## Punishment interface and approval
+- Do not use staff tools to locate bases, observe private activity for personal reasons or gain advantages in gameplay.
+- No full vanish, Creative gameplay, unauthorized inventory edits or advanced recovery actions.
+- Do not share private evidence, reporter identities, coordinates, staff discussion or private moderation links.
+- Do not repeat an uncertain action or bypass an approval request.
+- Hand off cases involving friends, guild members or personal disputes.
+- Tell the team when you are unavailable; raise concerns about staff conduct privately.
 
-Use:
+When escalating, provide the report/case reference, a short factual summary, allowed evidence, actions already attempted, known outcome and what remains to decide.
 
-```text
-/punish <player>
-```
-
-1. Confirm the correct target.
-2. Choose the closest matching category and exact reason.
-3. Read the calculated result and relevant history.
-4. Add a factual internal note and evidence reference.
-5. Confirm once or submit the requested approval.
-
-When approval is required, send the request and wait for a Mod or above. Do not
-use a different command to bypass review. Also escalate voluntarily when the
-evidence is uncertain or the situation is unusually serious.
-
-See [[Punishment System]] for the complete staff workflow and
-[[Moderation, Punishments, and Reports]] for implementation status and source
-files.
-
-## Reports, cheating, bugs and exploits
-
-1. Gather facts before deciding what happened.
-2. Watch the player or reproduce the issue when safe.
-3. Use CoreProtect, logs, screenshots, clips or supported evidence.
-4. Keep one primary staff member responsible when possible.
-5. Escalate serious cheating, duplication, coordinate leaks or active exploits.
-6. Record what you found so the next staff member does not restart from nothing.
-
-Do not publicly describe an exploit in enough detail for others to reproduce it.
-
-## Staff mode and vanish
-
-Use staff tools only for active staff work:
-
-- `/staff` enters or leaves staff mode;
-- `/vanish` hides you when visible observation would interfere;
-- `/freeze <player> <reason>` temporarily restricts a player during an active investigation;
-- `/invsee` and `/endersee` are for relevant viewing, not casual browsing.
-
-Helper staff mode is intended to remain restricted: no creative advantage, no
-advanced recovery tools and no unauthorized player-inventory mutation.
-
-Do not use staff mode to escape combat, locate bases, inspect valuables for
-personal reasons or move staff items into normal play.
-
-See [[Staff Mode, Vanish, and Freeze|Staff-Mode-Vanish-and-Freeze]] for procedure
-and [[Staff Tools, Investigations, and Player-State Safety]] for implementation
-status and source files.
-
-## When to ask a Mod or above
-
-Escalate when:
-
-- evidence is incomplete or conflicting;
-- a permanent or unusually severe punishment may be needed;
-- serious cheating or exploiting is suspected;
-- significant item loss, duplication or economy damage is involved;
-- a punishment or staff tool reports an error, conflict or partial result;
-- the situation involves your friend, guild or personal dispute;
-- you are unsure what the correct decision is.
-
-Send the report/case, evidence, what you observed, what you already did and what
-still needs a decision.
-
-## Related pages
-
-- [[Staff Handbook]]
-- [[Staff Quick Start|Moderator-Quick-Start]]
-- [[Punishment System]]
-- [[Reports and Evidence]]
-- [[Staff Mode, Vanish, and Freeze|Staff-Mode-Vanish-and-Freeze]]
-- [[Roles and Permissions|Rank-Authority]]
-- [[Moderation, Punishments, and Reports]]
-- [[Staff Tools, Investigations, and Player-State Safety]]
+Further reading: [Reports and Evidence](https://github.com/wsg138/EnthusiaStaff/wiki/Reports-and-Evidence), [Punishment System](https://github.com/wsg138/EnthusiaStaff/wiki/Punishment-System), [Staff Mode Vanish and Freeze](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Mode-Vanish-and-Freeze), [Incident Playbooks](https://github.com/wsg138/EnthusiaStaff/wiki/Incident-Playbooks), [Privacy and Data Handling](https://github.com/wsg138/EnthusiaStaff/wiki/Privacy-and-Data-Handling).

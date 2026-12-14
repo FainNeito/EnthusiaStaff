@@ -2,7 +2,7 @@
 
 This hub covers provider boundaries, Discord/StaffBot, website/web APIs, historical LiteBans migration/rollback material, distributed client/runtime acceptance, failure testing, and the evidence required for current or future authority transitions.
 
-For Discord product behavior use [[Discord Moderation Platform]]. For StaffBot deployment/recovery use [[Staff Bot Runtime and Operations]]. For the public site, Velocity API, and moderation web workspace use [[Website and Web API]].
+For Discord product behavior use [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform). For StaffBot deployment/recovery use [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations). For the public site, Velocity API, and moderation web workspace use [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API).
 
 ## Quick status
 
@@ -13,11 +13,11 @@ For Discord product behavior use [[Discord Moderation Platform]]. For StaffBot d
 | Discord punishment/reconciliation | **Implemented, not production-accepted** | Production cutover/authority acceptance is separate from implementation. |
 | Discord/Minecraft account linking | **Implemented** | Full DiscordSRV retirement/role-sync/console/chat migration is separate work. |
 | Provider-neutral managed-role API | **Implemented contract foundation** | Provider/consumer migration/parity is not complete merely because the contract exists. |
-| Discord console replacement | **In development** | Authenticated command bridge is not merged current behavior. |
-| Discord evidence/case/alert expansion | **In development** | Active draft work remains unmerged. |
-| Cross-platform Discord/Minecraft moderation expansion | **In development** | Current merged scopes must not be silently widened. |
+| Discord console bridge | **Implemented, configured scope** | Exact-channel/command/rank/duty gates; verify staging and retirement separately. |
+| Discord evidence/cases/alerts | **Implemented, V31 persistence** | Verify actual authorization, retention and deployment. Further report-delivery work remains separate. |
+| Cross-platform moderation and identity | **Implemented in defined scopes** | Private web Minecraft/Discord action paths and verified inheritance; wider combined flow and unlink reconciliation remain separate. |
 | Public Enthusia site + Velocity website API | **Implemented, not production-accepted as a complete service** | Deployment/security/provider/operational acceptance remains. |
-| Staging moderation web workspace | **Available for accepted staging read/simulation scope** | Intentionally no destructive/production authority. |
+| Private moderation web | **Production and staging implementations** | Production configured actions are distinct from staging simulation; verify actual deployment. |
 | Enthusia-owned provider contracts | **Partial/provider-dependent** | Some provider-side APIs/implementations/acceptance remain incomplete. |
 | LiteBans import/shadow/cutover | **Historical migration tooling/evidence** | LiteBans has been removed from the current network; retain the tooling and evidence for audit, rollback history, and legacy compatibility. |
 | Full topology/release acceptance | **Blocked/incomplete** | One exact candidate still needs coherent distributed/provider/client/load/recovery/cutover acceptance. |
@@ -30,7 +30,7 @@ Merged `main` has several Discord-related subsystems with different responsibili
 
 `staff-bot` is the standalone Java/JDA runtime that owns the privileged Discord Gateway, staff moderation/read UX, linked-staff actor resolution, Discord punishment execution/reconciliation where enabled, private moderation-read service, signed web-workspace launch issuance, and health/readiness.
 
-See [[Discord Moderation Platform]] and [[Staff Bot Runtime and Operations]].
+See [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform) and [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations).
 
 ### Legacy webhook delivery
 
@@ -42,7 +42,7 @@ The older Velocity webhook subsystem remains a separate outbound notification pa
 - Discord delivery failure does not roll back an already valid moderation commit;
 - at-least-once delivery can duplicate around a remote-success/local-crash window.
 
-See [[Discord Delivery]].
+See [Discord Delivery](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Delivery).
 
 ### Managed-role platform contract
 
@@ -64,7 +64,7 @@ Discord command visibility or a Discord role is not final moderation authority. 
 
 Destructive Discord enforcement is intentionally explicit/default-off in runtime configuration. Production authority should move only after the exact candidate’s Discord-specific staging/reconciliation/failure/cutover evidence is accepted.
 
-Current open work for console replacement, role-sync parity, broader evidence/case/alerts and cross-platform moderation is development-only until merged.
+Console bridging, Discord investigation state and managed-role SHADOW are now present in merged source. Full migration/retirement, broader combined actions, report delivery and exact live acceptance still have separate gates.
 
 ## Website and web boundaries
 
@@ -81,29 +81,29 @@ Primary paths:
 - [WebsiteApiRouter](https://github.com/wsg138/EnthusiaStaff/blob/main/velocity/src/main/java/net/enthusia/staff/velocity/WebsiteApiRouter.java)
 - [Website appeal workflow store](https://github.com/wsg138/EnthusiaStaff/blob/main/persistence/src/main/java/net/enthusia/staff/persistence/JdbcWebsiteAppealWorkflowStore.java)
 
-Current merged route list and privacy boundary: [[Website and Web API]].
+Current merged route list and privacy boundary: [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API).
 
 ### Public site component
 
 [`components/enthusia-site/`](https://github.com/wsg138/EnthusiaStaff/tree/main/components/enthusia-site) is the synchronized public static site/Cloudflare Pages Functions component. Server-side functions mediate approved API access; frontend/browser code must not become a direct privileged database client.
 
-### Staging moderation web
+### Private moderation web
 
-[`moderation-web/`](https://github.com/wsg138/EnthusiaStaff/tree/main/moderation-web) is a separate staging-only Cloudflare Worker/static-assets staff workspace.
+[`moderation-web/`](https://github.com/wsg138/EnthusiaStaff/tree/main/moderation-web) is a separate Cloudflare Worker/static-assets staff workspace with production and staging configurations.
 
-It uses short-lived signed launch tickets, one-time replay protection, secure browser sessions, CSRF material, signed/body-bound StaffBot reads, rate limits and allowlisted responses. Current merged behavior is read/simulation-oriented: it does not independently punish, delete Discord messages, mutate cases/notes/sanctions, enforce Minecraft, mutate LiteBans or take production authority.
+It uses short-lived signed launch tickets, one-time replay protection, secure browser sessions, CSRF material, signed/body-bound StaffBot reads, rate limits and allowlisted responses. Staging remains read/simulation-oriented. Production supports configured Minecraft and Discord punishment actions through the owning service; the browser is not an independent punishment writer and cannot grant itself authority.
 
-### StaffBot private read API
+### StaffBot private read/action API
 
-The moderation workspace obtains privileged data through StaffBot’s authenticated/replay-protected private read service rather than direct MariaDB access.
+The moderation workspace obtains privileged data through StaffBot’s authenticated/replay-protected private read/action service rather than direct MariaDB access.
 
 The browser/Cloudflare boundary never becomes moderation authority merely because it can render privileged data.
 
 ## Website appeal workflow
 
-Merged source includes V17 website appeal workflow persistence and exact-sanction appeal behavior. Current routes are documented in [[Website and Web API]].
+Merged source includes V17 website appeal workflow persistence and exact-sanction appeal behavior. Current routes are documented in [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API).
 
-Appeal acceptance must flow through central sanction authority and target the intended sanction. Draft work expanding edit/claim/reopen lifecycle is not merged current behavior.
+Appeal acceptance must flow through central sanction authority and target the intended sanction. The merged router also contains own-appeal, edit, reviewer claim/reopen and signed website account linking routes.
 
 ## Public/private data boundary
 
@@ -118,7 +118,7 @@ External projections should use explicit allowlists. Public/site/Discord outputs
 - credentials/signing material/private service topology;
 - internal recovery/quarantine/provider payloads.
 
-See [[Privacy and Data Handling]].
+See [Privacy and Data Handling](https://github.com/wsg138/EnthusiaStaff/wiki/Privacy-and-Data-Handling).
 
 ## Enthusia-owned provider boundaries
 
@@ -154,7 +154,7 @@ Automated/synthetic import evidence does not replace representative private Lite
 
 During the historical shadow procedure, LiteBans remained authoritative while EnthusiaStaff recorded comparisons. That material is retained as migration/rollback evidence; it is not a statement that LiteBans is still active on the current network.
 
-Operator pages: [[LiteBans Migration]] and [[Shadow Mode and Cutover]].
+Operator pages: [LiteBans Migration](https://github.com/wsg138/EnthusiaStaff/wiki/LiteBans-Migration) and [Shadow Mode and Cutover](https://github.com/wsg138/EnthusiaStaff/wiki/Shadow-Mode-and-Cutover).
 
 ## Cutover and rollback
 
@@ -201,17 +201,17 @@ Changing relevant source, migration, configuration, provider contract, signing/a
 
 ## Go deeper
 
-- [[Discord Moderation Platform]]
-- [[Staff Bot Runtime and Operations]]
-- [[Website and Web API]]
-- [[Discord Delivery]]
-- [[Integrations]]
-- [[LiteBans Migration]]
-- [[Shadow Mode and Cutover]]
-- [[Recovery and Troubleshooting]]
-- [[Protocol and Network Traffic]]
-- [[Privacy and Data Handling]]
-- [[Developer Code Guide]]
-- [[Code Review Guide]]
-- [[Build and Testing]]
-- [[Implementation Status]]
+- [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform)
+- [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations)
+- [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API)
+- [Discord Delivery](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Delivery)
+- [Integrations](https://github.com/wsg138/EnthusiaStaff/wiki/Integrations)
+- [LiteBans Migration](https://github.com/wsg138/EnthusiaStaff/wiki/LiteBans-Migration)
+- [Shadow Mode and Cutover](https://github.com/wsg138/EnthusiaStaff/wiki/Shadow-Mode-and-Cutover)
+- [Recovery and Troubleshooting](https://github.com/wsg138/EnthusiaStaff/wiki/Recovery-and-Troubleshooting)
+- [Protocol and Network Traffic](https://github.com/wsg138/EnthusiaStaff/wiki/Protocol-and-Network-Traffic)
+- [Privacy and Data Handling](https://github.com/wsg138/EnthusiaStaff/wiki/Privacy-and-Data-Handling)
+- [Developer Code Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Code-Guide)
+- [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide)
+- [Build and Testing](https://github.com/wsg138/EnthusiaStaff/wiki/Build-and-Testing)
+- [Implementation Status](https://github.com/wsg138/EnthusiaStaff/wiki/Implementation-Status)

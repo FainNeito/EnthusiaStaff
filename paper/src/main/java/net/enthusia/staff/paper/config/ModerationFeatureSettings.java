@@ -28,7 +28,7 @@ public record ModerationFeatureSettings(
                 true,
                 ZoneId.of("UTC"),
                 SanctionActionLimits.defaults(),
-                false,
+                true,
                 true
         );
     }

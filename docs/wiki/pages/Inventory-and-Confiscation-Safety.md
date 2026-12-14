@@ -1,16 +1,16 @@
 # Inventory and Confiscation Safety
 
-Inventory viewing, editing, confiscation and restoration can cause item loss or duplication when used incorrectly. This page explains staff procedure. For current implementation status, safety design and direct source-file links, use [[Staff Tools, Investigations, and Player-State Safety]].
+Inventory viewing, editing, confiscation and restoration can cause item loss or duplication when used incorrectly. This page explains staff procedure. For current implementation status, safety design and direct source-file links, use [Staff Tools, Investigations, and Player State Safety](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Tools%2C-Investigations%2C-and-Player-State-Safety).
 
 > **Current implementation boundary:** Inventory/Ender viewing and ordinary editing use durable revision/checksum journals, exact dirty-slot live writes, bounded snapshots, queued offline patches and login recovery guards. Representative multi-backend, Java/Bedrock and large/private-data staging remains separate validation work. Item confiscation/restoration is a separate package and must not be inferred from ordinary inventory editing.
 
 ## Quick navigation
 
-- Staff mode and freeze: [[Staff Mode, Vanish, and Freeze|Staff-Mode-Vanish-and-Freeze]]
-- Incident response: [[Incident Playbooks]]
-- Recovery procedure: [[Recovery and Troubleshooting]]
-- Feature status and source files: [[Staff Tools, Investigations, and Player-State Safety]]
-- Technical trace: [[Developer Code Guide]]
+- Staff mode and freeze: [Staff Mode, Vanish, and Freeze](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Mode-Vanish-and-Freeze)
+- Incident response: [Incident Playbooks](https://github.com/wsg138/EnthusiaStaff/wiki/Incident-Playbooks)
+- Recovery procedure: [Recovery and Troubleshooting](https://github.com/wsg138/EnthusiaStaff/wiki/Recovery-and-Troubleshooting)
+- Feature status and source files: [Staff Tools, Investigations, and Player State Safety](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Tools%2C-Investigations%2C-and-Player-State-Safety)
+- Technical trace: [Developer Code Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Code-Guide)
 
 ## Choose the correct workflow
 
@@ -43,7 +43,7 @@ Do not browse inventories out of curiosity or use staff-observed information for
 
 Helpers receive read-only inventory/Ender access for legitimate investigations. A Mod or above with `enthusiastaff.inventory.edit` is required for ordinary edits.
 
-Do not work around a rank limit by moving items through another container, account or command. See [[Roles and Permissions|Rank-Authority]].
+Do not work around a rank limit by moving items through another container, account or command. See [Roles and Permissions](https://github.com/wsg138/EnthusiaStaff/wiki/Rank-Authority).
 
 ## Online viewing and editing
 
@@ -135,14 +135,10 @@ Automated unit and MariaDB/Testcontainers evidence can prove codec bounds, journ
 
 ## Related pages
 
-- [[Staff Handbook]]
-- [[Helper Guide]]
-- [[Staff Quick Start|Moderator-Quick-Start]]
-- [[Staff Mode, Vanish, and Freeze|Staff-Mode-Vanish-and-Freeze]]
-- [[Incident Playbooks]]
-- [[Recovery and Troubleshooting]]
-- [[Staff Tools, Investigations, and Player-State Safety]]
-
-## Owner fork inspection access
-
-Inventory and inspector views require explicit staff identity plus their respective view permission. A donor granted a view permission alone cannot open them. Opening, rendering, and inventory clicks recheck access; existing edit authority checks remain in place. Wildcard and group inheritance configuration needs a separate server permission review.
+- [Staff Handbook](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Handbook)
+- [Helper Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Helper-Guide)
+- [Staff Quick Start](https://github.com/wsg138/EnthusiaStaff/wiki/Moderator-Quick-Start)
+- [Staff Mode, Vanish, and Freeze](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Mode-Vanish-and-Freeze)
+- [Incident Playbooks](https://github.com/wsg138/EnthusiaStaff/wiki/Incident-Playbooks)
+- [Recovery and Troubleshooting](https://github.com/wsg138/EnthusiaStaff/wiki/Recovery-and-Troubleshooting)
+- [Staff Tools, Investigations, and Player State Safety](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Tools%2C-Investigations%2C-and-Player-State-Safety)

@@ -3,6 +3,7 @@ package net.enthusia.staff.paper.staff;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import net.enthusia.staff.domain.auth.StaffRank;
 import net.enthusia.staff.paper.auth.PaperStaffRankResolver;
 import net.enthusia.staff.paper.presentation.StaffMessageStyle;
@@ -20,6 +21,12 @@ import org.bukkit.event.player.PlayerCommandPreprocessEvent;
  * are the deliberate exception: their permanent duty context also bypasses this defense-in-depth
  * command gate.</p>
  *
+ * <p>One permission-based exception exists by owner request: a staff member holding
+ * {@code enthusiastaff.punish.offduty} may use {@code /punish} without an active Staff Mode
+ * session. The exemption covers the {@code /punish} label only; the typed sanction labels
+ * ({@code /ban}, {@code /mute}, ...) and every other gated command still require active duty.
+ * The punishment pipeline's own rank authorization and audit logging are unchanged.</p>
+ *
  * <p>This is defense-in-depth alongside the LuckPerms {@code staff-duty} context
  * (LuckPermsStaffDutyContext): it applies even when the permission backend is not
  * context-configured. Non-staff players are never affected; their normal permission checks run
@@ -34,6 +41,12 @@ public final class StaffDutyCommandGate implements Listener {
             "alts", "alt", "client", "freeze", "unfreeze",
             "case", "fakebase", "cheattester", "stafftools", "follow", "staffwho");
 
+    /** The one command that may be exempted from the duty gate by permission. */
+    private static final String PUNISH_COMMAND = "punish";
+
+    /** Permission that lets a staff member use /punish without an active Staff Mode session. */
+    static final String PUNISH_OFF_DUTY_PERMISSION = "enthusiastaff.punish.offduty";
+
     /** Commands that always work off duty: going on/off duty, vanish, and staff chat. */
     private static final String DUTY_COMMAND = "staff";
     private static final String VANISH_COMMAND = "vanish";
@@ -41,9 +54,11 @@ public final class StaffDutyCommandGate implements Listener {
     private static final String ESTAFF_COMMAND = "estaff";
 
     private final StaffModeManager staffMode;
+    private final BooleanSupplier punishRequiresStaffMode;
 
-    public StaffDutyCommandGate(StaffModeManager staffMode) {
+    public StaffDutyCommandGate(StaffModeManager staffMode, BooleanSupplier punishRequiresStaffMode) {
         this.staffMode = Objects.requireNonNull(staffMode, "staffMode");
+        this.punishRequiresStaffMode = Objects.requireNonNull(punishRequiresStaffMode, "punishRequiresStaffMode");
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -58,7 +73,7 @@ public final class StaffDutyCommandGate implements Listener {
         if (isAlwaysAllowed(name)) {
             return; // going on/off duty, vanish, and staff chat work off duty
         }
-        if (requiresOnDuty(name, message, player)) {
+        if (requiresOnDuty(name, message, player, rank)) {
             deny(event, player);
             // The rejected command never reaches the ordinary uncancelled-command
             // listener. Record its known root only; never retain arguments.
@@ -78,13 +93,25 @@ public final class StaffDutyCommandGate implements Listener {
         return DUTY_COMMAND.equals(name) || VANISH_COMMAND.equals(name) || STAFF_CHAT_COMMAND.equals(name);
     }
 
-    private boolean requiresOnDuty(String name, String message, Player player) {
+    private boolean requiresOnDuty(String name, String message, Player player, StaffRank rank) {
         if (ESTAFF_COMMAND.equals(name)) {
             return isReloadSubcommand(message)
                     && !staffMode.authorityActiveOrUnrestricted(player.getUniqueId());
         }
         return ON_DUTY_COMMANDS.contains(name)
-                && !staffMode.authorityActiveOrUnrestricted(player.getUniqueId());
+                && !staffMode.authorityActiveOrUnrestricted(player.getUniqueId())
+                && !punishAllowedOffDuty(name, rank, punishRequiresStaffMode, player::hasPermission);
+    }
+
+    static boolean punishAllowedOffDuty(String name, StaffRank rank, BooleanSupplier requiresStaffMode,
+            java.util.function.Predicate<String> permissions) {
+        return PUNISH_COMMAND.equals(name)
+                && (rank == StaffRank.HELPER || !requiresStaffMode.getAsBoolean() || punishExemptOffDuty(name, permissions));
+    }
+
+    /** Only the /punish label is exempt, and only for holders of the dedicated permission. */
+    static boolean punishExemptOffDuty(String name, java.util.function.Predicate<String> permissions) {
+        return PUNISH_COMMAND.equals(name) && permissions.test(PUNISH_OFF_DUTY_PERMISSION);
     }
 
     private static void deny(PlayerCommandPreprocessEvent event, Player player) {

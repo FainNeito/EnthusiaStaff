@@ -390,7 +390,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
                     + (applied.replayed() ? " (idempotent replay)" : "") + '.');
         } else {
             ReportStateChangeResult.Rejected rejected = (ReportStateChangeResult.Rejected) result;
-            send(sender, rejected.code() + ": " + rejected.message());
+            send(sender, rejected.message());
         }
     }
 
