@@ -32,6 +32,12 @@ final class StaffModeRecoveryGate {
         }
     }
 
+    Object beginRetryAttempt(UUID playerId) {
+        synchronized (attemptLock) {
+            return retryable(playerId) ? beginAttempt(playerId) : null;
+        }
+    }
+
     Object attempt(UUID playerId) {
         synchronized (attemptLock) {
             return attempts.get(playerId);

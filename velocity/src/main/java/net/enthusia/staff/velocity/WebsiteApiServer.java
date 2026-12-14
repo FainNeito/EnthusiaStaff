@@ -9,6 +9,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import net.enthusia.staff.domain.website.WebsiteModerationException;
@@ -73,13 +74,11 @@ final class WebsiteApiServer implements AutoCloseable {
         } catch (WebsiteApiException exception) {
             sendError(exchange, exception.status(), exception.code(), exception.getMessage(), requestId);
         } catch (WebsiteModerationException exception) {
-            sendError(
-                    exchange,
-                    moderationStatus(exception),
-                    exception.code(),
-                    exception.getMessage(),
-                    requestId
-            );
+            Map<String, Object> error = new LinkedHashMap<>();
+            error.put("code", exception.code());
+            error.put("message", exception.getMessage());
+            exception.nextAppealAt().ifPresent(next -> error.put("nextAppealAt", next.toString()));
+            send(exchange, moderationStatus(exception), Map.of("error", error, "requestId", requestId), requestId);
         } catch (RuntimeException exception) {
             errors.report("Website API request " + requestId + " failed", exception);
             sendUnavailable(exchange, requestId);

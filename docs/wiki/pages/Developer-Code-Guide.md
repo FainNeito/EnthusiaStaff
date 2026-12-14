@@ -1,8 +1,8 @@
 # Developer Code Guide
 
-This is the detailed source map for EnthusiaStaff. Use [[Developer Guide Index]] when you only need an entry point, and [[Code Review Guide]] when you need cross-cutting review invariants.
+This is the detailed source map for EnthusiaStaff. Use [Developer Guide Index](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Guide-Index) when you only need an entry point, and [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide) when you need cross-cutting review invariants.
 
-> **Evidence boundary:** a source path proves only that code exists. Use [[Implementation Status]] and [[Build and Testing]] before making staging/production claims.
+> **Evidence boundary:** a source path proves only that code exists. Use [Implementation Status](https://github.com/wsg138/EnthusiaStaff/wiki/Implementation-Status) and [Build and Testing](https://github.com/wsg138/EnthusiaStaff/wiki/Build-and-Testing) before making staging/production claims.
 
 ## Repository map
 
@@ -79,18 +79,21 @@ Start with:
 - [`persistence/src/main/java/net/enthusia/staff/persistence/`](https://github.com/wsg138/EnthusiaStaff/tree/main/persistence/src/main/java/net/enthusia/staff/persistence)
 - [`db/migration/`](https://github.com/wsg138/EnthusiaStaff/tree/main/persistence/src/main/resources/db/migration)
 
-Current migration ceiling is **V20**:
+Current migration ceiling is **V31** (with gaps in numbering):
 
 - V17 — website appeal workflow;
 - V18 — Cheat Tester session journal;
 - V19 — Discord moderation persistence/reconciliation;
-- V20 — Discord/Minecraft account linking.
+- V20 — Discord/Minecraft account linking;
+- V21, V24–V27 — vanish game mode, investigation flags, custom-duration drafts, vanish preference and Staff preferences;
+- V28–V30 — Policy v2 persistence, remedy and full-overturn foundations;
+- V31 — Discord investigation state.
 
 When changing durable behavior, trace: domain port → JDBC implementation → transaction boundary → table/constraint/index/migration → integration tests → restart/recovery path.
 
 ## Discord / StaffBot source map
 
-Use [[Discord Moderation Platform]] for product semantics and [[Staff Bot Runtime and Operations]] for runtime/deployment. The main code paths are below.
+Use [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform) for product semantics and [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations) for runtime/deployment. The main code paths are below.
 
 ### Staff moderation/read UX
 
@@ -151,7 +154,7 @@ A consumer should not import JDA or StaffBot persistence types. Desired membersh
 
 ## Website / API source map
 
-Use [[Website and Web API]] for the trust model and current route list.
+Use [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API) for the trust model and current route list.
 
 ### Velocity authoritative API
 
@@ -213,7 +216,7 @@ For a normal punishment mutation trace:
 
 Exact sanction reduce/end/revoke/overturn paths must operate on the intended sanction ID and preserve unrelated sanctions.
 
-Feature hub: [[Moderation, Punishments, and Reports]].
+Feature hub: [Moderation, Punishments, and Reports](https://github.com/wsg138/EnthusiaStaff/wiki/Moderation%2C-Punishments%2C-and-Reports).
 
 ## Reports and evidence
 
@@ -238,7 +241,7 @@ Important current areas:
 - inventory/Ender/confiscation journals and restoration;
 - Cheat Tester runtime and V18 recovery journal.
 
-Use [[Staff Tools, Investigations, and Player-State Safety]], [[Vanish Internals]], [[Inventory and Confiscation Safety]], and [[Cheat Tester]] rather than duplicating those internals here.
+Use [Staff Tools, Investigations, and Player State Safety](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Tools%2C-Investigations%2C-and-Player-State-Safety), [Vanish Internals](https://github.com/wsg138/EnthusiaStaff/wiki/Vanish-Internals), [Inventory and Confiscation Safety](https://github.com/wsg138/EnthusiaStaff/wiki/Inventory-and-Confiscation-Safety), and [Cheat Tester](https://github.com/wsg138/EnthusiaStaff/wiki/Cheat-Tester) rather than duplicating those internals here.
 
 ## Paper–Velocity protocol
 
@@ -251,7 +254,7 @@ Primary transport classes:
 - persistence inbox/outbox stores;
 - Paper/Velocity runtime workers.
 
-Deep dive: [[Protocol and Network Traffic]].
+Deep dive: [Protocol and Network Traffic](https://github.com/wsg138/EnthusiaStaff/wiki/Protocol-and-Network-Traffic).
 
 ## Provider integrations
 
@@ -287,15 +290,25 @@ Ask:
 
 ## Current development boundaries
 
-Open work may currently exist for DiscordSRV console replacement, managed-role parity, expanded Discord evidence/case/alerts, cross-platform moderation and expanded website appeal lifecycle. Those branches are useful review context but are **not** current source-of-truth behavior until merged.
+Console, Discord investigation, managed-role shadow, website appeal lifecycle and private browser actions now have merged paths. Current open work includes broader guided punishment, report delivery, unlink/relink and cross-platform integration. Inspect current main and open diffs separately; never treat draft code as current runtime.
 
 ## See also
 
-- [[Developer Guide Index]]
-- [[Architecture]]
-- [[Code Review Guide]]
-- [[Discord Moderation Platform]]
-- [[Staff Bot Runtime and Operations]]
-- [[Website and Web API]]
-- [[Build and Testing]]
-- [[Implementation Status]]
+- [Developer Guide Index](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Guide-Index)
+- [Architecture](https://github.com/wsg138/EnthusiaStaff/wiki/Architecture)
+- [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide)
+- [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform)
+- [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations)
+- [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API)
+- [Build and Testing](https://github.com/wsg138/EnthusiaStaff/wiki/Build-and-Testing)
+- [Implementation Status](https://github.com/wsg138/EnthusiaStaff/wiki/Implementation-Status)
+
+## Newer source paths
+
+| Feature | Start here |
+| --- | --- |
+| AI moderation review | [Paper aireview package](https://github.com/wsg138/EnthusiaStaff/tree/main/paper/src/main/java/net/enthusia/staff/paper/aireview), [AI Moderation Review](https://github.com/wsg138/EnthusiaStaff/wiki/AI-Moderation-Review) |
+| Discord investigation / console / chat / role sync | [StaffBot source](https://github.com/wsg138/EnthusiaStaff/tree/main/staff-bot/src/main/java/net/enthusia/staff/discordbot), [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform) |
+| Website account and appeal lifecycle | [Velocity WebsiteApiRouter](https://github.com/wsg138/EnthusiaStaff/blob/main/velocity/src/main/java/net/enthusia/staff/velocity/WebsiteApiRouter.java), [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API) |
+| Policy v2 shadow | [Policy v2 publication and shadow](https://github.com/wsg138/EnthusiaStaff/blob/main/docs/policy-v2-publication-shadow.md), V28–V30 persistence; distinct from authoritative Policy v1 |
+| Investigation flags | [Investigation tools](https://github.com/wsg138/EnthusiaStaff/blob/main/docs/investigation-tools.md), V24; inspect actual merged code/config for current wiring |

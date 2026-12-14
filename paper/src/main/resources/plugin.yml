@@ -167,6 +167,9 @@ commands:
     description: Remove this Minecraft account's current Discord link after confirmation
     usage: /unlink CONFIRM
 permissions:
+  enthusiastaff.punish.offduty:
+    description: Use /punish without an active Staff Mode session (grant deliberately, e.g. Mod and above)
+    default: false
   rosechat.channel.staff:
     description: Access the private RoseChat staff channel
     default: false

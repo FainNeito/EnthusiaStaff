@@ -1,22 +1,22 @@
 # Commands and Permissions
 
-This is the administrator/developer command reference across the current Minecraft and StaffBot surfaces. Staff procedure belongs in [[Staff Handbook]], [[Punishment System]], [[Reports and Evidence]], [[Discord Moderation Platform]], and the focused feature guides.
+This is the administrator/developer command reference across the current Minecraft and StaffBot surfaces. Staff procedure belongs in [Staff Handbook](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Handbook), [Punishment System](https://github.com/wsg138/EnthusiaStaff/wiki/Punishment-System), [Reports and Evidence](https://github.com/wsg138/EnthusiaStaff/wiki/Reports-and-Evidence), [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform), and the focused feature guides.
 
 Permission nodes and Discord command visibility are early gates. Important mutations are reauthorized in the owning application service against current actor, target, scope, duty/authority state and external preconditions.
 
-> **Registered does not mean production-authorized.** Check [[Implementation Status]] before enabling or training staff on a workflow.
+> **Registered does not mean production-authorized.** Check [Implementation Status](https://github.com/wsg138/EnthusiaStaff/wiki/Implementation-Status) before enabling or training staff on a workflow.
 
 ## Find the owning feature
 
 | Command area | Start here |
 | --- | --- |
-| Status, reload, database, protocol and runtime health | [[Core Platform and Infrastructure]] |
-| Punishments, requests, history, reports and evidence | [[Moderation, Punishments, and Reports]] |
-| Staff mode, vanish, freeze, inventory, alts and tools | [[Staff Tools, Investigations, and Player-State Safety]] |
-| Minecraft/Discord linking and StaffBot moderation | [[Discord Moderation Platform]] |
-| StaffBot build/config/recovery | [[Staff Bot Runtime and Operations]] |
-| Website/public API/appeals | [[Website and Web API]] |
-| Providers, migration and cutover | [[Integrations, Migration, and Release Readiness]] |
+| Status, reload, database, protocol and runtime health | [Core Platform and Infrastructure](https://github.com/wsg138/EnthusiaStaff/wiki/Core-Platform-and-Infrastructure) |
+| Punishments, requests, history, reports and evidence | [Moderation, Punishments, and Reports](https://github.com/wsg138/EnthusiaStaff/wiki/Moderation%2C-Punishments%2C-and-Reports) |
+| Staff mode, vanish, freeze, inventory, alts and tools | [Staff Tools, Investigations, and Player State Safety](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Tools%2C-Investigations%2C-and-Player-State-Safety) |
+| Minecraft/Discord linking and StaffBot moderation | [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform) |
+| StaffBot build/config/recovery | [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations) |
+| Website/public API/appeals | [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API) |
+| Providers, migration and cutover | [Integrations, Migration, and Release Readiness](https://github.com/wsg138/EnthusiaStaff/wiki/Integrations%2C-Migration%2C-and-Release-Readiness) |
 
 # Minecraft commands
 
@@ -84,7 +84,7 @@ Linking safety rules:
 - one Discord identity may have multiple current Minecraft identities, while a Minecraft identity has one current Discord owner;
 - public output must not reveal another player's link/history.
 
-Do not manually edit link rows to recover a normal user flow. See [[Discord Moderation Platform]].
+Do not manually edit link rows to recover a normal user flow. See [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform).
 
 ## Staff-state and investigation tools
 
@@ -171,7 +171,7 @@ The runtime:
 6. records/reconciles durable Discord effect state;
 7. reports the actual verified/terminal outcome.
 
-Destructive Discord enforcement is explicitly configuration-gated and defaults off. See [[Discord Moderation Platform]] and [[Staff Bot Runtime and Operations]].
+Destructive Discord enforcement is explicitly configuration-gated and defaults off. See [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform) and [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations).
 
 # Authority and permission model
 
@@ -199,7 +199,7 @@ enthusiastaff-duty=active
 
 Paper uses the local authoritative session; Velocity requires a durable ACTIVE session owned by the player's current backend. This represents current on-duty Staff Mode state. It is not a replacement for permanent identity and it is not used as a universal Discord/website authority flag.
 
-See [[Rank Authority]].
+See [Rank Authority](https://github.com/wsg138/EnthusiaStaff/wiki/Rank-Authority).
 
 ## Important Paper permission groups
 
@@ -314,27 +314,18 @@ StaffBot uses its own health/readiness surface. Website/moderation-web use their
 
 - [`paper/src/main/resources/plugin.yml`](https://github.com/wsg138/EnthusiaStaff/blob/main/paper/src/main/resources/plugin.yml)
 - [`JdaStaffModerationListener.java`](https://github.com/wsg138/EnthusiaStaff/blob/main/staff-bot/src/main/java/net/enthusia/staff/discordbot/JdaStaffModerationListener.java)
-- [[Discord Moderation Platform]]
-- [[Staff Bot Runtime and Operations]]
-- [[Rank Authority]]
-- [[Implementation Status]]
+- [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform)
+- [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations)
+- [Rank Authority](https://github.com/wsg138/EnthusiaStaff/wiki/Rank-Authority)
+- [Implementation Status](https://github.com/wsg138/EnthusiaStaff/wiki/Implementation-Status)
 
 ## Related pages
 
-- [[Staff Handbook]]
-- [[Punishment System]]
-- [[Reports and Evidence]]
-- [[Staff Mode, Vanish, and Freeze|Staff-Mode-Vanish-and-Freeze]]
-- [[Discord Moderation Platform]]
-- [[Website and Web API]]
-- [[Rank Authority]]
-- [[Developer Code Guide]]
-## Player identity display
-
-Known players are shown by name in alt reviews, report text and menus, case and
-history views, freeze status, and punishment menus. Commands accepting a player
-already accept known names; `/punish confirm <player>` also accepts names.
-Unknown identities and ambiguous historical-name matches retain UUIDs for exact
-selection. Case, report, sanction, request, evidence, and operation IDs identify
-separate records and remain available where required to select the correct record.
-Stored identities and authorization continue to use UUIDs.
+- [Staff Handbook](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Handbook)
+- [Punishment System](https://github.com/wsg138/EnthusiaStaff/wiki/Punishment-System)
+- [Reports and Evidence](https://github.com/wsg138/EnthusiaStaff/wiki/Reports-and-Evidence)
+- [Staff Mode, Vanish, and Freeze](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Mode-Vanish-and-Freeze)
+- [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform)
+- [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API)
+- [Rank Authority](https://github.com/wsg138/EnthusiaStaff/wiki/Rank-Authority)
+- [Developer Code Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Code-Guide)

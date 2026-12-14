@@ -33,9 +33,15 @@ final class ExactSanctionEventWriter {
     ) throws SQLException, JsonProcessingException {
         Map<String, Object> payload = eventPayload(request, row, mutation);
         String encodedPayload = json.writeValueAsString(payload);
+        // The Discord copy additionally names the punished player; audit, event
+        // and network payloads keep their existing shape.
+        Map<String, Object> discordPayload = new java.util.LinkedHashMap<>(payload);
+        JdbcPunishmentDiscordIdentity.appendVerifiedCurrentIdentity(
+                connection, row.subjectId(), discordPayload);
+        String encodedDiscordPayload = json.writeValueAsString(discordPayload);
         insertSanctionEvent(connection, request, row, mutation, now, encodedPayload);
         insertAudit(connection, request, row, now, encodedPayload);
-        insertOutboxes(connection, request, now, encodedPayload);
+        insertOutboxes(connection, request, now, encodedPayload, encodedDiscordPayload);
     }
 
     private static void insertSanctionEvent(
@@ -106,7 +112,8 @@ final class ExactSanctionEventWriter {
             Connection connection,
             ExactSanctionChangeRequest request,
             Instant now,
-            String encodedPayload
+            String encodedPayload,
+            String encodedDiscordPayload
     ) throws SQLException {
         try (PreparedStatement network = connection.prepareStatement("""
                 INSERT INTO network_outbox(
@@ -130,7 +137,7 @@ final class ExactSanctionEventWriter {
 
             discord.setBytes(1, UuidBytes.toBytes(UUID.randomUUID()));
             discord.setString(2, request.idempotencyKey().value() + ":discord");
-            discord.setString(3, encodedPayload);
+            discord.setString(3, encodedDiscordPayload);
             discord.setTimestamp(4, Timestamp.from(now));
             discord.setTimestamp(5, Timestamp.from(now));
             discord.executeUpdate();

@@ -240,12 +240,15 @@ public final class StaffModeWorldInteractionListener implements Listener {
                 && material != Material.SCULK_SHRIEKER) {
             return;
         }
-        Entity source = event.getEntity();
-        if ((source instanceof Player player && onDuty(player))
-                || (source instanceof Projectile projectile
-                        && projectile.getShooter() instanceof Player shooter && onDuty(shooter))) {
+        if (isDutyVibrationSource(event.getEntity())) {
             event.setCancelled(true);
         }
+    }
+
+    private boolean isDutyVibrationSource(Entity source) {
+        return (source instanceof Player player && onDuty(player))
+                || (source instanceof Projectile projectile
+                        && projectile.getShooter() instanceof Player shooter && onDuty(shooter));
     }
 
     // Successful block interactions and permitted HELPER container views belong at

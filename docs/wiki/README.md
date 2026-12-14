@@ -74,7 +74,7 @@ Prefer these meaningful states and an explicit remaining-work sentence over inve
 ## Editing rules
 
 - Preserve stable page filenames when practical.
-- Use `[[Page Name]]` or `[[Label|Page-Filename]]` for internal Wiki navigation.
+- Use standard Markdown links with the full live Wiki URL for internal navigation, including in tables; for example, `[Staff Handbook](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Handbook)`. Avoid double-bracket Wiki syntax because it can render as plain text in Markdown tables.
 - Put staff-facing procedure before implementation detail.
 - Link source-controlled technical documents to current repository paths.
 - Never include secrets, raw network addresses, private-message evidence, real case/punishment data, credentials or private server information.

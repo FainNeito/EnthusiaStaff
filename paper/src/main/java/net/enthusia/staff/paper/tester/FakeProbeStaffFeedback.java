@@ -43,9 +43,12 @@ final class FakeProbeStaffFeedback {
     }
 
     private static void drawBox(Player viewer, FakeProbeBounds b) {
-        for (int x : new int[]{b.minX(), b.maxX()}) {
-            for (int y : new int[]{b.minY(), b.maxY()}) {
-                for (int z : new int[]{b.minZ(), b.maxZ()}) {
+        int[] xFaces = {b.minX(), b.maxX()};
+        int[] yFaces = {b.minY(), b.maxY()};
+        int[] zFaces = {b.minZ(), b.maxZ()};
+        for (int x : xFaces) {
+            for (int y : yFaces) {
+                for (int z : zFaces) {
                     dot(viewer, x, y, z);
                 }
                 for (int z = b.minZ() + 1; z < b.maxZ(); z++) {

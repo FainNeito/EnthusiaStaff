@@ -88,8 +88,10 @@ public final class StaffModeManager implements Listener {
     private final StaffModeRecoveryGate recoveryGate = new StaffModeRecoveryGate(transitions);
     private final java.util.Set<UUID> profileApplications = ConcurrentHashMap.newKeySet();
     private final java.util.Set<UUID> snapshotRestorations = ConcurrentHashMap.newKeySet();
-    private final java.util.Set<UUID> pendingRankChecks = ConcurrentHashMap.newKeySet();
-    private final java.util.Set<UUID> scheduledRecoveryRetries = ConcurrentHashMap.newKeySet();
+    private final java.util.concurrent.ConcurrentMap<UUID, Object> pendingRankChecks =
+            new ConcurrentHashMap<>();
+    private final StaffRecoveryRetryRegistry scheduledRecoveryRetries = new StaffRecoveryRetryRegistry();
+    private final java.util.Set<UUID> storageNotReadyNotices = ConcurrentHashMap.newKeySet();
     private final StaffModeHandoffIntentRegistry handoffResumes;
     private final StaffModeSourceHandoffRegistry sourceHandoffs = new StaffModeSourceHandoffRegistry();
     private final StaffModeActivationCoordinator activation;
@@ -275,6 +277,28 @@ public final class StaffModeManager implements Listener {
     }
 
     /**
+     * Logs a successfully committed vanish state transition without requiring
+     * an online player callback. Runs from VanishManager's persistence worker;
+     * actor identity was captured on the player owner thread before dispatch.
+     */
+    public void logCommittedVisibilityTransition(
+            UUID playerId, String playerName, StaffRank rank, boolean vanished
+    ) {
+        net.enthusia.staff.paper.audit.StaffActionLogger logger = actionLogger;
+        if (logger == null) {
+            return;
+        }
+        try {
+            logger.recordStaffAction(playerId, playerName, rank, vanished,
+                    authorityActive(playerId),
+                    vanished ? "vanish-enabled" : "vanish-disabled",
+                    "durable-visibility-transition");
+        } catch (RuntimeException exception) {
+            plugin.getLogger().log(Level.WARNING, "Committed vanish transition audit failed", exception);
+        }
+    }
+
+    /**
      * Writes one staff-action audit line for an allowed on-duty world/inventory interaction
      * (Mod logged-not-blocked, Developer/Admin/Founder unrestricted-but-logged). Never throws.
      */
@@ -363,24 +387,36 @@ public final class StaffModeManager implements Listener {
         }
         plugin.getServer().getGlobalRegionScheduler().runAtFixedRate(plugin, task -> {
             for (UUID playerId : active.keySet()) {
-                if (!pendingRankChecks.add(playerId)) {
+                Object ticket = beginRankCheck(playerId);
+                if (ticket == null) {
                     continue;
                 }
-                onEntity(
-                        playerId,
-                        player -> {
-                            try {
-                                reconcileActiveRank(player);
-                            } finally {
-                                pendingRankChecks.remove(playerId);
-                            }
-                        },
-                        () -> pendingRankChecks.remove(playerId)
-                );
+                try {
+                    StaffRankReconciliationOwnerDispatcher.forward(
+                            playerId, ticket, pendingRankChecks, this::onEntity, this::reconcileActiveRank
+                    );
+                } catch (RuntimeException failure) {
+                    // One retiring player's scheduler must not terminate the periodic
+                    // rank/permission revocation sweep for all other online staff.
+                    plugin.getLogger().log(Level.WARNING,
+                            "Staff rank owner check could not be scheduled for " + playerId, failure);
+                }
             }
         }, 20L, 20L);
     }
 
+    /**
+     * Reserve one unique reconciliation ticket only when there is no in-flight
+     * check for this UUID. The compare-and-insert still handles concurrent
+     * quit/rejoin/retirement; the fast precheck avoids repeated allocations.
+     */
+    private Object beginRankCheck(UUID playerId) {
+        if (pendingRankChecks.containsKey(playerId)) {
+            return null;
+        }
+        Object ticket = new Object();
+        return pendingRankChecks.putIfAbsent(playerId, ticket) == null ? ticket : null;
+    }
     public void enter(Player player, StaffRank rank) {
         java.util.Objects.requireNonNull(rank, "rank");
         if (!rank.canUseStaffMode()) {
@@ -405,6 +441,8 @@ public final class StaffModeManager implements Listener {
         }
         StaffStateCodec.Captured captured;
         try {
+            // Never let a leaked staff flag be captured as the player's normal
+            // state; the exit restore would then reapply it forever.
             repairLegacyInvulnerability(player);
             captured = codec.capture(player, serverId);
         } catch (RuntimeException exception) {
@@ -514,6 +552,8 @@ public final class StaffModeManager implements Listener {
                         "Staff Mode could not resume because your explicit staff rank is unavailable."
                 )));
             }
+            // Rank loss cannot authorize a fresh entry, but it must not skip durable
+            // recovery of an existing detached or closing session.
             // PREPARE is only a fast-path hint. The source detach may still be committing,
             // so use durable recovery/rebind instead of a one-shot new Staff entry.
             // Rank loss still needs durable recovery to retire an eligible detached lease.
@@ -534,71 +574,80 @@ public final class StaffModeManager implements Listener {
     }
 
     public void recover(UUID playerId, StaffRank rankSnapshot) {
-        Object recoveryAttempt = recoveryGate.beginAttempt(playerId);
+        recover(playerId, rankSnapshot, recoveryGate.beginAttempt(playerId));
+    }
+
+    private void recover(UUID playerId, StaffRank rankSnapshot, Object recoveryAttempt) {
         if (recoveryAttempt == null) {
             return;
         }
-        if (!submit(() -> {
-            StaffSessionStore loaded = store.get();
-            if (loaded == null) {
-                recoveryGate.retry(playerId, recoveryAttempt);
-                message(
-                        playerId,
-                        "Staff session storage is not ready; interaction remains blocked until startup recovery retries."
-                );
-                return;
-            }
-            try {
-                StaffSessionSnapshot session = loaded.active(playerId).orElse(null);
-                if (session == null) {
-                    finishInactiveRecovery(playerId, rankSnapshot, recoveryAttempt);
-                    return;
-                }
-                if (StaffSessionOwnership.detached(session.serverId())) {
-                    recoverDetachedSession(playerId, session, loaded, recoveryAttempt);
-                    return;
-                }
-                if (!session.serverId().equalsIgnoreCase(serverId)) {
-                    // A backend switch can race the source's quit/detach write. Do not turn
-                    // that normal race into RECOVERY_REQUIRED or block the destination.
-                    if (recoveryGate.retry(playerId, recoveryAttempt)) {
-                        scheduleRecoveryRetry(playerId);
-                    }
-                    return;
-                }
-                pendingLocalSessions.put(playerId, session);
-                if (staleFromPriorRuntime(session)) {
-                    recoverPriorRuntimeSession(playerId, session, loaded);
-                    return;
-                }
-                if (session.state() == StaffSessionState.EXITING
-                        || session.state() == StaffSessionState.RECOVERY_REQUIRED) {
-                    StaffSessionSnapshot restoring = session.state() == StaffSessionState.RECOVERY_REQUIRED
-                            ? loaded.beginExit(playerId, clock.instant()).orElseThrow(() ->
-                                    new IllegalStateException("recovery-required staff session disappeared during exit"))
-                            : session;
-                    restoreAndVerify(playerId, restoring, loaded);
-                    return;
-                }
-                if (StaffModeRankReconciliationPolicy.decide(null, rankSnapshot)
-                        == StaffModeRankReconciliationPolicy.Action.EXIT_SESSION) {
-                    StaffSessionSnapshot exiting = loaded.beginExit(playerId, clock.instant()).orElseThrow(() ->
-                            new IllegalStateException("active staff session disappeared during rank-removal exit"));
-                    message(playerId, STAFF_MODE_RANK_REQUIRED_MESSAGE);
-                    restoreAndVerify(playerId, exiting, loaded, "rank-removed");
-                    return;
-                }
-                rememberToolInventoryPreference(playerId);
-                onRecoveryEntity(playerId, recoveryAttempt, current -> finishActiveRecovery(playerId, session, loaded, current));
-            } catch (RuntimeException exception) {
-                recoveryGate.retry(playerId, recoveryAttempt);
-                plugin.getLogger().log(Level.SEVERE, "Staff session recovery failed", exception);
-                message(playerId, "Your staff session could not be recovered automatically; contact an administrator.");
-            }
-        })) {
+        if (!submit(() -> recoverFromStorage(playerId, rankSnapshot, recoveryAttempt))) {
             recoveryGate.retry(playerId, recoveryAttempt);
             message(playerId, "The bounded work queue is full; staff session recovery did not start.");
         }
+    }
+
+    private void recoverFromStorage(UUID playerId, StaffRank rankSnapshot, Object recoveryAttempt) {
+        StaffSessionStore loaded = store.get();
+        if (loaded == null) {
+            retryWhenStorageAvailable(playerId, recoveryAttempt);
+            return;
+        }
+        storageNotReadyNotices.remove(playerId);
+        try {
+            StaffSessionSnapshot session = loaded.active(playerId).orElse(null);
+            if (session == null) {
+                finishInactiveRecovery(playerId, rankSnapshot, recoveryAttempt);
+            } else if (StaffSessionOwnership.detached(session.serverId())) {
+                recoverDetachedSession(playerId, session, loaded, recoveryAttempt);
+            } else if (session.serverId().equalsIgnoreCase(serverId)) {
+                recoverLocalSession(playerId, rankSnapshot, recoveryAttempt, loaded, session);
+            } else if (recoveryGate.retry(playerId, recoveryAttempt)) {
+                // A backend switch can race the source detach. Keep retrying without mutating its session.
+                scheduleRecoveryRetry(playerId);
+            }
+        } catch (RuntimeException exception) {
+            recoveryGate.retry(playerId, recoveryAttempt);
+            plugin.getLogger().log(Level.SEVERE, "Staff session recovery failed", exception);
+            message(playerId, "Your staff session could not be recovered automatically; contact an administrator.");
+        }
+    }
+
+    private void retryWhenStorageAvailable(UUID playerId, Object recoveryAttempt) {
+        if (recoveryGate.retry(playerId, recoveryAttempt)) {
+            if (storageNotReadyNotices.add(playerId)) {
+                message(playerId, "Staff session storage is not ready; recovery will keep retrying while you stay online.");
+            }
+            scheduleRecoveryRetry(playerId);
+        }
+    }
+
+    private void recoverLocalSession(UUID playerId, StaffRank rankSnapshot, Object recoveryAttempt,
+                                     StaffSessionStore loaded, StaffSessionSnapshot session) {
+        pendingLocalSessions.put(playerId, session);
+        if (staleFromPriorRuntime(session)) {
+            recoverPriorRuntimeSession(playerId, session, loaded);
+            return;
+        }
+        if (session.state() == StaffSessionState.EXITING
+                || session.state() == StaffSessionState.RECOVERY_REQUIRED) {
+            StaffSessionSnapshot restoring = session.state() == StaffSessionState.RECOVERY_REQUIRED
+                    ? loaded.beginExit(playerId, clock.instant()).orElseThrow(() ->
+                            new IllegalStateException("recovery-required staff session disappeared during exit"))
+                    : session;
+            restoreAndVerify(playerId, restoring, loaded);
+            return;
+        }
+        if (StaffModeRankReconciliationPolicy.decide(null, rankSnapshot)
+                == StaffModeRankReconciliationPolicy.Action.EXIT_SESSION) {
+            StaffSessionSnapshot exiting = loaded.beginExit(playerId, clock.instant()).orElseThrow(() ->
+                    new IllegalStateException("active staff session disappeared during rank-removal exit"));
+            message(playerId, STAFF_MODE_RANK_REQUIRED_MESSAGE);
+            restoreAndVerify(playerId, exiting, loaded, "rank-removed");
+            return;
+        }
+        rememberToolInventoryPreference(playerId);
+        onRecoveryEntity(playerId, recoveryAttempt, current -> finishActiveRecovery(playerId, session, loaded, current));
     }
 
     private void finishInactiveRecovery(UUID playerId, StaffRank rankSnapshot, Object recoveryAttempt) {
@@ -639,8 +688,8 @@ public final class StaffModeManager implements Listener {
         if (localState && (closedSession == null || !ownsClosingSession(playerId, closedSession))) {
             return false;
         }
-        repairLegacyInvulnerability(player);
         removeStaffTools(player);
+        repairLegacyInvulnerability(player);
         if (closedSession != null) {
             removeCompletedRuntimeState(playerId);
             completedExit.set(true);
@@ -839,16 +888,14 @@ public final class StaffModeManager implements Listener {
     }
 
     private void scheduleRecoveryRetry(UUID playerId) {
-        if (!scheduledRecoveryRetries.add(playerId)) {
-            return;
-        }
-        plugin.getServer().getGlobalRegionScheduler().runDelayed(plugin, ignored -> {
-            scheduledRecoveryRetries.remove(playerId);
-            Player player = plugin.getServer().getPlayer(playerId);
-            if (player != null) {
-                recover(player);
-            }
-        }, 20L);
+        scheduledRecoveryRetries.begin(playerId).ifPresent(ticket ->
+                plugin.getServer().getGlobalRegionScheduler().runDelayed(plugin, ignored -> {
+                    if (scheduledRecoveryRetries.consume(playerId, ticket)) {
+                        onEntity(playerId, player -> recover(playerId,
+                                PaperStaffRankResolver.resolve(player::hasPermission).orElse(null),
+                                recoveryGate.beginRetryAttempt(playerId)));
+                    }
+                }, 20L));
     }
 
     private boolean staleFromPriorRuntime(StaffSessionSnapshot session) {
@@ -1206,7 +1253,8 @@ public final class StaffModeManager implements Listener {
         profileApplications.remove(playerId);
         snapshotRestorations.remove(playerId);
         pendingRankChecks.remove(playerId);
-        scheduledRecoveryRetries.remove(playerId);
+        scheduledRecoveryRetries.clear(playerId);
+        storageNotReadyNotices.remove(playerId);
         handoffGaps.remove(playerId);
         unrestrictedIdentities.remove(playerId);
         toolInventoryPreferences.remove(playerId);
@@ -2000,22 +2048,20 @@ public final class StaffModeManager implements Listener {
     private void finishVerifiedExitOnEntity(UUID playerId, StaffSessionSnapshot session, Player player,
                                             Object restorationAttempt) {
         try {
-            AtomicBoolean repaired = new AtomicBoolean();
             boolean completed = recoveryGate.complete(playerId, restorationAttempt, () -> {
                 if (!ownsClosingSession(playerId, session.sessionId())) {
                     return false;
                 }
-                // Restore and verify the original bytes before repairing a contaminated legacy snapshot.
-                repaired.set(repairLegacyInvulnerability(player));
+                // Original bytes and checksum were restored and durably verified first.
+                // The durable snapshot stays unchanged. Repair only an identifiable legacy profile.
+                repairLegacyInvulnerability(player);
                 removeStaffTools(player);
                 removeCompletedRuntimeState(playerId);
                 return true;
             });
             if (completed) {
                 notifyRuntimeExit(playerId);
-                safeMessage(playerId, repaired.get()
-                        ? "Staff mode exited; your saved state was restored and leaked protection was cleared."
-                        : "Staff mode exited; your exact saved state was restored and verified.");
+                safeMessage(playerId, "Staff mode exited; your exact saved state was restored and verified.");
             }
         } catch (RuntimeException exception) {
             recoveryGate.retry(playerId, restorationAttempt);
@@ -2051,7 +2097,7 @@ public final class StaffModeManager implements Listener {
 
     private void removeCompletedRuntimeState(UUID playerId) {
         removeRuntimeState(playerId);
-        scheduledRecoveryRetries.remove(playerId);
+        scheduledRecoveryRetries.clear(playerId);
         handoffGaps.remove(playerId);
     }
 
@@ -2101,16 +2147,12 @@ public final class StaffModeManager implements Listener {
             }
             // Collision and pickup can reset during reconnect even when Paper retains invulnerability.
             boolean oldProfile = !player.isCollidable() && !player.getCanPickupItems();
-            StaffRank rank = PaperStaffRankResolver.resolve(player::hasPermission).orElse(null);
-            boolean protectedRank = rank != null && !permitsCombatAction(false, rank);
-            if (!oldProfile && !protectedRank && !isStaffTool(player.getItemOnCursor())
-                    && Arrays.stream(player.getInventory().getContents()).noneMatch(this::isStaffTool)) {
+            if (!oldProfile && !hasLegacyStaffProtectionContext(player)) {
                 return false;
             }
             player.setInvulnerable(false);
             if (oldProfile) {
-                player.setCollidable(true);
-                player.setCanPickupItems(true);
+                clearLegacyMovementFlags(player);
             }
             plugin.getLogger().warning("Cleared leaked Staff Mode invulnerability for " + player.getUniqueId());
             logStaffAction(player, "staff-state-leak-repaired", "legacy invulnerability cleared");
@@ -2119,6 +2161,23 @@ public final class StaffModeManager implements Listener {
             // An unavailable stored flag must never retain the surrounding recovery fence.
             plugin.getLogger().log(Level.FINE, "Could not repair legacy Staff Mode protection", exception);
             return false;
+        }
+    }
+
+    private boolean hasLegacyStaffProtectionContext(Player player) {
+        StaffRank rank = PaperStaffRankResolver.resolve(player::hasPermission).orElse(null);
+        return (rank != null && !permitsCombatAction(false, rank))
+                || isStaffTool(player.getItemOnCursor())
+                || Arrays.stream(player.getInventory().getContents()).anyMatch(this::isStaffTool);
+    }
+
+    private static void clearLegacyMovementFlags(Player player) {
+        player.setCollidable(true);
+        player.setCanPickupItems(true);
+        GameMode mode = player.getGameMode();
+        if (player.getAllowFlight() && (mode == GameMode.SURVIVAL || mode == GameMode.ADVENTURE)) {
+            player.setFlying(false);
+            player.setAllowFlight(false);
         }
     }
 
@@ -2134,6 +2193,7 @@ public final class StaffModeManager implements Listener {
         String toolSession = UUID.randomUUID().toString();
         toolSessions.put(playerId, toolSession);
         try {
+            clearStaffToolCursor(player);
             player.closeInventory();
             player.getInventory().clear();
             player.getActivePotionEffects().forEach(effect -> player.removePotionEffect(effect.getType()));
@@ -2259,6 +2319,7 @@ public final class StaffModeManager implements Listener {
         UUID playerId = player.getUniqueId();
         toolInventoryPreferences.put(playerId, enabled);
         if (authorityActive(playerId)) {
+            clearStaffToolCursor(player);
             player.closeInventory();
             player.getInventory().clear();
             if (enabled) {
@@ -2392,7 +2453,17 @@ public final class StaffModeManager implements Listener {
                 && item.getItemMeta().getPersistentDataContainer().has(staffToolKey, PersistentDataType.STRING);
     }
 
+    private void clearStaffToolCursor(Player player) {
+        // Inventory close, mode exit and tool-layout refresh must never deposit a
+        // tagged session tool left on the cursor into a restored or foreign inventory.
+        // Ordinary items on the cursor remain untouched.
+        if (isStaffTool(player.getItemOnCursor())) {
+            player.setItemOnCursor(null);
+        }
+    }
+
     private void removeStaffTools(Player player) {
+        clearStaffToolCursor(player);
         ItemStack[] contents = player.getInventory().getContents();
         for (int index = 0; index < contents.length; index++) {
             if (isStaffTool(contents[index])) {

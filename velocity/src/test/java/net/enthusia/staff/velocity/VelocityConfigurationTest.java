@@ -165,6 +165,24 @@ final class VelocityConfigurationTest {
     }
 
     @Test
+    void legacyAppealCodeDisplayStaysOffWithoutExplicitOptIn(
+            @TempDir Path directory
+    ) throws IOException {
+        Properties properties = copiedDefaults(directory);
+        assertFalse(VelocityConfiguration.load(directory).legacyAppealCodeDisplayEnabled());
+        properties.remove("appeals.legacy-code-display.enabled");
+        store(directory, properties);
+        assertFalse(VelocityConfiguration.load(directory).legacyAppealCodeDisplayEnabled(),
+                "existing installations have no new property and must keep the code hidden");
+        properties.setProperty("appeals.legacy-code-display.enabled", "true");
+        store(directory, properties);
+        assertTrue(VelocityConfiguration.load(directory).legacyAppealCodeDisplayEnabled());
+        properties.setProperty("appeals.legacy-code-display.enabled", "sometimes");
+        store(directory, properties);
+        assertThrows(IllegalArgumentException.class, () -> VelocityConfiguration.load(directory));
+    }
+
+    @Test
     void optionalValuesUseSafeDefaults(@TempDir Path directory) throws IOException {
         Properties properties = copiedDefaults(directory);
         properties.remove(TLS_KEY_STORE);

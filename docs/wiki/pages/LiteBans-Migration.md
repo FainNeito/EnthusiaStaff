@@ -98,4 +98,4 @@ syntax must be taken from the deployed build and verified help output; do not
 copy an old command list into a production runbook without checking command
 ownership and current implementation.
 
-Continue with [[Shadow Mode and Cutover]].
+Continue with [Shadow Mode and Cutover](https://github.com/wsg138/EnthusiaStaff/wiki/Shadow-Mode-and-Cutover).

@@ -113,5 +113,5 @@ Exact frozen-head public wrapper run `31241441649` / check `93063005569` dispatc
 ## 27. Remaining package work
 None. ES-V02 remains separately deferred and must not be relabeled as ES-P11 completion evidence. Issue #43 remains deferred; no production/cutover authority changed.
 
-Canonical implementation evidence: `reports/ES-P11-FAKE-BASE-IMPLEMENTATION.md`.
+Canonical implementation evidence: `docs/history/archive/early-implementation-reports/ES-P11-FAKE-BASE-IMPLEMENTATION.md`.
 Canonical handoff: `ai-agents/reports/package-handoffs/2026-08-07-es-p11-fake-bases.md`.

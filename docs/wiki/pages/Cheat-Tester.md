@@ -2,7 +2,7 @@
 
 Cheat Tester is a merged, evidence-only staff tool for short bounded anti-cheat probes. It does **not** issue punishments, change moderation authority, or automatically decide that a player is cheating.
 
-For overall staff-tool status and source navigation, use [[Staff Tools, Investigations, and Player-State Safety]]. For review rules, use [[Code Review Guide]].
+For overall staff-tool status and source navigation, use [Staff Tools, Investigations, and Player State Safety](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Tools%2C-Investigations%2C-and-Player-State-Safety). For review rules, use [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide).
 
 ## Quick controls
 
@@ -148,17 +148,13 @@ Reviewers should follow the mutation from durable intent to scheduler-owned side
 
 Automated unit/MariaDB tests can prove deterministic policy, schema and recovery transitions they actually exercise. They do not by themselves prove real Paper/Folia ownership, ProtocolLib compatibility, Java/Bedrock presentation, multi-backend disconnect behavior, or private staging acceptance.
 
-Representative distributed Java/Bedrock/runtime acceptance remains a separate evidence layer. See [[Build and Testing]].
+Representative distributed Java/Bedrock/runtime acceptance remains a separate evidence layer. See [Build and Testing](https://github.com/wsg138/EnthusiaStaff/wiki/Build-and-Testing).
 
 ## Go deeper
 
-- [[Staff Mode, Vanish, and Freeze|Staff-Mode-Vanish-and-Freeze]] — staff-mode hotbar and procedure.
-- [[Staff Tools, Investigations, and Player-State Safety]] — status and source ownership.
-- [[Inventory and Confiscation Safety]] — overlapping player-state recovery concerns.
-- [[Recovery and Troubleshooting]] — what to do if cleanup/restoration is uncertain.
-- [[Code Review Guide]] — scheduler, persistence, privacy and validation review.
-- [[Build and Testing]] — evidence classes and staging boundaries.
-
-## Owner fork totem safety
-
-The totem probe moves an occupied offhand into an empty storage slot before testing. A full inventory refuses the probe before changing items. The recovery snapshot still restores the original layout. Evidence capture or checkpoint errors do not prevent restoration from being scheduled, and the durable recovery journal remains authoritative.
+- [Staff Mode, Vanish, and Freeze](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Mode-Vanish-and-Freeze) — staff-mode hotbar and procedure.
+- [Staff Tools, Investigations, and Player State Safety](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Tools%2C-Investigations%2C-and-Player-State-Safety) — status and source ownership.
+- [Inventory and Confiscation Safety](https://github.com/wsg138/EnthusiaStaff/wiki/Inventory-and-Confiscation-Safety) — overlapping player-state recovery concerns.
+- [Recovery and Troubleshooting](https://github.com/wsg138/EnthusiaStaff/wiki/Recovery-and-Troubleshooting) — what to do if cleanup/restoration is uncertain.
+- [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide) — scheduler, persistence, privacy and validation review.
+- [Build and Testing](https://github.com/wsg138/EnthusiaStaff/wiki/Build-and-Testing) — evidence classes and staging boundaries.
