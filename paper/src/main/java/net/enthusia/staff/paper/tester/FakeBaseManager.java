@@ -20,6 +20,7 @@ import net.enthusia.staff.domain.ports.FakeBaseAuditStore;
 import net.enthusia.staff.domain.tester.FakeBaseAuditAction;
 import net.enthusia.staff.domain.tester.FakeBaseAuditEvent;
 import net.enthusia.staff.paper.staff.StaffModeManager;
+import net.enthusia.staff.paper.tester.FakeBaseSite.Status;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
@@ -49,6 +50,7 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
     static final double MAX_DISTANCE = 48.0D;
     static final int MAX_ACTIVE_GLOBAL = 8;
     static final int MAX_ACTIVE_PER_STAFF = 2;
+    private static final int CHUNK_SEND_RETRIES = 5;
 
     private final JavaPlugin plugin;
     private final Clock clock;
@@ -95,19 +97,19 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
             message(staffId, Component.text("Your previous schematic is still loading.", NamedTextColor.YELLOW));
             return;
         }
-        if (!audits.submit(() -> loadSchematic(staff, target, name))) {
+        FakeBaseSite site = FakeBaseSite.capture(staff);
+        if (!audits.submit(() -> loadSchematic(staffId, staff, target, name, site))) {
             loadingSchematics.remove(staffId);
             message(staffId, Component.text("Schematic loading is unavailable.", NamedTextColor.RED));
         }
     }
 
-    private void loadSchematic(Player originalStaff, Player target, String name) {
-        UUID staffId = originalStaff.getUniqueId();
+    private void loadSchematic(UUID staffId, Player originalStaff, Player target, String name, FakeBaseSite site) {
         try {
             FakeBaseTemplate template = schematics.load(name);
             onEntity(staffId, staff -> {
                 if (staff == originalStaff) {
-                    createLoadedSchematic(staff, target, template);
+                    createLoadedSchematic(staff, target, template, site);
                 }
             });
         } catch (IllegalArgumentException exception) {
@@ -120,8 +122,8 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
         }
     }
 
-    private void createLoadedSchematic(Player staff, Player target, FakeBaseTemplate template) {
-        if (!authorized(staff)) {
+    private void createLoadedSchematic(Player staff, Player target, FakeBaseTemplate template, FakeBaseSite site) {
+        if (!validCreateTarget(staff, target)) {
             return;
         }
         try {
@@ -131,20 +133,25 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
                     "The schematic contains a block state this server doesn't support.", NamedTextColor.RED)));
             return;
         }
-        create(staff, target, template);
+        scheduleCreate(staff, target, template, site);
     }
 
     void create(Player staff, Player target, FakeBaseTemplate template) {
         if (!validCreateTarget(staff, target)) {
             return;
         }
+        // Only ore probes search for a buried vein near the target.
+        scheduleCreate(staff, target, template, template.ore() == null ? FakeBaseSite.capture(staff) : null);
+    }
+
+    private void scheduleCreate(Player staff, Player target, FakeBaseTemplate template, FakeBaseSite site) {
         UUID staffId = staff.getUniqueId();
         if (!creationAvailable(staff, target.getUniqueId())) {
             return;
         }
         boolean scheduled = target.getScheduler().execute(
                 plugin,
-                () -> prepareCreate(staffId, target, template),
+                () -> prepareCreate(staffId, target, template, site),
                 () -> message(staffId, Component.text("Target retired before fake-base preparation.")),
                 1L
         );
@@ -154,7 +161,7 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
     }
 
     private boolean validCreateTarget(Player staff, Player target) {
-        return authorized(staff) && target != null && target.isOnline()
+        return authorized(staff) && target != null
                 && !staff.getUniqueId().equals(target.getUniqueId());
     }
 
@@ -180,13 +187,21 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
 
     void extend(Player staff, Player target) {
         FakeBaseOperation operation = controllable(staff, target);
-        if (operation == null) {
+        if (operation == null || !readyForControl(staff, operation)) {
             return;
         }
         UUID staffId = staff.getUniqueId();
         String targetName = target.getName();
         auditThen(operation, staffId, FakeBaseAuditAction.EXTENDED, "ACCEPTED", "STAFF_EXTEND", () ->
                 onEntity(staffId, currentStaff -> commitExtend(currentStaff, operation, targetName)));
+    }
+
+    private static boolean readyForControl(Player staff, FakeBaseOperation operation) {
+        if (operation.displayed()) {
+            return true;
+        }
+        staff.sendMessage(StaffMessageStyle.warning("That probe has not been shown yet."));
+        return false;
     }
 
     private void commitExtend(Player staff, FakeBaseOperation operation, String targetName) {
@@ -203,7 +218,7 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
 
     void teleport(Player staff, Player target) {
         FakeBaseOperation operation = controllable(staff, target);
-        if (operation == null) {
+        if (operation == null || !readyForControl(staff, operation)) {
             return;
         }
         if (operation.template.ore() != null) {
@@ -233,49 +248,76 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
                 .filter(FakeBaseOperation::open)
                 .filter(operation -> includeAll || operation.staffId.equals(staff.getUniqueId()))
                 .map(operation -> operation.targetName + " | " + operation.template.label()
-                        + " | " + operation.remainingSeconds(now) + "s remaining")
+                        + " | " + (operation.displayed() ? operation.remainingSeconds(now) + "s remaining" : "preparing"))
                 .sorted()
                 .toList();
     }
 
-    private void prepareCreate(UUID staffId, Player target, FakeBaseTemplate template) {
-        if (closed.get() || !target.isOnline() || !staffMode.authorityActiveOrUnrestricted(staffId)) {
+    private void prepareCreate(UUID staffId, Player target, FakeBaseTemplate template, FakeBaseSite site) {
+        if (closed.get() || !staffMode.authorityActiveOrUnrestricted(staffId)) {
             return;
         }
+        if (!target.isOnline()) {
+            message(staffId, Component.text("The player left before preparation. Nothing shown.", NamedTextColor.RED));
+            return;
+        }
+        if (template.ore() != null) {
+            prepareOre(staffId, target, template);
+            return;
+        }
+        Status status = site.check(target, template);
+        if (status != Status.READY && !status.retryable(CHUNK_SEND_RETRIES)) {
+            rejectPlacement(staffId, target.getUniqueId(), status);
+            return;
+        }
+        registerCreate(staffId, target, template, site);
+    }
+
+    private void prepareOre(UUID staffId, Player target, FakeBaseTemplate template) {
         World world = target.getWorld();
-        var placement = planner.find(
-                target.getLocation().getBlockX(), target.getLocation().getBlockY(), target.getLocation().getBlockZ(),
-                new FakeBaseWorldBlockView(world), template
-        );
+        Location position = target.getLocation();
+        var placement = planner.find(position.getBlockX(), position.getBlockY(), position.getBlockZ(),
+                new FakeBaseWorldBlockView(world), template);
         if (placement.isEmpty()) {
-            rejectNoSafePlacement(staffId, target.getUniqueId());
+            rejectPlacement(staffId, target.getUniqueId(), Status.NO_BURIED_VEIN);
             return;
         }
+        registerCreate(staffId, target, template, new FakeBaseSite(world.getUID(), placement.orElseThrow()));
+    }
+
+    private void registerCreate(UUID staffId, Player target, FakeBaseTemplate template, FakeBaseSite site) {
         FakeBaseOperation operation = new FakeBaseOperation(
-                UUID.randomUUID(), staffId, target.getUniqueId(), world.getUID(), placement.orElseThrow(), clock.instant(), LIFETIME,
+                UUID.randomUUID(), staffId, target.getUniqueId(), site.worldId(), site.anchor(), clock.instant(), LIFETIME,
                 template, target.getName()
         );
         if (!register(operation)) {
             message(staffId, Component.text("Fake-base target or concurrency limit is already occupied.", NamedTextColor.RED));
             return;
         }
-        auditThen(operation, staffId, FakeBaseAuditAction.CREATED, "ACCEPTED", template.auditCreateReason(), () ->
-                onEntity(staffId, currentStaff -> continueCreate(currentStaff, operation)));
+        auditThen(operation, staffId, FakeBaseAuditAction.CREATED, "ACCEPTED", template.auditCreateReason(),
+                () -> resumeCreate(operation, CHUNK_SEND_RETRIES));
     }
 
-    private void rejectNoSafePlacement(UUID staffId, UUID targetId) {
+    private void rejectPlacement(UUID staffId, UUID targetId, Status status) {
         audits.recordBestEffort(audits.event(UUID.randomUUID(), staffId, targetId,
-                FakeBaseAuditAction.CREATE_REJECTED, "REJECTED", "NO_SAFE_PLACEMENT"));
-        message(staffId, Component.text(
-                "No loaded, conflict-free placement exists near that player.", NamedTextColor.RED));
+                FakeBaseAuditAction.CREATE_REJECTED, "REJECTED", status.name()));
+        message(staffId, Component.text(status.rejection(), NamedTextColor.RED));
     }
 
-    private void continueCreate(Player staff, FakeBaseOperation operation) {
+    private void resumeCreate(FakeBaseOperation operation, int retries) {
+        // The registered slot bounds the wait. Every attempt re-checks authority on the staff owner,
+        // then visibility and geometry on the target owner. Never load or generate a chunk.
+        handoff.execute(operation.staffId, staff -> continueCreate(staff, operation, retries),
+                () -> closeOperation(operation, operation.staffId, "CONTROLLER_UNAVAILABLE"));
+    }
+
+    private void continueCreate(Player staff, FakeBaseOperation operation, int retries) {
         if (!authorized(staff) || !current(operation)) {
             closeOperation(operation, operation.staffId, "CONTROLLER_UNAUTHORIZED");
             return;
         }
-        onEntity(operation.targetId, currentTarget -> activate(currentTarget, operation));
+        handoff.execute(operation.targetId, target -> activate(target, operation, retries),
+                () -> closeOperation(operation, operation.staffId, "TARGET_UNAVAILABLE"));
     }
 
     private boolean register(FakeBaseOperation operation) {
@@ -290,24 +332,28 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
         }
     }
 
-    private void activate(Player target, FakeBaseOperation operation) {
+    private void activate(Player target, FakeBaseOperation operation, int retries) {
         String unavailableReason = activationUnavailableReason(target, operation);
         if (unavailableReason != null) {
             closeOperation(operation, operation.staffId, unavailableReason);
             return;
         }
-        if (!targetStillInAnchorChunk(target, operation)) {
-            rejectBeforeRender(operation, "TARGET_MOVED_CHUNK",
-                    "Target changed region before rendering; fake base was cancelled safely.");
-            return;
-        }
-        Location position = target.getLocation();
-        if (!FakeBasePlacementPlanner.avoidsPlayer(operation.anchor, operation.template,
-                position.getBlockX(), position.getBlockY(), position.getBlockZ())
-                || !planner.safe(operation.anchor, new FakeBaseWorldBlockView(target.getWorld()), operation.template)) {
-            rejectBeforeRender(operation, "PLACEMENT_CHANGED",
-                    "Real blocks changed before rendering; fake base was cancelled safely.");
-            return;
+        if (operation.template.ore() != null) {
+            if (!oreStillSafe(target, operation)) {
+                rejectBeforeRender(operation, "ORE_PLACEMENT_CHANGED",
+                        "Nothing shown. The player left the chunk or the buried ore placement changed.");
+                return;
+            }
+        } else {
+            Status status = new FakeBaseSite(operation.worldId, operation.anchor).check(target, operation.template);
+            if (status.retryable(retries)) {
+                resumeCreate(operation, retries - 1);
+                return;
+            }
+            if (status != Status.READY) {
+                rejectBeforeRender(operation, status.name(), status.rejection());
+                return;
+            }
         }
         if (!renderTarget(target, operation) || !startLifecycle(target, operation) || !current(operation)) {
             return;
@@ -323,17 +369,23 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
         if (!current(operation)) {
             return "OPERATION_CLOSED";
         }
-        if (!target.isOnline() || !target.getWorld().getUID().equals(operation.worldId)
-                || !staffMode.authorityActiveOrUnrestricted(operation.staffId)) {
+        if (operation.expired(clock.instant())) {
+            return "TIMEOUT";
+        }
+        if (!target.isOnline() || !staffMode.authorityActiveOrUnrestricted(operation.staffId)) {
             return "TARGET_OR_CONTROLLER_UNAVAILABLE";
         }
         return null;
     }
 
-    private static boolean targetStillInAnchorChunk(Player target, FakeBaseOperation operation) {
-        Location targetLocation = target.getLocation();
-        return (targetLocation.getBlockX() >> 4) == operation.anchor.chunkX()
-                && (targetLocation.getBlockZ() >> 4) == operation.anchor.chunkZ();
+    private boolean oreStillSafe(Player target, FakeBaseOperation operation) {
+        Location position = target.getLocation();
+        return target.getWorld().getUID().equals(operation.worldId)
+                && (position.getBlockX() >> 4) == operation.anchor.chunkX()
+                && (position.getBlockZ() >> 4) == operation.anchor.chunkZ()
+                && FakeBasePlacementPlanner.avoidsPlayer(operation.anchor, operation.template,
+                        position.getBlockX(), position.getBlockY(), position.getBlockZ())
+                && planner.safe(operation.anchor, new FakeBaseWorldBlockView(target.getWorld()), operation.template);
     }
 
     private boolean renderTarget(Player target, FakeBaseOperation operation) {
@@ -536,7 +588,7 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
     }
 
     private boolean canStartViewerTeleport(Player staff, FakeBaseOperation operation) {
-        return current(operation) && canControl(staff, operation);
+        return operation.displayed() && current(operation) && canControl(staff, operation);
     }
 
     private void completeViewerTeleport(Player staff, FakeBaseOperation operation, Boolean moved, Throwable failure) {
