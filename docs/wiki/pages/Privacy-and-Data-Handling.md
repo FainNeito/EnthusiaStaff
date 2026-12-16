@@ -91,7 +91,7 @@ Do not send through webhooks:
 - secrets/private appeal media;
 - arbitrary internal recovery/provider payloads.
 
-See [[Discord Delivery]].
+See [Discord Delivery](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Delivery).
 
 ## StaffBot privacy
 
@@ -108,7 +108,7 @@ Review every panel/command/component for:
 
 Discord roles alone do not authorize sensitive reads.
 
-See [[Discord Moderation Platform]].
+See [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform).
 
 ## Public site / Velocity API
 
@@ -128,7 +128,7 @@ The public API/browser must not receive:
 
 Authenticated appeal/reviewer APIs may expose more information to the appropriate actor, but each route still needs an explicit field boundary.
 
-See [[Website and Web API]].
+See [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API).
 
 ## Staging moderation web workspace
 
@@ -206,9 +206,17 @@ Curiosity is not a valid staff purpose.
 
 ## See also
 
-- [[Discord Moderation Platform]]
-- [[Staff Bot Runtime and Operations]]
-- [[Discord Delivery]]
-- [[Website and Web API]]
-- [[Code Review Guide]]
-- [[Recovery and Troubleshooting]]
+- [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform)
+- [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations)
+- [Discord Delivery](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Delivery)
+- [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API)
+- [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide)
+- [Recovery and Troubleshooting](https://github.com/wsg138/EnthusiaStaff/wiki/Recovery-and-Troubleshooting)
+
+## Current staff web, AI and notification boundaries
+
+Production private web actions and review queues require current linked staff identity, session/CSRF/authentication and action-specific authorization. Do not share launch links, browser session data or private investigation identifiers outside the authorized workflow. A production capability does not authorize raw database access.
+
+AI review context, corrections and event identifiers are restricted staff data. Do not assume every raw message or exact punishment explanation is retained; record only what the approved evidence surface actually provides. Do not send unrelated player context into a model or external service as a workaround. See [AI Moderation Review](https://github.com/wsg138/EnthusiaStaff/wiki/AI-Moderation-Review).
+
+Curated punishment notifications and player identity presentation must use the approved projection. A successful embed/DM is not proof of a completed sanction, and notification rendering must not expose private notes, report identity, linked-account investigations or exact private evidence.

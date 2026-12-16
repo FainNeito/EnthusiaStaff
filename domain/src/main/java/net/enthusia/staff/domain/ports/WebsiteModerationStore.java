@@ -5,7 +5,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.enthusia.staff.common.CaseId;
+import net.enthusia.staff.domain.moderation.DiscordUserId;
 import net.enthusia.staff.domain.website.AppealAcceptancePreparation;
+import net.enthusia.staff.domain.website.LinkedAppealScope;
 import net.enthusia.staff.domain.website.PublicPunishment;
 import net.enthusia.staff.domain.website.PublicPunishmentFilter;
 import net.enthusia.staff.domain.website.PublicPunishmentPage;
@@ -17,6 +19,7 @@ import net.enthusia.staff.domain.website.WebsiteAppealMutation;
 import net.enthusia.staff.domain.website.WebsiteAppealPage;
 import net.enthusia.staff.domain.website.WebsiteAppealSubmission;
 import net.enthusia.staff.domain.website.WebsiteAppealView;
+import net.enthusia.staff.domain.website.WebsiteLinkedPunishmentPage;
 import net.enthusia.staff.domain.website.WebsiteModerationException;
 
 public interface WebsiteModerationStore {
@@ -87,6 +90,29 @@ public interface WebsiteModerationStore {
             UUID punishmentId,
             String accountId,
             String username,
+            String reason,
+            String idempotencyKey,
+            Instant now
+    ) {
+        throw unavailableAppealWorkflow();
+    }
+
+    default WebsiteLinkedPunishmentPage linkedPunishments(
+            DiscordUserId discordUserId,
+            LinkedAppealScope scope,
+            Optional<UUID> minecraftUuid,
+            Optional<String> cursor,
+            int limit,
+            Instant now
+    ) {
+        throw unavailableAppealWorkflow();
+    }
+
+    default WebsiteAppealSubmission submitLinkedAppeal(
+            UUID punishmentId,
+            String accountId,
+            DiscordUserId discordUserId,
+            UUID minecraftUuid,
             String reason,
             String idempotencyKey,
             Instant now

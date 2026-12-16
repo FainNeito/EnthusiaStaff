@@ -6,16 +6,16 @@ one `hidePlayer` call covers every plugin, packet, command, and visual effect.
 
 ## Quick navigation
 
-- [[Main files|Vanish-Internals#main-files]]
-- [[State and startup|Vanish-Internals#state-and-startup]]
-- [[Toggle flow|Vanish-Internals#toggle-flow]]
-- [[Live rank reconciliation|Vanish-Internals#live-rank-reconciliation]]
-- [[Events handled directly|Vanish-Internals#events-handled-directly]]
-- [[Visibility decisions|Vanish-Internals#visibility-decisions]]
-- [[Packets and Paper visibility|Vanish-Internals#packets-and-paper-visibility]]
-- [[What is not currently intercepted|Vanish-Internals#what-is-not-currently-intercepted]]
-- [[Performance and threading|Vanish-Internals#performance-and-threading]]
-- [[Review and staging checklist|Vanish-Internals#review-and-staging-checklist]]
+- [Main files](https://github.com/wsg138/EnthusiaStaff/wiki/Vanish-Internals#main-files)
+- [State and startup](https://github.com/wsg138/EnthusiaStaff/wiki/Vanish-Internals#state-and-startup)
+- [Toggle flow](https://github.com/wsg138/EnthusiaStaff/wiki/Vanish-Internals#toggle-flow)
+- [Live rank reconciliation](https://github.com/wsg138/EnthusiaStaff/wiki/Vanish-Internals#live-rank-reconciliation)
+- [Events handled directly](https://github.com/wsg138/EnthusiaStaff/wiki/Vanish-Internals#events-handled-directly)
+- [Visibility decisions](https://github.com/wsg138/EnthusiaStaff/wiki/Vanish-Internals#visibility-decisions)
+- [Packets and Paper visibility](https://github.com/wsg138/EnthusiaStaff/wiki/Vanish-Internals#packets-and-paper-visibility)
+- [What is not currently intercepted](https://github.com/wsg138/EnthusiaStaff/wiki/Vanish-Internals#what-is-not-currently-intercepted)
+- [Performance and threading](https://github.com/wsg138/EnthusiaStaff/wiki/Vanish-Internals#performance-and-threading)
+- [Review and staging checklist](https://github.com/wsg138/EnthusiaStaff/wiki/Vanish-Internals#review-and-staging-checklist)
 
 ## Main files
 
@@ -353,7 +353,7 @@ Reviewers should verify:
 - performance with realistic player counts.
 
 Related staff instructions are in
-[[Staff Mode, Vanish, and Freeze|Staff-Mode-Vanish-and-Freeze]].
+[Staff Mode, Vanish, and Freeze](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Mode-Vanish-and-Freeze).
 
 ## Velocitab integration
 

@@ -11,9 +11,9 @@ class VanishDiscordPresenceWiringTest {
     void committedVisibleToHiddenChangePublishesOneDepartureOutsideTheViewerLoop() throws Exception {
         String source = Files.readString(Path.of(
                 "src/main/java/net/enthusia/staff/paper/visibility/VanishManager.java"));
-        assertTrue(source.contains("boolean announceDeparture = vanished && !visibility.isVanished(playerId);"));
+        assertTrue(source.contains("boolean announceDeparture = vanished && !previouslyVanished;"));
         String ownerCallback = source.substring(source.indexOf("private void finishSet("),
-                source.indexOf("private Set<UUID> presenceViewers("));
+                source.indexOf("private void publishPublicDeparture("));
         assertTrue(ownerCallback.contains("if (announceDeparture && visibility.isVanished(playerId))"));
         assertTrue(ownerCallback.contains("publishPublicDeparture(player);"));
     }

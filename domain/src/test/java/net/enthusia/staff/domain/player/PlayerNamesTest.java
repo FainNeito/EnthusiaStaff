@@ -53,9 +53,7 @@ class PlayerNamesTest {
             reads.incrementAndGet();
             return Optional.empty();
         }));
-        for (int i = 0; i < 600; i++) {
-            labels.apply(new UUID(1L, i));
-        }
+        java.util.stream.IntStream.range(0, 600).mapToObj(i -> new UUID(1L, i)).forEach(labels::apply);
         assertEquals(512, reads.get());
         PlayerNames failed = new PlayerNames(directory(input -> {
             throw new IllegalStateException("storage offline");
@@ -68,7 +66,7 @@ class PlayerNamesTest {
     }
 
     private static PlayerDirectory directory(java.util.function.Function<String, Optional<PlayerIdentity>> lookup) {
-        return (PlayerDirectory) Proxy.newProxyInstance(PlayerDirectory.class.getClassLoader(),
+        return (PlayerDirectory) Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(),
                 new Class<?>[]{PlayerDirectory.class}, (proxy, method, args) -> {
                     if (method.getName().equals("find")) {
                         return lookup.apply((String) args[0]);

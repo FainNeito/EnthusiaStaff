@@ -1,14 +1,14 @@
 # Configuration
 
-EnthusiaStaff has several runtime/configuration boundaries now: Paper, Velocity, the standalone StaffBot application, the public site component, and the staging moderation web workspace. Not every setting participates in one hot-reloadable tree.
+EnthusiaStaff has several runtime/configuration boundaries now: Paper, Velocity, the standalone StaffBot application, the public site component, and the production and staging moderation web workspaces. Not every setting participates in one hot-reloadable tree.
 
-- Core/runtime status: [[Implementation Status]]
-- Discord/StaffBot behavior: [[Discord Moderation Platform]] and [[Staff Bot Runtime and Operations]]
-- Website/web boundaries: [[Website and Web API]]
-- Commands/permissions: [[Commands and Permissions]]
-- Provider settings: [[Integrations]]
-- Report-specific configuration: [[Report Configuration]]
-- Validation/reload evidence: [[Build and Testing]]
+- Core/runtime status: [Implementation Status](https://github.com/wsg138/EnthusiaStaff/wiki/Implementation-Status)
+- Discord/StaffBot behavior: [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform) and [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations)
+- Website/web boundaries: [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API)
+- Commands/permissions: [Commands and Permissions](https://github.com/wsg138/EnthusiaStaff/wiki/Commands-and-Permissions)
+- Provider settings: [Integrations](https://github.com/wsg138/EnthusiaStaff/wiki/Integrations)
+- Report-specific configuration: [Report Configuration](https://github.com/wsg138/EnthusiaStaff/wiki/Report-Configuration)
+- Validation/reload evidence: [Build and Testing](https://github.com/wsg138/EnthusiaStaff/wiki/Build-and-Testing)
 
 ## Current configuration sources
 
@@ -22,7 +22,7 @@ EnthusiaStaff has several runtime/configuration boundaries now: Paper, Velocity,
 | [`VelocityConfiguration.java`](https://github.com/wsg138/EnthusiaStaff/blob/main/velocity/src/main/java/net/enthusia/staff/velocity/VelocityConfiguration.java) | proxy/network/legacy Discord delivery/website API and secret references |
 | [`StaffBotConfiguration.java`](https://github.com/wsg138/EnthusiaStaff/blob/main/staff-bot/src/main/java/net/enthusia/staff/discordbot/StaffBotConfiguration.java) | StaffBot environment, Discord identity, workers, health, moderation/read/punishment/private-service settings |
 | [`staff-bot/README.md`](https://github.com/wsg138/EnthusiaStaff/blob/main/staff-bot/README.md) | supported StaffBot startup/configuration/recovery contract |
-| [`moderation-web/`](https://github.com/wsg138/EnthusiaStaff/tree/main/moderation-web) | staging Cloudflare workspace config/build/deploy inputs |
+| [`moderation-web/`](https://github.com/wsg138/EnthusiaStaff/tree/main/moderation-web) | production/staging Cloudflare workspace config/build/deploy inputs |
 | [`components/enthusia-site/`](https://github.com/wsg138/EnthusiaStaff/tree/main/components/enthusia-site) | public site/Pages Functions component configuration |
 
 The complete target modular configuration tree from the long-term goals is still not implemented as one atomic all-file reload boundary.
@@ -43,22 +43,22 @@ StaffBot configuration covers, at a high level:
 
 Do not place real values for tokens, passwords, private origins, signing material, or production IDs in Wiki examples.
 
-### File-backed staging startup
+### File-backed startup
 
-The merged runtime supports the staging-only pair:
+The merged runtime supports the paired private files for staging and a separately validated production application:
 
 ```text
 --token-file=<secret-mounted token file>
 --moderation-config-file=<secret-mounted properties file>
 ```
 
-Both must be supplied together for that mode. Partial/mixed staging configuration must fail closed, and the file-backed staging path must not be used to bypass production identity/configuration safety.
+Both must be supplied together for that mode. Partial/mixed configuration must fail closed; production and staging application identity, guild and authority requirements remain distinct. See the [production startup runbook](https://github.com/wsg138/EnthusiaStaff/blob/main/staff-bot/PRODUCTION-FILE-STARTUP.md).
 
 ### Discord enforcement gate
 
 Destructive Discord enforcement is intentionally explicit and defaults disabled. Configuration must never make a routine restart/reload accidentally activate production moderation authority.
 
-See [[Staff Bot Runtime and Operations]].
+See [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations).
 
 ## Website/API configuration
 
@@ -66,10 +66,10 @@ The Velocity website API and Cloudflare/browser surfaces have different configur
 
 - Velocity owns authoritative API bind/authentication/route behavior.
 - The public site uses Cloudflare Pages Functions/server-side mediation.
-- The staging moderation workspace uses Cloudflare Worker/static assets plus signed launch/session/read configuration.
-- StaffBot owns the private read API and launch issuer used by that staging workspace.
+- The moderation workspace uses Cloudflare Worker/static assets plus signed launch/session/read/action configuration. Staging is simulation-only; production actions use separately enabled owning services.
+- StaffBot owns the private read/action API and launch issuer used by the workspace.
 
-Do not collapse these into one shared secret or one public endpoint. See [[Website and Web API]].
+Do not collapse these into one shared secret or one public endpoint. See [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API).
 
 ## Reason IDs, aliases and removed reasons
 
@@ -78,6 +78,8 @@ Reason IDs are durable identities, not display strings. Aliases map historical I
 Existing cases/sanctions are not rewritten when a reason is renamed/retired.
 
 ## Current history/report/staff-tool settings
+
+The merged source includes the [Policy v2 manifest](https://github.com/wsg138/EnthusiaStaff/blob/main/paper/src/main/resources/policy-v2.yml), disabled by default and separate from authoritative Policy v1. AI review, investigation flags, staff preferences and Discord chat/console/role reconciliation have their own configuration and activation gates.
 
 Current Paper configuration includes bounded history/exact-sanction presentation, mutation reason limits, report policy/GUI configuration, and Staff Mode/tool controls.
 
@@ -95,7 +97,7 @@ Keep real secrets out of Git, Wiki examples, issue/PR comments and ordinary logs
 - private service origins/topology details;
 - provider credentials.
 
-The raw Discord bot token must not be copied into browser/Cloudflare configuration. The current staging web bootstrap derives domain-separated signing material rather than publishing the token; dedicated independent production signing secrets remain the stronger long-term design.
+The raw Discord bot token must not be copied into browser/Cloudflare configuration. The documented web bootstrap derives domain-separated signing material rather than publishing the token; dedicated independent signing secrets remain the stronger long-term design.
 
 ## Reload model
 
@@ -149,12 +151,12 @@ Configuration/reload remains **partial** as a single platform-wide system. Sever
 
 ## Related pages
 
-- [[Core Platform and Infrastructure]]
-- [[Discord Moderation Platform]]
-- [[Staff Bot Runtime and Operations]]
-- [[Website and Web API]]
-- [[Report Configuration]]
-- [[Integrations]]
-- [[Code Review Guide]]
-- [[Build and Testing]]
-- [[Recovery and Troubleshooting]]
+- [Core Platform and Infrastructure](https://github.com/wsg138/EnthusiaStaff/wiki/Core-Platform-and-Infrastructure)
+- [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform)
+- [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations)
+- [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API)
+- [Report Configuration](https://github.com/wsg138/EnthusiaStaff/wiki/Report-Configuration)
+- [Integrations](https://github.com/wsg138/EnthusiaStaff/wiki/Integrations)
+- [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide)
+- [Build and Testing](https://github.com/wsg138/EnthusiaStaff/wiki/Build-and-Testing)
+- [Recovery and Troubleshooting](https://github.com/wsg138/EnthusiaStaff/wiki/Recovery-and-Troubleshooting)

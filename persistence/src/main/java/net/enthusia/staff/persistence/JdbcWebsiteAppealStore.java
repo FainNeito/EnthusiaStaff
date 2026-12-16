@@ -115,6 +115,14 @@ final class JdbcWebsiteAppealStore {
         if (rejection != null) {
             return rejection;
         }
+        // The code lookup locks the authoritative sanction. Recheck after acquiring it:
+        // V32 no longer gives the database a unique punishment key to catch this race.
+        List<AppealRow> concurrent = appeals.selectCandidates(
+                connection, appealId, punishmentId, idempotencyKey, true
+        );
+        if (!concurrent.isEmpty()) {
+            return existingResult(concurrent, appealId, punishmentId, caseId, accountToken, idempotencyKey);
+        }
         return insertPreparation(
                 connection,
                 appealId,

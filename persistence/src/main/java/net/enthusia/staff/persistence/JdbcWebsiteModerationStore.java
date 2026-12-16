@@ -12,8 +12,10 @@ import java.util.UUID;
 import javax.sql.DataSource;
 import net.enthusia.staff.common.CaseId;
 import net.enthusia.staff.common.security.PunishmentCodeProtector;
+import net.enthusia.staff.domain.moderation.DiscordUserId;
 import net.enthusia.staff.domain.ports.WebsiteModerationStore;
 import net.enthusia.staff.domain.website.AppealAcceptancePreparation;
+import net.enthusia.staff.domain.website.LinkedAppealScope;
 import net.enthusia.staff.domain.website.PublicPunishment;
 import net.enthusia.staff.domain.website.PublicPunishmentFilter;
 import net.enthusia.staff.domain.website.PublicPunishmentPage;
@@ -25,6 +27,7 @@ import net.enthusia.staff.domain.website.WebsiteAppealMutation;
 import net.enthusia.staff.domain.website.WebsiteAppealPage;
 import net.enthusia.staff.domain.website.WebsiteAppealSubmission;
 import net.enthusia.staff.domain.website.WebsiteAppealView;
+import net.enthusia.staff.domain.website.WebsiteLinkedPunishmentPage;
 import net.enthusia.staff.domain.website.WebsiteModerationException;
 
 public final class JdbcWebsiteModerationStore implements WebsiteModerationStore {
@@ -224,6 +227,32 @@ public final class JdbcWebsiteModerationStore implements WebsiteModerationStore 
                 idempotencyKey,
                 now
         );
+    }
+
+    @Override
+    public WebsiteLinkedPunishmentPage linkedPunishments(
+            DiscordUserId discordUserId,
+            LinkedAppealScope scope,
+            Optional<UUID> minecraftUuid,
+            Optional<String> cursor,
+            int limit,
+            Instant now
+    ) {
+        return appealWorkflow.linked(discordUserId, scope, minecraftUuid, cursor, limit, now);
+    }
+
+    @Override
+    public WebsiteAppealSubmission submitLinkedAppeal(
+            UUID punishmentId,
+            String accountId,
+            DiscordUserId discordUserId,
+            UUID minecraftUuid,
+            String reason,
+            String idempotencyKey,
+            Instant now
+    ) {
+        return appealWorkflow.submitLinked(punishmentId, accountId, discordUserId, minecraftUuid,
+                reason, idempotencyKey, now);
     }
 
     @Override

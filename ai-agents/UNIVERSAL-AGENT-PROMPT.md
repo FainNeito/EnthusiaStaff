@@ -23,7 +23,7 @@ Use the GitHub connector first. Read in order:
 9. `ai-agents/work-packages/COMPONENT-REGISTRY.md`
 10. `ai-agents/reports/agent-handoffs/latest.md`
 11. the selected package file and latest linked handoff
-12. `reports/PROJECT-COMPLETION-AUDIT.md`
+12. `docs/history/archive/project-completion-audit-2026-08-05/ORIGINAL-AUDIT.md` (historical AUD ledger evidence, not current implementation status)
 13. relevant goals, manifest, matrix, Wiki, code, tests, migrations, workflows, contracts, and provider rules
 
 Authority for factual state is live GitHub, current default-branch source, the registry, selected package file, current handoff, then older reports. The system must still publish known persistent package state to `main`; live GitHub overriding stale documentation is a recovery rule, not permission to knowingly leave the canonical registry stale.

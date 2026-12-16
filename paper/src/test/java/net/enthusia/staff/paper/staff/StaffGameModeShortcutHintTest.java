@@ -41,7 +41,7 @@ class StaffGameModeShortcutHintTest {
         final List<Byte> levels = new ArrayList<>();
         boolean allowed = true;
         boolean op;
-        final Player player = (Player) Proxy.newProxyInstance(Player.class.getClassLoader(),
+        final Player player = (Player) Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(),
                 new Class<?>[]{Player.class}, (proxy, method, args) -> switch (method.getName()) {
                     case "getUniqueId" -> id;
                     case "isOp" -> op;

@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 // Arrays deliberately exercise each argument position; proxy creation uses the thread context class loader.
 @SuppressWarnings({"PMD.AvoidInstantiatingObjectsInLoops"})
 class PlayerNameCompletionTest {
+    private static final String CONFIRM_ACTION = "confirm";
     private static final String REPORT_NAME = "report";
     private static final String PUNISH_NAME = "punish";
     private static final String HISTORY_NAME = "history";
@@ -102,8 +103,8 @@ class PlayerNameCompletionTest {
     @Test void ownerNameConfirmationRemainsDiscoverable() {
         Player viewer = player(UUID.randomUUID(), "Viewer", Set.of("enthusiastaff.punish"));
         var completion = new PlayerNameCompletion((v, target) -> true, null);
-        assertEquals(List.of("confirm"), completion.complete(viewer, command(PUNISH_NAME), PUNISH_NAME,
-                new String[]{"conf"}, (s, c, a, args) -> List.of("confirm")));
+        assertEquals(List.of(CONFIRM_ACTION), completion.complete(viewer, command(PUNISH_NAME), PUNISH_NAME,
+                new String[]{"conf"}, (s, c, a, args) -> List.of(CONFIRM_ACTION)));
     }
 
     @Test void ownerConfirmationNamesUseVisibilityAndPermissionFilters() {
@@ -114,10 +115,10 @@ class PlayerNameCompletionTest {
         completion.remember(player(hidden, HIDDEN_NAME, Set.of()));
         completion.remember(player(UUID.randomUUID(), ALICE_NAME, Set.of()));
         assertEquals(List.of(ALICE_NAME), completion.complete(viewer, command(PUNISH_NAME), PUNISH_NAME,
-                new String[]{"confirm", ""}, (s, c, a, args) -> List.of(HIDDEN_NAME, ALICE_NAME)));
+                new String[]{CONFIRM_ACTION, ""}, (s, c, a, args) -> List.of(HIDDEN_NAME, ALICE_NAME)));
         permissions.clear();
         assertEquals(List.of(), completion.complete(viewer, command(PUNISH_NAME), PUNISH_NAME,
-                new String[]{"confirm", ""}, (s, c, a, args) -> List.of(ALICE_NAME)));
+                new String[]{CONFIRM_ACTION, ""}, (s, c, a, args) -> List.of(ALICE_NAME)));
     }
 
     private static Command command(String name) {
