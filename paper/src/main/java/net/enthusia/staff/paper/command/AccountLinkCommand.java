@@ -10,6 +10,7 @@ import net.enthusia.staff.domain.application.AccountLinkCodeException;
 import net.enthusia.staff.domain.application.DiscordSrvMigrationService.MirrorResult;
 import net.enthusia.staff.paper.account.PaperAccountLinkRuntime;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -75,13 +76,23 @@ public final class AccountLinkCommand implements CommandExecutor {
     private void issue(Player player, UUID playerId) {
         PaperAccountLinkRuntime current = requireRuntime();
         var issued = current.issueFromMinecraft(playerId);
-        send(player, issuedCodeMessage(issued.code()));
+        Component message = issuedCodeMessage(issued.code());
+        player.getScheduler().execute(plugin, () -> player.sendMessage(message), null, 1L);
     }
 
-    static String issuedCodeMessage(String code) {
-        return "Private link code: " + code + " (expires in five minutes). "
-                + "Use it only in an official private linking prompt. Never post it in chat or send it to anyone. "
-                + "No prompt? Generate a new code at https://enthusia.info/account and run /link <code> here.";
+    static Component issuedCodeMessage(String code) {
+        return StaffMessageStyle.info("Link code: ")
+                .append(Component.text(code, StaffMessageStyle.THEME_GOLD, TextDecoration.BOLD))
+                .append(Component.text("  •  Expires in 5 min", StaffMessageStyle.THEME_MUTED))
+                .append(Component.newline())
+                .append(StaffMessageStyle.info("Official private prompt only. Do not share."))
+                .append(Component.newline())
+                .append(StaffMessageStyle.info("No prompt? "))
+                .append(Component.text("https://enthusia.info/account", StaffMessageStyle.THEME_GOLD))
+                .append(Component.newline())
+                .append(StaffMessageStyle.info("Get a code, then run "))
+                .append(StaffMessageStyle.command("/link <code>"))
+                .append(StaffMessageStyle.info("."));
     }
 
     private void complete(Player player, UUID playerId, String code) {
