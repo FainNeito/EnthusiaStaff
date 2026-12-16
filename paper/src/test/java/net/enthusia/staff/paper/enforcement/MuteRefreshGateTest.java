@@ -18,6 +18,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Logger;
@@ -34,25 +35,63 @@ class MuteRefreshGateTest {
     @TempDir Path directory;
 
     public interface Probe { }
-    public static final class TestCodec implements Probe { }
+    public static final class FixtureCodec implements Probe { }
 
     private ClassLoader missingProviderArchive() throws Exception {
         String descriptor = "META-INF/services/" + Probe.class.getName();
         Path original = directory.resolve("fixture.jar");
         try (var stream = new ZipOutputStream(Files.newOutputStream(original))) {
             stream.putNextEntry(new ZipEntry(descriptor));
-            stream.write((TestCodec.class.getName() + "\n").getBytes(StandardCharsets.UTF_8));
+            stream.write((FixtureCodec.class.getName() + "\n").getBytes(StandardCharsets.UTF_8));
             stream.closeEntry();
         }
         URL resource = URI.create("jar:" + original.toUri() + "!/" + descriptor).toURL();
         Files.move(original, directory.resolve("fixture.jar.bak"));
-        return new ClassLoader(getClass().getClassLoader()) {
+        return new ClassLoader(Thread.currentThread().getContextClassLoader()) {
             @Override
             protected Enumeration<URL> findResources(String name) {
                 return descriptor.equals(name) ? Collections.enumeration(List.of(resource))
                         : Collections.emptyEnumeration();
             }
         };
+    }
+
+    private static Runnable providerLookup(ClassLoader loader, AtomicInteger attempts,
+            AtomicInteger inlineErrors, Thread caller) {
+        return () -> {
+            attempts.incrementAndGet();
+            try {
+                ServiceLoader.load(Probe.class, loader).findFirst();
+            } catch (ServiceConfigurationError missingArchive) {
+                if (caller.equals(Thread.currentThread())) {
+                    inlineErrors.incrementAndGet();
+                }
+            }
+        };
+    }
+
+    private static void occupyWorkers(ThreadPoolExecutor workers, CountDownLatch started,
+            CountDownLatch release) throws InterruptedException {
+        for (int i = 0; i < 4; i++) {
+            workers.execute(() -> {
+                started.countDown();
+                try {
+                    release.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException stopping) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+        }
+        assertTrue(started.await(2, TimeUnit.SECONDS));
+    }
+
+    private void assertAcceptedWrite() throws java.io.IOException {
+        try (var files = Files.list(directory.resolve("discord-outbox"))) {
+            Path record = files.filter(path -> path.toString().endsWith(".jsonl")).findFirst().orElseThrow();
+            List<String> lines = Files.readAllLines(record);
+            assertEquals(1, lines.size());
+            assertTrue(lines.getFirst().contains("accepted-before-close"));
+        }
     }
 
     @ParameterizedTest
@@ -69,28 +108,9 @@ class MuteRefreshGateTest {
         var writes = new AtomicInteger();
         var caller = Thread.currentThread();
         var journal = new StaffActionLogger(Logger.getAnonymousLogger(), workers, () -> null, "fixture", "", directory);
-        Runnable lookup = () -> {
-            attempts.incrementAndGet();
-            try {
-                ServiceLoader.load(Probe.class, loader).findFirst();
-            } catch (ServiceConfigurationError missingArchive) {
-                if (Thread.currentThread() == caller) {
-                    inlineErrors.incrementAndGet();
-                }
-            }
-        };
+        Runnable lookup = providerLookup(loader, attempts, inlineErrors, caller);
         try {
-            for (int i = 0; i < 4; i++) {
-                workers.execute(() -> {
-                    started.countDown();
-                    try {
-                        release.await(10, TimeUnit.SECONDS);
-                    } catch (InterruptedException stopping) {
-                        Thread.currentThread().interrupt();
-                    }
-                });
-            }
-            assertTrue(started.await(2, TimeUnit.SECONDS));
+            occupyWorkers(workers, started, release);
             for (int i = 0; i < 255; i++) {
                 if (guarded) {
                     gate.enqueue(lookup);
@@ -115,12 +135,7 @@ class MuteRefreshGateTest {
             assertEquals(guarded ? 0 : 255, attempts.get());
             assertEquals(guarded ? 0 : 255, inlineErrors.get());
             assertEquals(1, writes.get());
-            try (var files = Files.list(directory.resolve("discord-outbox"))) {
-                Path record = files.filter(path -> path.toString().endsWith(".jsonl")).findFirst().orElseThrow();
-                List<String> lines = Files.readAllLines(record);
-                assertEquals(1, lines.size());
-                assertTrue(lines.getFirst().contains("accepted-before-close"));
-            }
+            assertAcceptedWrite();
         } finally {
             release.countDown();
             workers.shutdownNow();
