@@ -31,12 +31,15 @@ class BundledMariaDbDataSourceTest {
         byte[] original = connector();
         byte[] changed = original.clone();
         changed[changed.length / 2] ^= 1;
-        for (byte[] invalid : new byte[][]{changed, Arrays.copyOf(original, original.length - 1),
-                Arrays.copyOf(original, original.length + 1)}) {
-            var error = assertThrows(IllegalStateException.class,
-                    () -> BundledMariaDbDataSource.stage(DATABASE, new ByteArrayInputStream(invalid)));
-            assertEquals("Bundled MariaDB driver checksum mismatch", error.getMessage());
-        }
+        assertRejected(changed);
+        assertRejected(Arrays.copyOf(original, original.length - 1));
+        assertRejected(Arrays.copyOf(original, original.length + 1));
+    }
+
+    private static void assertRejected(byte[] invalid) {
+        var error = assertThrows(IllegalStateException.class,
+                () -> BundledMariaDbDataSource.stage(DATABASE, new ByteArrayInputStream(invalid)));
+        assertEquals("Bundled MariaDB driver checksum mismatch", error.getMessage());
     }
 
     @Test
@@ -53,6 +56,7 @@ class BundledMariaDbDataSourceTest {
     }
 
     @Test
+    @SuppressWarnings("PMD.CloseResource") // The two try-with-resources data sources own their borrowed loaders.
     void independentPoolsKeepTheirOwnConnectorAndCleanUpOnlyTheirOwnCopy() throws Exception {
         ClassLoader original = Thread.currentThread().getContextClassLoader();
         byte[] jar = connector();
@@ -87,6 +91,7 @@ class BundledMariaDbDataSourceTest {
         source.close();
     }
 
+    @SuppressWarnings("PMD.UseProperClassLoader") // Resolve the fixture dependency from the test's defining loader.
     private static byte[] connector() throws Exception {
         Class<?> driver = Class.forName("org.mariadb.jdbc.Driver", false,
                 BundledMariaDbDataSourceTest.class.getClassLoader());
@@ -103,7 +108,9 @@ class BundledMariaDbDataSourceTest {
     }
 
     public static final class RegistrationProbe {
+        @SuppressWarnings({"PMD.UseProperClassLoader", "PMD.CompareObjectsWithEquals"})
         public static long count(ClassLoader connector) {
+            // Count classes defined by the exact connector for this pool, not another with the same name.
             return DriverManager.drivers().filter(driver -> driver.getClass().getClassLoader() == connector).count();
         }
     }

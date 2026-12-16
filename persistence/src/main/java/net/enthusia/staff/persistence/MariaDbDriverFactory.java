@@ -9,8 +9,10 @@ import java.util.function.Supplier;
 /** Loaded in a child of the isolated connector loader. No references to plugin-owned types. */
 public final class MariaDbDriverFactory implements Supplier<Driver> {
     @Override
+    @SuppressWarnings({"PMD.UseProperClassLoader", "PMD.CompareObjectsWithEquals"})
     public Driver get() {
         try {
+            // This factory must be defined by a child of our exact connector loader, not the worker context.
             ClassLoader connector = MariaDbDriverFactory.class.getClassLoader().getParent();
             if (connector == null || !"EnthusiaStaff-MariaDB".equals(connector.getName())
                     || connector.getParent() != ClassLoader.getPlatformClassLoader()) {
@@ -23,6 +25,7 @@ public final class MariaDbDriverFactory implements Supplier<Driver> {
             Enumeration<Driver> drivers = DriverManager.getDrivers();
             while (drivers.hasMoreElements()) {
                 Driver registered = drivers.nextElement();
+                // A like-named driver defined by any other loader belongs to that loader.
                 if (registered.getClass() == driver.getClass()) {
                     DriverManager.deregisterDriver(registered);
                 }

@@ -95,11 +95,13 @@ public final class MariaDb {
             config.setDataSource(source);
             return new HikariDataSource(config) {
                 @Override
-                public synchronized void close() {
-                    try {
-                        super.close();
-                    } finally {
-                        source.close();
+                public void close() {
+                    synchronized (this) {
+                        try {
+                            super.close();
+                        } finally {
+                            source.close();
+                        }
                     }
                 }
             };

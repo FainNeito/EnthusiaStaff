@@ -53,7 +53,6 @@ final class BundledMariaDbDataSource implements DataSource, AutoCloseable {
     static BundledMariaDbDataSource stage(DatabaseConfig database, InputStream source) {
         Path archive = null;
         URLClassLoader loader = null;
-        boolean opened = false;
         try {
             // Close even a faulty resource before creating or registering a new driver.
             byte[] contents;
@@ -73,18 +72,18 @@ final class BundledMariaDbDataSource implements DataSource, AutoCloseable {
             loader = new URLClassLoader("EnthusiaStaff-MariaDB", new URL[]{archive.toUri().toURL()},
                     ClassLoader.getPlatformClassLoader());
             Driver driver = loadDriver(loader);
-            BundledMariaDbDataSource result = new BundledMariaDbDataSource(database, archive, loader, driver);
-            opened = true;
-            return result;
+            // The returned data source owns the loader and archive until close().
+            return new BundledMariaDbDataSource(database, archive, loader, driver);
         } catch (IOException | NoSuchAlgorithmException | ReflectiveOperationException failure) {
+            release(loader, archive);
             throw new IllegalStateException("Cannot prepare the bundled MariaDB driver", failure);
-        } finally {
-            if (!opened) {
-                release(loader, archive);
-            }
+        } catch (RuntimeException | Error failure) {
+            release(loader, archive);
+            throw failure;
         }
     }
 
+    @SuppressWarnings({"PMD.UseProperClassLoader", "PMD.CompareObjectsWithEquals"})
     private static Driver loadDriver(URLClassLoader loader) throws ReflectiveOperationException, IOException {
         // DriverManager only permits deregistration by a caller that can see *this* driver.
         // The short-lived factory can see the connector, but the connector cannot see the plugin.
@@ -96,6 +95,7 @@ final class BundledMariaDbDataSource implements DataSource, AutoCloseable {
             Class<?> type = factory.loadClass(MariaDbDriverFactory.class.getName());
             Supplier<?> supplier = (Supplier<?>) type.getConstructor().newInstance();
             Driver driver = createWithoutPluginDiscovery(supplier);
+            // Verify the driver's exact defining loader, not the current thread's context or value equality.
             if (driver.getClass().getClassLoader() != loader) {
                 throw new IllegalStateException("Unexpected MariaDB driver source");
             }
@@ -103,11 +103,13 @@ final class BundledMariaDbDataSource implements DataSource, AutoCloseable {
         }
     }
 
+    @SuppressWarnings({"PMD.UseProperClassLoader", "PMD.CompareObjectsWithEquals"})
     private static Driver createWithoutPluginDiscovery(Supplier<?> supplier) {
         // DriverManager performs its one-time host SPI discovery on the first getDrivers().
         // Never let that scan pin the shaded plugin loader when this is the first pool.
         Thread worker = Thread.currentThread();
         ClassLoader context = worker.getContextClassLoader();
+        // Only the defining loader identifies this plugin, independently of the worker's context.
         ClassLoader plugin = BundledMariaDbDataSource.class.getClassLoader();
         if (context != plugin) {
             return Driver.class.cast(supplier.get());
@@ -142,10 +144,12 @@ final class BundledMariaDbDataSource implements DataSource, AutoCloseable {
     }
 
     @Override
-    public synchronized void close() {
-        if (!closed) {
-            closed = true;
-            release(loader, archive);
+    public void close() {
+        synchronized (this) {
+            if (!closed) {
+                closed = true;
+                release(loader, archive);
+            }
         }
     }
 
