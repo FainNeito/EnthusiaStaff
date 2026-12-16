@@ -50,6 +50,8 @@ final class BundledMariaDbDataSource implements DataSource, AutoCloseable {
         return stage(database, BundledMariaDbDataSource.class.getResourceAsStream(RESOURCE));
     }
 
+    // The returned AutoCloseable owns the loader; both failure paths release it here.
+    @SuppressWarnings("PMD.CloseResource")
     static BundledMariaDbDataSource stage(DatabaseConfig database, InputStream source) {
         Path archive = null;
         URLClassLoader loader = null;
