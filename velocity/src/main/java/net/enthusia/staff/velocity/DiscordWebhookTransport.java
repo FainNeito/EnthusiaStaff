@@ -179,20 +179,30 @@ interface DiscordWebhookTransport {
                 if (separator < 1 || separator == lines[index].length() - 1) {
                     continue;
                 }
+                String name = lines[index].substring(0, separator);
                 String value = lines[index].substring(separator + 1);
-                switch (lines[index].substring(0, separator)) {
-                    case "targetName" -> embed.putObject("author").put("name", value);
-                    case "reason" -> embed.put("description", value);
-                    case "reporterName" -> addReportField(fields, "Reported by", value);
-                    case "serverId" -> addReportField(fields, "Server", value);
-                    case "actor" -> addReportField(fields, reportStaffLabel(eventType), value);
-                    case "reportId" -> footer += " • Report " + value;
-                    case "avatarId" -> addPlayerAvatar(embed, value);
-                    case "when" -> addEventTimestamp(embed, value);
-                    default -> { }
+                if ("reportId".equals(name)) {
+                    footer += " • Report " + value;
+                } else if ("targetName".equals(name)) {
+                    embed.putObject("author").put(FIELD_NAME, value);
+                } else {
+                    addReportDetail(embed, fields, name, value, eventType);
                 }
             }
             embed.putObject("footer").put("text", footer);
+        }
+
+        private static void addReportDetail(ObjectNode embed, ArrayNode fields, String name, String value,
+                String eventType) {
+            switch (name) {
+                case "reason" -> embed.put("description", value);
+                case "reporterName" -> addReportField(fields, "Reported by", value);
+                case "serverId" -> addReportField(fields, "Server", value);
+                case "actor" -> addReportField(fields, reportStaffLabel(eventType), value);
+                case "avatarId" -> addPlayerAvatar(embed, value);
+                case "when" -> addEventTimestamp(embed, value);
+                default -> { }
+            }
         }
 
         private static void addReportField(ArrayNode fields, String label, String value) {

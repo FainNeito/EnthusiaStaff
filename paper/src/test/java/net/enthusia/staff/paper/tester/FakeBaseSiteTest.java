@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import net.enthusia.staff.paper.tester.FakeBasePlacementPlanner.Anchor;
 import net.enthusia.staff.paper.tester.FakeBaseSite.Status;
@@ -72,11 +73,11 @@ final class FakeBaseSiteTest {
 
     @Test
     void eachConflictReportsTheRightRemedyInsteadOfRelocatingOrOverwriting() {
-        terrain.solid = new Anchor(-8, -21, 8);
+        terrain.solid = Optional.of(new Anchor(-8, -21, 8));
         assertEquals(Status.BLOCK_CONFLICT, check(site, BASE));
-        terrain.solid = new Anchor(-8, -25, 8);
+        terrain.solid = Optional.of(new Anchor(-8, -25, 8));
         assertEquals(Status.INTERIOR_BLOCKED, check(site, BASE));
-        terrain.solid = null;
+        terrain.solid = Optional.empty();
         terrain.safeFloor = false;
         assertEquals(Status.UNSAFE_FLOOR, check(site, BASE));
     }
@@ -87,7 +88,7 @@ final class FakeBaseSiteTest {
         target.setX(-5.0);
         assertEquals(Status.TARGET_OVERLAP, check(site, BASE));
         target.setX(9.0);
-        terrain.solid = new Anchor(-8, -21, 8);
+        terrain.solid = Optional.of(new Anchor(-8, -21, 8));
         assertEquals(Status.BLOCK_CONFLICT, check(site, BASE));
         assertEquals(new Anchor(-8, -25, 8), site.anchor());
     }
@@ -120,7 +121,7 @@ final class FakeBaseSiteTest {
         private boolean safeFloor = true;
         private int reads;
         private int chunkChecks;
-        private Anchor solid;
+        private Optional<Anchor> solid = Optional.empty();
 
         @Override public int minHeight() { return -64; }
         @Override public int maxHeight() { return 320; }
@@ -136,7 +137,7 @@ final class FakeBaseSiteTest {
         @Override
         public boolean isAir(int x, int y, int z) {
             assertWithinChunk(x, z);
-            return y >= -25 && !new Anchor(x, y, z).equals(solid);
+            return y >= -25 && solid.filter(new Anchor(x, y, z)::equals).isEmpty();
         }
 
         @Override

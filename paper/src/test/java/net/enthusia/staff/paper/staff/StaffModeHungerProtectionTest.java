@@ -54,7 +54,8 @@ class StaffModeHungerProtectionTest {
     }
 
     private static Player player(UUID id) {
-        return (Player) Proxy.newProxyInstance(Player.class.getClassLoader(), new Class<?>[]{Player.class},
+        return (Player) Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(),
+                new Class<?>[]{Player.class},
                 (proxy, method, arguments) -> switch (method.getName()) {
                     case "getUniqueId" -> id;
                     case "getFoodLevel" -> 14;

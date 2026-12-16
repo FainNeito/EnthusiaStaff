@@ -14,6 +14,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 final class DiscordWebhookTransportTest {
+    private static final String FIELD_NAME = "name";
+    private static final String THUMBNAIL = "thumbnail";
+    private static final String FIELDS = "fields";
+    private static final String FIELD_VALUE = "value";
     private static final String STAGING_HOST = "discord-staging.example.test";
 
     @Test
@@ -62,18 +66,18 @@ final class DiscordWebhookTransportTest {
         JsonNode embed = payload.path("embeds").get(0);
         assertEquals("New Player Report", embed.path("title").asText());
         assertEquals(0xD69C42, embed.path("color").asInt());
-        assertEquals("Steve", embed.path("author").path("name").asText());
+        assertEquals("Steve", embed.path("author").path(FIELD_NAME).asText());
         assertEquals("Combat Cheating", embed.path("description").asText());
         assertEquals("https://mc-heads.net/avatar/8667ba71b85a4004af54457a9734eed7/64",
-                embed.path("thumbnail").path("url").asText());
+                embed.path(THUMBNAIL).path("url").asText());
         assertEquals("2026-08-10T00:00:00Z", embed.path("timestamp").asText());
         assertTrue(embed.path("footer").path("text").asText().contains("Investigation lead"));
         assertTrue(embed.path("footer").path("text").asText().contains("Report report-1"));
-        assertEquals(2, embed.path("fields").size());
-        assertEquals("Reported by", embed.path("fields").get(0).path("name").asText());
-        assertEquals("Alex", embed.path("fields").get(0).path("value").asText());
-        assertTrue(embed.path("fields").get(0).path("inline").asBoolean());
-        assertEquals("Server", embed.path("fields").get(1).path("name").asText());
+        assertEquals(2, embed.path(FIELDS).size());
+        assertEquals("Reported by", embed.path(FIELDS).get(0).path(FIELD_NAME).asText());
+        assertEquals("Alex", embed.path(FIELDS).get(0).path(FIELD_VALUE).asText());
+        assertTrue(embed.path(FIELDS).get(0).path("inline").asBoolean());
+        assertEquals("Server", embed.path(FIELDS).get(1).path(FIELD_NAME).asText());
         assertTrue(payload.path("content").isMissingNode());
         assertEquals(0, payload.path("allowed_mentions").path("parse").size());
         assertEquals(1, payload.path("embeds").size());
@@ -83,10 +87,10 @@ final class DiscordWebhookTransportTest {
         embed = new ObjectMapper().readTree(sent.get()).path("embeds").get(0);
         assertEquals("Player Report Claimed", embed.path("title").asText());
         assertEquals(0x4688D5, embed.path("color").asInt());
-        assertEquals(1, embed.path("fields").size());
-        assertEquals("Claimed by", embed.path("fields").get(0).path("name").asText());
-        assertEquals("Moderator", embed.path("fields").get(0).path("value").asText());
-        assertTrue(embed.path("thumbnail").isMissingNode());
+        assertEquals(1, embed.path(FIELDS).size());
+        assertEquals("Claimed by", embed.path(FIELDS).get(0).path(FIELD_NAME).asText());
+        assertEquals("Moderator", embed.path(FIELDS).get(0).path(FIELD_VALUE).asText());
+        assertTrue(embed.path(THUMBNAIL).isMissingNode());
         assertTrue(embed.path("timestamp").isMissingNode());
         assertTrue(transport.send(route, "REPORT_CLOSED\nstate=CLOSED").success());
         embed = new ObjectMapper().readTree(sent.get()).path("embeds").get(0);
@@ -111,30 +115,30 @@ final class DiscordWebhookTransportTest {
 
         JsonNode embed = new ObjectMapper().readTree(sent.get()).path("embeds").get(0);
         assertEquals("Punishment issued", embed.path("title").asText());
-        assertEquals("Alex", embed.path("author").path("name").asText());
+        assertEquals("Alex", embed.path("author").path(FIELD_NAME).asText());
         assertEquals("Damaging builds", embed.path("description").asText());
-        assertEquals(2, embed.path("fields").size());
-        assertEquals("Issued by", embed.path("fields").get(1).path("name").asText());
-        assertEquals("Moderator (Admin)", embed.path("fields").get(1).path("value").asText());
-        assertEquals("Network ban (7 days)", embed.path("fields").get(0).path("value").asText());
+        assertEquals(2, embed.path(FIELDS).size());
+        assertEquals("Issued by", embed.path(FIELDS).get(1).path(FIELD_NAME).asText());
+        assertEquals("Moderator (Admin)", embed.path(FIELDS).get(1).path(FIELD_VALUE).asText());
+        assertEquals("Network ban (7 days)", embed.path(FIELDS).get(0).path(FIELD_VALUE).asText());
         assertEquals("https://mc-heads.net/avatar/8667ba71b85a4004af54457a9734eed7/64",
-                embed.path("thumbnail").path("url").asText());
+                embed.path(THUMBNAIL).path("url").asText());
         assertEquals("2026-08-10T00:00:00Z", embed.path("timestamp").asText());
         assertFalse(sent.get().contains("hidden-id"));
 
         assertTrue(transport.send(route, "PUNISHMENT_REQUEST_SUBMITTED\nplayer=Alex"
                 + "\nreason=Damaging builds\nactor=ExampleHelper (Helper)").success());
         JsonNode requested = new ObjectMapper().readTree(sent.get()).path("embeds").get(0);
-        assertEquals("Submitted by", requested.path("fields").get(0).path("name").asText());
-        assertEquals("ExampleHelper (Helper)", requested.path("fields").get(0).path("value").asText());
+        assertEquals("Submitted by", requested.path(FIELDS).get(0).path(FIELD_NAME).asText());
+        assertEquals("ExampleHelper (Helper)", requested.path(FIELDS).get(0).path(FIELD_VALUE).asText());
 
         assertTrue(transport.send(route, "SANCTION_CHANGED\nplayer=Alex\noutcome=Reduce Duration"
                 + "\nends=2026-08-11T00:00:00Z\navatarId=https://untrusted.example/player.png").success());
         JsonNode updated = new ObjectMapper().readTree(sent.get()).path("embeds").get(0);
         assertEquals("Punishment updated", updated.path("title").asText());
-        assertEquals("Ends", updated.path("fields").get(1).path("name").asText());
-        assertTrue(updated.path("fields").get(1).path("value").asText().startsWith("<t:"));
-        assertTrue(updated.path("thumbnail").isMissingNode());
+        assertEquals("Ends", updated.path(FIELDS).get(1).path(FIELD_NAME).asText());
+        assertTrue(updated.path(FIELDS).get(1).path(FIELD_VALUE).asText().startsWith("<t:"));
+        assertTrue(updated.path(THUMBNAIL).isMissingNode());
     }
 
     @Test
@@ -152,7 +156,7 @@ final class DiscordWebhookTransportTest {
         JsonNode embed = payload.path("embeds").get(0);
         assertEquals("STAFF ACTION", embed.path("title").asText());
         assertEquals(0x5382B4, embed.path("color").asInt());
-        assertEquals(3, embed.path("fields").size());
+        assertEquals(3, embed.path(FIELDS).size());
         assertTrue(payload.path("content").isMissingNode());
         assertEquals(0, payload.path("allowed_mentions").path("parse").size());
     }

@@ -338,24 +338,8 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
             closeOperation(operation, operation.staffId, unavailableReason);
             return;
         }
-        if (operation.template.ore() != null) {
-            if (!oreStillSafe(target, operation)) {
-                rejectBeforeRender(operation, "ORE_PLACEMENT_CHANGED",
-                        "Nothing shown. The player left the chunk or the buried ore placement changed.");
-                return;
-            }
-        } else {
-            Status status = new FakeBaseSite(operation.worldId, operation.anchor).check(target, operation.template);
-            if (status.retryable(retries)) {
-                resumeCreate(operation, retries - 1);
-                return;
-            }
-            if (status != Status.READY) {
-                rejectBeforeRender(operation, status.name(), status.rejection());
-                return;
-            }
-        }
-        if (!renderTarget(target, operation) || !startLifecycle(target, operation) || !current(operation)) {
+        if (!readyToRender(target, operation, retries)
+                || !renderTarget(target, operation) || !startLifecycle(target, operation) || !current(operation)) {
             return;
         }
         operation.markDisplayed();
@@ -363,6 +347,31 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
         message(operation.staffId, FakeBasePresentation.controls(
                 operation.template.label() + " shown to " + target.getName() + " for 5 minutes.", target.getName(),
                 StaffMessageStyle.THEME_COPPER, operation.template.ore() == null));
+    }
+
+    private boolean readyToRender(Player target, FakeBaseOperation operation, int retries) {
+        if (operation.template.ore() == null) {
+            return readyStructure(target, operation, retries);
+        }
+        if (oreStillSafe(target, operation)) {
+            return true;
+        }
+        rejectBeforeRender(operation, "ORE_PLACEMENT_CHANGED",
+                "Nothing shown. The player left the chunk or the buried ore placement changed.");
+        return false;
+    }
+
+    private boolean readyStructure(Player target, FakeBaseOperation operation, int retries) {
+        Status status = new FakeBaseSite(operation.worldId, operation.anchor).check(target, operation.template);
+        if (status.retryable(retries)) {
+            resumeCreate(operation, retries - 1);
+            return false;
+        }
+        if (status != Status.READY) {
+            rejectBeforeRender(operation, status.name(), status.rejection());
+            return false;
+        }
+        return true;
     }
 
     private String activationUnavailableReason(Player target, FakeBaseOperation operation) {

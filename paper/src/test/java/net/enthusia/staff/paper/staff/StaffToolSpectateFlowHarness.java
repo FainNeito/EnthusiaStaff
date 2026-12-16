@@ -412,13 +412,21 @@ final class StaffToolSpectateFlowHarness {
             if (targetPlayer != null && (!ownsTarget || !target.tracked || location.getWorld() != target.location.getWorld())) {
                 throw new AssertionError("Camera issued before same-region, same-world client tracking");
             }
-            lastSpectator = acceptCamera ? targetPlayer : null;
+            if (acceptCamera) {
+                observeClientCamera(targetPlayer);
+            } else {
+                observeClientCamera(null);
+            }
             if (targetPlayer == null) {
                 detachments++;
                 return null;
             }
             attachments++;
             return null;
+        }
+
+        void observeClientCamera(Player observedTarget) {
+            lastSpectator = observedTarget;
         }
 
         private Object sendMessage(Object value) {

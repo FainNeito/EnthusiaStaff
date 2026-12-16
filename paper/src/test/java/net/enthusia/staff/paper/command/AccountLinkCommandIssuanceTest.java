@@ -49,14 +49,37 @@ class AccountLinkCommandIssuanceTest {
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void noArgumentRouteUsesRealIssuerAndOnlyThePlayersScheduler(boolean schedulerAccepts) throws Exception {
+        assertLoadedFromExpectedJar();
+        var storedHash = new AtomicReference<String>();
+        var ensuredIdentities = new AtomicInteger();
+        PaperAccountLinkRuntime runtime = runtime(storedHash, ensuredIdentities);
+        var queued = new AtomicReference<Runnable>();
+        var calls = new AtomicInteger();
+        List<Component> messages = new ArrayList<>();
+        Player player = player(schedulerAccepts, queued, calls, messages);
+        issueFromMinecraft(runtime, player);
+
+        assertEquals(1, ensuredIdentities.get());
+        assertNotNull(storedHash.get());
+        assertEquals(1, calls.get());
+        assertTrue(messages.isEmpty(), "worker cannot send the code directly");
+        if (!schedulerAccepts) {
+            return;
+        }
+        queued.get().run();
+        assertPrivatePrompt(messages, storedHash.get());
+    }
+
+    private static void assertLoadedFromExpectedJar() throws Exception {
         String expectedJar = System.getProperty("enthusia.link.expectedJar");
         if (expectedJar != null) {
             Path loadedFrom = Path.of(AccountLinkCommand.class.getProtectionDomain()
                     .getCodeSource().getLocation().toURI());
             assertEquals(Path.of(expectedJar), loadedFrom);
         }
-        AtomicReference<String> storedHash = new AtomicReference<>();
-        AtomicInteger ensuredIdentities = new AtomicInteger();
+    }
+
+    private static PaperAccountLinkRuntime runtime(AtomicReference<String> storedHash, AtomicInteger ensuredIdentities) {
         var identities = proxy(DiscordModerationPersistenceStore.class, (instance, method, args) -> {
             assertEquals("ensureMinecraftSubject", method.getName());
             assertEquals(PLAYER, args[0]);
@@ -73,13 +96,15 @@ class AccountLinkCommandIssuanceTest {
             return null;
         });
         var main = new MainAccountSelectionService(CLOCK, identities, ignored -> OptionalLong.empty(),
-                proxy(AuthorizationPolicy.class, AccountLinkCommandIssuanceTest::unexpected),
-                proxy(AccountLinkAuditStore.class, AccountLinkCommandIssuanceTest::unexpected));
+                proxy(AuthorizationPolicy.class, (instance, method, args) -> unexpected(method)),
+                proxy(AccountLinkAuditStore.class, (instance, method, args) -> unexpected(method)));
         var linking = new AccountLinkingService(CLOCK, new SecureRandom(), identities, codes, PLAYER::equals, main);
-        var runtime = new PaperAccountLinkRuntime(linking, identities,
+        return new PaperAccountLinkRuntime(linking, identities,
                 new DiscordSrvMigrationService(CLOCK, identities), Optional.empty());
-        AtomicReference<Runnable> queued = new AtomicReference<>();
-        AtomicInteger calls = new AtomicInteger();
+    }
+
+    private static Player player(boolean schedulerAccepts, AtomicReference<Runnable> queued, AtomicInteger calls,
+                                 List<Component> messages) {
         var scheduler = proxy(EntityScheduler.class, (instance, method, args) -> {
             assertEquals("execute", method.getName());
             assertEquals(1L, args[3]);
@@ -89,16 +114,18 @@ class AccountLinkCommandIssuanceTest {
             }
             return schedulerAccepts;
         });
-        List<Component> messages = new ArrayList<>();
-        var player = proxy(Player.class, (instance, method, args) -> switch (method.getName()) {
+        return proxy(Player.class, (instance, method, args) -> switch (method.getName()) {
             case "getUniqueId" -> PLAYER;
             case "getScheduler" -> scheduler;
             case "sendMessage" -> {
                 messages.add((Component) args[0]);
                 yield null;
             }
-            default -> unexpected(instance, method, args);
+            default -> unexpected(method);
         });
+    }
+
+    private static void issueFromMinecraft(PaperAccountLinkRuntime runtime, Player player) {
         var bukkitCommand = new Command("link") {
             @Override
             public boolean execute(CommandSender sender, String label, String[] args) {
@@ -109,15 +136,9 @@ class AccountLinkCommandIssuanceTest {
             var executor = new AccountLinkCommand(null, () -> runtime, workers);
             assertTrue(executor.onCommand(player, bukkitCommand, "link", new String[0]));
         }
+    }
 
-        assertEquals(1, ensuredIdentities.get());
-        assertNotNull(storedHash.get());
-        assertEquals(1, calls.get());
-        assertTrue(messages.isEmpty(), "worker cannot send the code directly");
-        if (!schedulerAccepts) {
-            return;
-        }
-        queued.get().run();
+    private static void assertPrivatePrompt(List<Component> messages, String storedHash) throws Exception {
         assertEquals(1, messages.size());
         String message = nodes(messages.getFirst())
                 .filter(TextComponent.class::isInstance)
@@ -130,7 +151,7 @@ class AccountLinkCommandIssuanceTest {
         assertEquals(message.indexOf(code), message.lastIndexOf(code));
         String digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                 .digest(code.getBytes(StandardCharsets.UTF_8)));
-        assertEquals(digest, storedHash.get());
+        assertEquals(digest, storedHash);
         assertTrue(message.contains("Official private prompt only. Do not share."));
         assertTrue(message.contains("https://enthusia.info/account"));
         assertTrue(message.contains("/link <code>"));
@@ -141,11 +162,11 @@ class AccountLinkCommandIssuanceTest {
                 .flatMap(AccountLinkCommandIssuanceTest::nodes));
     }
 
-    private static Object unexpected(Object instance, java.lang.reflect.Method method, Object[] args) {
+    private static Object unexpected(java.lang.reflect.Method method) {
         throw new AssertionError("Unexpected call: " + method.getName());
     }
 
     private static <T> T proxy(Class<T> type, InvocationHandler handler) {
-        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, handler));
+        return type.cast(Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(), new Class<?>[]{type}, handler));
     }
 }

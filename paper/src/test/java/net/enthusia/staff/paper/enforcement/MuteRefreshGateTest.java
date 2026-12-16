@@ -1,6 +1,7 @@
 package net.enthusia.staff.paper.enforcement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -12,11 +13,14 @@ import java.nio.file.Path;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.Queue;
 import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -34,19 +38,19 @@ class MuteRefreshGateTest {
     @TempDir Path directory;
 
     public interface Probe { }
-    public static final class TestCodec implements Probe { }
+    public static final class FixtureCodec implements Probe { }
 
     private ClassLoader missingProviderArchive() throws Exception {
         String descriptor = "META-INF/services/" + Probe.class.getName();
         Path original = directory.resolve("fixture.jar");
         try (var stream = new ZipOutputStream(Files.newOutputStream(original))) {
             stream.putNextEntry(new ZipEntry(descriptor));
-            stream.write((TestCodec.class.getName() + "\n").getBytes(StandardCharsets.UTF_8));
+            stream.write((FixtureCodec.class.getName() + "\n").getBytes(StandardCharsets.UTF_8));
             stream.closeEntry();
         }
         URL resource = URI.create("jar:" + original.toUri() + "!/" + descriptor).toURL();
         Files.move(original, directory.resolve("fixture.jar.bak"));
-        return new ClassLoader(getClass().getClassLoader()) {
+        return new ClassLoader(Thread.currentThread().getContextClassLoader()) {
             @Override
             protected Enumeration<URL> findResources(String name) {
                 return descriptor.equals(name) ? Collections.enumeration(List.of(resource))
@@ -63,41 +67,16 @@ class MuteRefreshGateTest {
         var workers = ShutdownPoolFixture.create(4, 256);
         var gate = new MuteRefreshGate(workers);
         var release = new CountDownLatch(1);
-        var started = new CountDownLatch(4);
         var attempts = new AtomicInteger();
-        var inlineErrors = new AtomicInteger();
+        Queue<Thread> failedLookups = new ConcurrentLinkedQueue<>();
         var writes = new AtomicInteger();
         var caller = Thread.currentThread();
         var journal = new StaffActionLogger(Logger.getAnonymousLogger(), workers, () -> null, "fixture", "", directory);
-        Runnable lookup = () -> {
-            attempts.incrementAndGet();
-            try {
-                ServiceLoader.load(Probe.class, loader).findFirst();
-            } catch (ServiceConfigurationError missingArchive) {
-                if (Thread.currentThread() == caller) {
-                    inlineErrors.incrementAndGet();
-                }
-            }
-        };
+        Runnable lookup = failingLookup(loader, attempts, failedLookups);
         try {
-            for (int i = 0; i < 4; i++) {
-                workers.execute(() -> {
-                    started.countDown();
-                    try {
-                        release.await(10, TimeUnit.SECONDS);
-                    } catch (InterruptedException stopping) {
-                        Thread.currentThread().interrupt();
-                    }
-                });
-            }
-            assertTrue(started.await(2, TimeUnit.SECONDS));
-            for (int i = 0; i < 255; i++) {
-                if (guarded) {
-                    gate.enqueue(lookup);
-                } else {
-                    workers.execute(lookup); // Control: the old path had no shutdown gate.
-                }
-            }
+            occupyWorkers(workers, release);
+            // The unguarded control submits directly, as before the shutdown gate.
+            fillRefreshQueue(guarded ? gate::enqueue : workers, lookup);
             workers.execute(() -> {
                 journal.recordStaffAction(UUID.randomUUID(), "Example", null, false, true,
                         "control-write", "accepted-before-close");
@@ -112,19 +91,57 @@ class MuteRefreshGateTest {
             workers.shutdown();
             workers.shutdownNow(); // Runs the actual Staff forced drain with all four workers occupied.
             assertTrue(workers.isTerminated());
-            assertEquals(guarded ? 0 : 255, attempts.get());
-            assertEquals(guarded ? 0 : 255, inlineErrors.get());
+            int expectedLookups = guarded ? 0 : 255;
+            assertEquals(expectedLookups, attempts.get());
+            assertEquals(expectedLookups, failedLookups.size());
+            failedLookups.forEach(thread -> assertSame(caller, thread));
             assertEquals(1, writes.get());
-            try (var files = Files.list(directory.resolve("discord-outbox"))) {
-                Path record = files.filter(path -> path.toString().endsWith(".jsonl")).findFirst().orElseThrow();
-                List<String> lines = Files.readAllLines(record);
-                assertEquals(1, lines.size());
-                assertTrue(lines.getFirst().contains("accepted-before-close"));
-            }
+            assertAcceptedOutboxRecord();
         } finally {
             release.countDown();
             workers.shutdownNow();
             journal.close();
+        }
+    }
+
+    private static Runnable failingLookup(ClassLoader loader, AtomicInteger attempts, Queue<Thread> failedLookups) {
+        return () -> {
+            attempts.incrementAndGet();
+            try {
+                ServiceLoader.load(Probe.class, loader).findFirst();
+            } catch (ServiceConfigurationError missingArchive) {
+                failedLookups.add(Thread.currentThread());
+            }
+        };
+    }
+
+    private static void occupyWorkers(Executor workers, CountDownLatch release) throws InterruptedException {
+        var started = new CountDownLatch(4);
+        for (int i = 0; i < 4; i++) {
+            workers.execute(() -> {
+                started.countDown();
+                try {
+                    release.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException stopping) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+        }
+        assertTrue(started.await(2, TimeUnit.SECONDS));
+    }
+
+    private static void fillRefreshQueue(Executor queue, Runnable lookup) {
+        for (int i = 0; i < 255; i++) {
+            queue.execute(lookup);
+        }
+    }
+
+    private void assertAcceptedOutboxRecord() throws Exception {
+        try (var files = Files.list(directory.resolve("discord-outbox"))) {
+            Path record = files.filter(path -> path.toString().endsWith(".jsonl")).findFirst().orElseThrow();
+            List<String> lines = Files.readAllLines(record);
+            assertEquals(1, lines.size());
+            assertTrue(lines.getFirst().contains("accepted-before-close"));
         }
     }
 

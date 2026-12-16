@@ -1,5 +1,6 @@
 package net.enthusia.staff.paper.staff;
 
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 import org.bukkit.Location;
@@ -20,81 +21,133 @@ final class StaffFollowCameraRecovery {
         ACTIVE, FIRST_ATTACHMENT, UNAVAILABLE, TIMED_OUT
     }
 
-    private CompletableFuture<Location> destination;
-    private CompletableFuture<Boolean> teleport;
+    private Optional<CompletableFuture<Location>> destination = Optional.empty();
+    private Optional<CompletableFuture<Boolean>> teleport = Optional.empty();
     private World cameraWorld;
     private int recoveryTicks;
     private int stableTicks;
     private boolean announced;
 
     Result tick(Player actor, Player target, boolean owned, Supplier<CompletableFuture<Location>> findTarget) {
-        if (teleport != null) {
-            if (!teleport.isDone()) {
-                return waiting();
-            }
-            if (!Boolean.TRUE.equals(teleport.getNow(false))) {
-                return Result.UNAVAILABLE;
-            }
-            teleport = null;
+        if (teleport.filter(pending -> !pending.isDone()).isPresent()) {
+            return waiting();
+        }
+        if (!finishTeleport()) {
+            return Result.UNAVAILABLE;
         }
 
         boolean attached = actor.getSpectatorTarget() != null;
-        boolean tracked = owned && actor.getWorld() == target.getWorld() && target.isTrackedBy(actor);
-        if (attached && tracked && cameraWorld == actor.getWorld()) {
-            if (stableTicks < STABLE_TICKS && ++stableTicks == STABLE_TICKS) {
-                recoveryTicks = 0;
-            }
+        boolean tracked = trackingTarget(actor, target, owned);
+        if (attachmentStable(actor, attached, tracked)) {
+            recordStableTick();
             return Result.ACTIVE;
         }
+        if (attached && !clearCamera(actor)) {
+            return Result.UNAVAILABLE;
+        }
+        return recover(actor, target, owned, tracked, findTarget);
+    }
 
-        // A dimension switch can clear the client's camera even if the server
-        // kept its target. Clear that reference before sending a fresh attach.
-        if (attached) {
-            actor.setSpectatorTarget(null);
-            if (actor.getSpectatorTarget() != null) {
-                return Result.UNAVAILABLE;
+    private boolean finishTeleport() {
+        if (teleport.isEmpty()) {
+            return true;
+        }
+        if (!Boolean.TRUE.equals(teleport.orElseThrow().getNow(false))) {
+            return false;
+        }
+        teleport = Optional.empty();
+        return true;
+    }
+
+    private static boolean trackingTarget(Player actor, Player target, boolean owned) {
+        return owned && actor.getWorld() == target.getWorld() && target.isTrackedBy(actor);
+    }
+
+    private boolean attachmentStable(Player actor, boolean attached, boolean tracked) {
+        return attached && tracked && cameraWorld == actor.getWorld();
+    }
+
+    private void recordStableTick() {
+        if (stableTicks < STABLE_TICKS) {
+            stableTicks++;
+            if (stableTicks == STABLE_TICKS) {
+                recoveryTicks = 0;
             }
         }
+    }
+
+    private static boolean clearCamera(Player actor) {
+        // A dimension switch can clear the client's camera even if the server
+        // kept its target. Clear that reference before sending a fresh attach.
+        actor.setSpectatorTarget(null);
+        return actor.getSpectatorTarget() == null;
+    }
+
+    private Result recover(
+            Player actor, Player target, boolean owned, boolean tracked, Supplier<CompletableFuture<Location>> findTarget
+    ) {
         if (waiting() == Result.TIMED_OUT) {
             return Result.TIMED_OUT;
         }
         if (owned) {
-            destination = null;
+            destination = Optional.empty();
         }
         if ((recoveryTicks - 1) % RETRY_INTERVAL != 0) {
             return Result.ACTIVE;
         }
         if (tracked) {
-            actor.setSpectatorTarget(target);
-            if (actor.getSpectatorTarget() == target) {
-                cameraWorld = actor.getWorld();
-                if (!announced) {
-                    announced = true;
-                    return Result.FIRST_ATTACHMENT;
-                }
-            }
+            return attachCamera(actor, target);
+        }
+        if (!owned) {
+            return locateAndTeleport(actor, findTarget);
+        }
+        catchUpIfDistant(actor, target);
+        return Result.ACTIVE;
+    }
+
+    private Result attachCamera(Player actor, Player target) {
+        actor.setSpectatorTarget(target);
+        if (actor.getSpectatorTarget() != target) {
             return Result.ACTIVE;
         }
-
-        if (owned) {
-            Location latest = target.getLocation();
-            Location here = actor.getLocation();
-            // Nearby targets only need time for chunk/entity tracking. Repeated
-            // teleports would restart that process and make a moving target worse.
-            if (latest.getWorld() != here.getWorld() || here.distanceSquared(latest) > CATCH_UP_DISTANCE_SQUARED) {
-                teleport = actor.teleportAsync(latest);
-            }
-        } else if (destination == null) {
-            destination = findTarget.get();
-        } else if (destination.isDone()) {
-            Location latest = destination.getNow(null);
-            destination = null;
-            if (latest == null) {
-                return Result.UNAVAILABLE;
-            }
-            teleport = actor.teleportAsync(latest);
+        cameraWorld = actor.getWorld();
+        if (announced) {
+            return Result.ACTIVE;
         }
+        announced = true;
+        return Result.FIRST_ATTACHMENT;
+    }
+
+    private void catchUpIfDistant(Player actor, Player target) {
+        Location latest = target.getLocation();
+        Location here = actor.getLocation();
+        // Nearby targets only need time for chunk/entity tracking. Repeated
+        // teleports would restart that process and make a moving target worse.
+        if (latest.getWorld() != here.getWorld() || here.distanceSquared(latest) > CATCH_UP_DISTANCE_SQUARED) {
+            startTeleport(actor, latest);
+        }
+    }
+
+    private Result locateAndTeleport(Player actor, Supplier<CompletableFuture<Location>> findTarget) {
+        if (destination.isEmpty()) {
+            destination = Optional.ofNullable(findTarget.get());
+            return Result.ACTIVE;
+        }
+        var pending = destination.orElseThrow();
+        if (!pending.isDone()) {
+            return Result.ACTIVE;
+        }
+        Location latest = pending.getNow(null);
+        destination = Optional.empty();
+        if (latest == null) {
+            return Result.UNAVAILABLE;
+        }
+        startTeleport(actor, latest);
         return Result.ACTIVE;
+    }
+
+    private void startTeleport(Player actor, Location latest) {
+        teleport = Optional.ofNullable(actor.teleportAsync(latest));
     }
 
     private Result waiting() {

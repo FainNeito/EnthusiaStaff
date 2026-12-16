@@ -400,14 +400,24 @@ final class StaffToolSpectateFlow {
     }
 
     private boolean updateCamera(Player actor, FollowAttempt camera, TargetSnapshot snapshot) {
+        if (!canUpdateCamera(actor, camera, snapshot)) {
+            return false;
+        }
+        try {
+            if (!targetStillAvailable(snapshot)) {
+                return endWithMessage(actor, "Follow ended: the target left or became protected.");
+            }
+            return recoverCamera(actor, camera, snapshot);
+        } catch (RuntimeException failed) {
+            return endWithMessage(actor, "Follow ended: the camera could not reconnect safely.");
+        }
+    }
+
+    private boolean canUpdateCamera(Player actor, FollowAttempt camera, TargetSnapshot snapshot) {
         if (!currentAttempt(actor.getUniqueId(), camera)) {
             return false;
         }
-        if (actor.isSneaking() || !canContinue(actor)) {
-            stop(actor);
-            return false;
-        }
-        if (actor.getGameMode() != GameMode.SPECTATOR) {
+        if (actor.isSneaking() || !canContinue(actor) || actor.getGameMode() != GameMode.SPECTATOR) {
             stop(actor);
             return false;
         }
@@ -418,25 +428,22 @@ final class StaffToolSpectateFlow {
             clearPersistedPreviousMode(actor);
             return false;
         }
-        try {
-            if (!targetStillAvailable(snapshot)) {
-                return endWithMessage(actor, "Follow ended: the target left or became protected.");
+        return true;
+    }
+
+    private boolean recoverCamera(Player actor, FollowAttempt camera, TargetSnapshot snapshot) {
+        boolean owned = plugin.getServer().isOwnedByCurrentRegion(snapshot.connection());
+        var result = camera.recovery.tick(actor, snapshot.connection(), owned, () -> locateRemoteTarget(snapshot));
+        return switch (result) {
+            case FIRST_ATTACHMENT -> {
+                actor.sendMessage(StaffMessageStyle.style(Component.text(
+                        "Now spectating " + snapshot.name() + ". Sneak to stop following.", NamedTextColor.GREEN)));
+                yield true;
             }
-            boolean owned = plugin.getServer().isOwnedByCurrentRegion(snapshot.connection());
-            var result = camera.recovery.tick(actor, snapshot.connection(), owned, () -> locateRemoteTarget(snapshot));
-            return switch (result) {
-                case FIRST_ATTACHMENT -> {
-                    actor.sendMessage(StaffMessageStyle.style(Component.text(
-                            "Now spectating " + snapshot.name() + ". Sneak to stop following.", NamedTextColor.GREEN)));
-                    yield true;
-                }
-                case ACTIVE -> true;
-                case TIMED_OUT -> endWithMessage(actor, "Follow ended: the camera could not reconnect in time.");
-                case UNAVAILABLE -> endWithMessage(actor, "Follow ended: the target or teleport is unavailable.");
-            };
-        } catch (RuntimeException failed) {
-            return endWithMessage(actor, "Follow ended: the camera could not reconnect safely.");
-        }
+            case ACTIVE -> true;
+            case TIMED_OUT -> endWithMessage(actor, "Follow ended: the camera could not reconnect in time.");
+            case UNAVAILABLE -> endWithMessage(actor, "Follow ended: the target or teleport is unavailable.");
+        };
     }
 
     private boolean endWithMessage(Player actor, String text) {
