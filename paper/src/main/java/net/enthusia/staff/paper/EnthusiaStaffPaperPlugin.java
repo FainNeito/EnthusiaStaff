@@ -518,7 +518,7 @@ public final class EnthusiaStaffPaperPlugin extends JavaPlugin {
         MariaDbRuntime opened = null;
         boolean published = false;
         try {
-            opened = MariaDb.initialize(database.orElseThrow());
+            opened = MariaDb.initializePaper(database.orElseThrow());
             PaperStorageBindings bindings = PaperStorageBindings.create(
                     opened, authorizationPolicy, reasonPolicies);
             BootstrapPromotion promotion = resolveBootstrapPromotion(opened);

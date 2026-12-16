@@ -47,7 +47,17 @@ sourceSets {
     }
 }
 
+// Preserve the original connector byte-for-byte for Paper's private, offline pool loader.
+// Keep the existing shaded driver for other runtime/JAR consumers and migration tools.
+val paperConnector = configurations.runtimeClasspath.get()
+    .filter { it.name == "mariadb-java-client-3.5.8.jar" }
+    .elements.map { it.single().asFile }
+
 tasks.processResources {
+    from(paperConnector) {
+        into("META-INF/enthusia")
+        rename { "mariadb-java-client.jar.bin" }
+    }
     val resolvedPluginVersion = project.version.toString()
     inputs.property("pluginVersion", resolvedPluginVersion)
     filesMatching("plugin.yml") {
