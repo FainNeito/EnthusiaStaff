@@ -47,6 +47,31 @@ Not every staging scenario deploys every artifact. The authority bridge is a nar
 
 Never deploy an artifact whose exact source revision/hash/validation evidence are unknown.
 
+### Replace a Paper or Leaf plugin safely
+
+- Don't rename, move, remove, or overwrite a JAR while its server is running. A
+  successful startup does not make this safe: later dependency discovery can
+  reopen the original path, including when the database pool creates new
+  connections. Existing players or database connections can still work while
+  new logins fail.
+- To prepare without downtime, stage the verified artifact outside the active
+  plugin directory. Use the platform's supported update directory only if
+  verified for the exact backend build and tested in staging.
+- On the approved maintenance window, stop the backend and confirm the process
+  is down. Back up the active JAR and configuration outside the scanned plugin
+  directory. Replace the Paper artifact at its stable active filename. Check
+  the SHA-256, and keep exactly one active JAR with the EnthusiaStaff plugin ID.
+  Do not mix the Paper and Velocity artifacts.
+- Start the backend. Check storage initialization and a normal account
+  transferring from the Hub, then exercise an approved staging database
+  reconnect. Check for errors such as 'ServiceConfigurationError' or
+  'NoSuchFileException' referring to the old JAR. Never disable login or
+  punishment checks to work around a missing JAR.
+- To roll back, stop the backend and restore the known-good file to the same
+  active path; then verify storage and transfers again.
+
+See [Paper's updating guidance](https://docs.papermc.io/paper/updating/).
+
 ## Web components
 
 Web surfaces are deployed separately from the Java runtimes:

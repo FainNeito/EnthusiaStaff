@@ -36,9 +36,14 @@ public final class MariaDb {
     }
 
     private static HikariConfig baseConfiguration(DatabaseConfig database) {
-        HikariConfig config = new HikariConfig();
+        HikariConfig config = poolSettings(database);
         config.setDriverClassName("org.mariadb.jdbc.Driver");
         config.setJdbcUrl(database.jdbcUrl());
+        return config;
+    }
+
+    private static HikariConfig poolSettings(DatabaseConfig database) {
+        HikariConfig config = new HikariConfig();
         config.setUsername(database.username());
         config.setPassword(database.password());
         config.setMaximumPoolSize(database.maximumPoolSize());
@@ -74,11 +79,43 @@ public final class MariaDb {
             Supplier<ReportPolicy> reportPolicy
     ) {
         Objects.requireNonNull(reportPolicy, "reportPolicy");
-        HikariDataSource dataSource = open(database);
+        return initializePool(open(database), reportPolicy);
+    }
+
+    /** Paper's main pool also serves the embedded bridge. Other runtimes retain ordinary classpath loading. */
+    public static MariaDbRuntime initializePaper(DatabaseConfig database) {
+        return initializePool(openPaperPool(database), ReportPolicyRuntime::current);
+    }
+
+    static HikariDataSource openPaperPool(DatabaseConfig database) {
+        HikariConfig config = poolSettings(database);
+        config.setPoolName("EnthusiaStaff-MariaDB");
+        BundledMariaDbDataSource source = BundledMariaDbDataSource.open(database);
+        try {
+            config.setDataSource(source);
+            return new HikariDataSource(config) {
+                @Override
+                public void close() {
+                    synchronized (this) {
+                        try {
+                            super.close();
+                        } finally {
+                            source.close();
+                        }
+                    }
+                }
+            };
+        } catch (RuntimeException | Error failure) {
+            source.close();
+            throw failure;
+        }
+    }
+
+    private static MariaDbRuntime initializePool(HikariDataSource dataSource, Supplier<ReportPolicy> reportPolicy) {
         try {
             migrate(dataSource);
             return new MariaDbRuntime(dataSource, reportPolicy);
-        } catch (RuntimeException exception) {
+        } catch (RuntimeException | Error exception) {
             dataSource.close();
             throw exception;
         }

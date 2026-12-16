@@ -3,6 +3,7 @@ package net.enthusia.staff.integration;
 import static net.enthusia.staff.integration.MariaDbIntegrationSupport.databaseConfig;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -16,11 +17,16 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Driver;
+import java.sql.SQLException;
 import java.util.zip.ZipFile;
+import javax.sql.DataSource;
 import net.enthusia.staff.persistence.DatabaseConfig;
 import net.enthusia.staff.persistence.MariaDb;
 import net.enthusia.staff.persistence.MariaDbRuntime;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
 import org.testcontainers.containers.MariaDBContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -131,6 +137,51 @@ class MariaDbDriverIntegrationTest {
                         "MariaDB JDBC service registration must name the driver"
                 );
             }
+        }
+    }
+
+    @Test
+    @EnabledOnOs(OS.LINUX)
+    void runningPaperPoolRenewsAuthenticatedSessionsAfterItsOriginalJarPathDisappears(@TempDir Path sandbox)
+            throws Exception {
+        Path actual = Path.of(System.getProperty(PAPER_RUNTIME_PROPERTY));
+        Path active = Files.copy(actual, sandbox.resolve("EnthusiaStaff-Paper.jar"));
+        Thread worker = Thread.currentThread();
+        ClassLoader previous = worker.getContextClassLoader();
+        try (var loader = new URLClassLoader(new URL[]{active.toUri().toURL()}, ClassLoader.getPlatformClassLoader())) {
+            worker.setContextClassLoader(loader);
+            var config = databaseConfig(DATABASE);
+            Class<?> isolatedConfig = loader.loadClass(DatabaseConfig.class.getName());
+            Object isolated = isolatedConfig.getConstructor(String.class, String.class, String.class, int.class, long.class)
+                    .newInstance(config.jdbcUrl(), config.username(), config.password(), 2, 5_000L);
+            Method start = loader.loadClass(MariaDb.class.getName()).getMethod("initializePaper", isolatedConfig);
+            try (var runtime = (AutoCloseable) start.invoke(null, isolated)) {
+                DataSource pool = (DataSource) runtime.getClass().getMethod("dataSource").invoke(runtime);
+                Object manager = loader.loadClass("com.zaxxer.hikari.HikariDataSource")
+                        .getMethod("getHikariPoolMXBean").invoke(pool);
+                Method renew = loader.loadClass("com.zaxxer.hikari.HikariPoolMXBean").getMethod("softEvictConnections");
+                long prior = authenticatedSession(pool);
+                // Not a hot-update policy. Reproduce the operator error on an isolated disposable copy only.
+                Files.move(active, sandbox.resolve("retired.jar.disabled"));
+                for (int i = 0; i < 2; i++) {
+                    renew.invoke(manager);
+                    long next = authenticatedSession(pool);
+                    assertNotEquals(prior, next, "must replace the physical MariaDB session");
+                    prior = next;
+                }
+            }
+        } finally {
+            worker.setContextClassLoader(previous);
+        }
+    }
+
+    private static long authenticatedSession(DataSource pool) throws SQLException {
+        try (var connection = pool.getConnection();
+             var statement = connection.createStatement();
+             var result = statement.executeQuery("SELECT CONNECTION_ID(), 42")) {
+            assertTrue(result.next());
+            assertEquals(42, result.getInt(2));
+            return result.getLong(1);
         }
     }
 }
