@@ -4,8 +4,10 @@ import java.util.List;
 import java.util.Locale;
 import net.enthusia.staff.domain.application.PunishmentApprovalRequest;
 import net.enthusia.staff.domain.application.PunishmentRequestStatus;
+import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -40,13 +42,13 @@ final class PunishmentRequestGuiRenderer {
         Inventory inventory = create(state, QUEUE_SIZE, title);
         fillFooter(inventory);
         for (int slot = 0; slot < state.requests().size(); slot++) {
-            inventory.setItem(slot, requestItem(state.requests().get(slot), "pending", NamedTextColor.AQUA));
+            inventory.setItem(slot, requestItem(state.requests().get(slot), "pending", StaffMessageStyle.THEME_COPPER));
         }
         addEmptyQueueMessage(inventory, state);
         inventory.setItem(REFRESH_SLOT, item(
                 Material.CLOCK,
                 "Refresh queue",
-                List.of(Component.text(state.totalEntries() + " reviewable request(s)", NamedTextColor.GRAY))
+                List.of(Component.text(state.totalEntries() + " reviewable request(s)", StaffMessageStyle.THEME_MUTED))
         ));
         if (state.hasPrevious()) {
             inventory.setItem(PREVIOUS_SLOT, item(Material.ARROW, "Previous page", List.of()));
@@ -64,16 +66,16 @@ final class PunishmentRequestGuiRenderer {
         inventory.setItem(SUMMARY_SLOT, requestItem(
                 new PunishmentRequestGuiState.RequestView(request, state.targetName()),
                 "claimed by you",
-                NamedTextColor.AQUA
+                StaffMessageStyle.THEME_COPPER
         ));
         addRequestDetails(inventory, request, state.targetName());
         inventory.setItem(STATUS_SLOT, item(
                 Material.CLOCK,
                 "Claim and expiration",
                 List.of(
-                        Component.text("Created: " + request.createdAt(), NamedTextColor.GRAY),
-                        Component.text("Request expires: " + request.expiresAt(), NamedTextColor.GRAY),
-                        Component.text("Your review claim expires: " + state.lease().expiresAt(), NamedTextColor.GRAY)
+                        Component.text("Created: " + request.createdAt(), StaffMessageStyle.THEME_MUTED),
+                        Component.text("Request expires: " + request.expiresAt(), StaffMessageStyle.THEME_MUTED),
+                        Component.text("Your review claim expires: " + state.lease().expiresAt(), StaffMessageStyle.THEME_MUTED)
                 )
         ));
         inventory.setItem(BACK_SLOT, item(Material.ARROW, "Back to queue", List.of()));
@@ -82,13 +84,13 @@ final class PunishmentRequestGuiRenderer {
                 "Approve Punishment",
                 List.of(
                         Component.text("Creates the frozen punishment atomically", NamedTextColor.GREEN),
-                        Component.text("The current claim and revision are rechecked", NamedTextColor.GRAY)
+                        Component.text("The current claim and revision are rechecked", StaffMessageStyle.THEME_MUTED)
                 )
         ));
         inventory.setItem(DENY_SLOT, item(
                 Material.RED_CONCRETE,
                 "Deny Punishment",
-                List.of(Component.text("Select an audited denial reason", NamedTextColor.YELLOW))
+                List.of(Component.text("Select an audited denial reason", StaffMessageStyle.THEME_GOLD))
         ));
         inventory.setItem(REVIEW_CLOSE_SLOT, item(Material.BARRIER, CLOSE_LABEL, List.of()));
         return inventory;
@@ -111,8 +113,8 @@ final class PunishmentRequestGuiRenderer {
                                 PunishmentRequestPresentation.resolution(request),
                                 PunishmentRequestPresentation.statusColor(request.status())
                         ),
-                        Component.text("Resolved: " + displayTime(request.resolvedAt()), NamedTextColor.GRAY),
-                        Component.text("Current revision: " + request.revision(), NamedTextColor.DARK_GRAY)
+                        Component.text("Resolved: " + displayTime(request.resolvedAt()), StaffMessageStyle.THEME_MUTED),
+                        Component.text("Current revision: " + request.revision(), StaffMessageStyle.THEME_MUTED)
                 )
         ));
         inventory.setItem(BACK_SLOT, item(Material.ARROW, "Back to queue", List.of()));
@@ -129,7 +131,7 @@ final class PunishmentRequestGuiRenderer {
         inventory.setItem(CUSTOM_DENIAL_SLOT, item(
                 Material.NAME_TAG,
                 "Custom reason",
-                List.of(Component.text("Prepare a /punish deny command", NamedTextColor.YELLOW))
+                List.of(Component.text("Prepare a /punish deny command", StaffMessageStyle.THEME_GOLD))
         ));
         inventory.setItem(BACK_SLOT, item(Material.ARROW, "Back to claimed review", List.of()));
         inventory.setItem(REVIEW_CLOSE_SLOT, item(Material.BARRIER, CLOSE_LABEL, List.of()));
@@ -151,7 +153,7 @@ final class PunishmentRequestGuiRenderer {
         inventory.setItem(22, item(
                 Material.PAPER,
                 "No reviewable requests",
-                List.of(Component.text("No pending requests match your approval rank.", NamedTextColor.GRAY))
+                List.of(Component.text("No pending requests match your approval rank.", StaffMessageStyle.THEME_MUTED))
         ));
     }
 
@@ -159,7 +161,7 @@ final class PunishmentRequestGuiRenderer {
         inventory.setItem(10, item(
                 Material.PLAYER_HEAD,
                 "Target",
-                List.of(Component.text(targetName, NamedTextColor.WHITE))
+                List.of(Component.text(targetName, StaffMessageStyle.THEME_CREAM))
         ));
         inventory.setItem(12, item(
                 Material.WRITABLE_BOOK,
@@ -175,50 +177,50 @@ final class PunishmentRequestGuiRenderer {
 
     private static List<Component> proposalLore(PunishmentApprovalRequest request) {
         return List.of(
-                Component.text("Reason: " + request.proposal().reasonId(), NamedTextColor.WHITE),
+                Component.text("Reason: " + request.proposal().reasonId(), StaffMessageStyle.THEME_CREAM),
                 Component.text(
                         "Step " + request.proposal().escalation().selectedStep().ordinal()
                                 + ": " + request.proposal().escalation().selectedStep().label(),
-                        NamedTextColor.GRAY
+                        StaffMessageStyle.THEME_MUTED
                 ),
                 Component.text(
                         PunishmentRequestPresentation.sanctions(request.proposal().sanctions()),
-                        NamedTextColor.GOLD
+                        StaffMessageStyle.THEME_GOLD
                 ),
-                Component.text("Visibility: " + request.proposal().visibility(), NamedTextColor.GRAY),
-                Component.text("Policy: " + request.proposal().configurationVersion(), NamedTextColor.DARK_GRAY)
+                Component.text("Visibility: " + request.proposal().visibility(), StaffMessageStyle.THEME_MUTED),
+                Component.text("Policy: " + request.proposal().configurationVersion(), StaffMessageStyle.THEME_MUTED)
         );
     }
 
     private static List<Component> authorityLore(PunishmentApprovalRequest request) {
         return List.of(
-                Component.text(request.proposal().requester().displayName(), NamedTextColor.WHITE),
-                Component.text("Requester rank: " + request.proposal().requester().rank(), NamedTextColor.GRAY),
-                Component.text("Minimum approval: " + request.proposal().requiredRank(), NamedTextColor.GRAY),
-                Component.text("Created: " + request.createdAt(), NamedTextColor.GRAY),
-                Component.text("Expires: " + request.expiresAt(), NamedTextColor.GRAY),
-                Component.text("Revision: " + request.revision(), NamedTextColor.DARK_GRAY)
+                Component.text(request.proposal().requester().displayName(), StaffMessageStyle.THEME_CREAM),
+                Component.text("Requester rank: " + request.proposal().requester().rank(), StaffMessageStyle.THEME_MUTED),
+                Component.text("Minimum approval: " + request.proposal().requiredRank(), StaffMessageStyle.THEME_MUTED),
+                Component.text("Created: " + request.createdAt(), StaffMessageStyle.THEME_MUTED),
+                Component.text("Expires: " + request.expiresAt(), StaffMessageStyle.THEME_MUTED),
+                Component.text("Revision: " + request.revision(), StaffMessageStyle.THEME_MUTED)
         );
     }
 
     private static ItemStack requestItem(
             PunishmentRequestGuiState.RequestView view,
             String status,
-            NamedTextColor statusColor
+            TextColor statusColor
     ) {
         PunishmentApprovalRequest request = view.request();
         List<Component> lore = List.of(
                 Component.text("Status: " + status, statusColor),
-                Component.text("Target: " + view.targetName(), NamedTextColor.WHITE),
+                Component.text("Target: " + view.targetName(), StaffMessageStyle.THEME_CREAM),
                 Component.text("Requester: " + request.proposal().requester().displayName()
-                        + " (" + request.proposal().requester().rank() + ')', NamedTextColor.GRAY),
-                Component.text("Reason: " + request.proposal().reasonId(), NamedTextColor.WHITE),
-                Component.text(PunishmentRequestPresentation.sanctions(request.proposal().sanctions()), NamedTextColor.GOLD),
-                Component.text("Visibility: " + request.proposal().visibility(), NamedTextColor.GRAY),
-                Component.text("Required: " + request.proposal().requiredRank(), NamedTextColor.GRAY),
-                Component.text("Created: " + request.createdAt(), NamedTextColor.GRAY),
-                Component.text("Expires: " + request.expiresAt(), NamedTextColor.GRAY),
-                Component.text("Revision: " + request.revision(), NamedTextColor.DARK_GRAY)
+                        + " (" + request.proposal().requester().rank() + ')', StaffMessageStyle.THEME_MUTED),
+                Component.text("Reason: " + request.proposal().reasonId(), StaffMessageStyle.THEME_CREAM),
+                Component.text(PunishmentRequestPresentation.sanctions(request.proposal().sanctions()), StaffMessageStyle.THEME_GOLD),
+                Component.text("Visibility: " + request.proposal().visibility(), StaffMessageStyle.THEME_MUTED),
+                Component.text("Required: " + request.proposal().requiredRank(), StaffMessageStyle.THEME_MUTED),
+                Component.text("Created: " + request.createdAt(), StaffMessageStyle.THEME_MUTED),
+                Component.text("Expires: " + request.expiresAt(), StaffMessageStyle.THEME_MUTED),
+                Component.text("Revision: " + request.revision(), StaffMessageStyle.THEME_MUTED)
         );
         return item(statusMaterial(request.status()), humanize(request.proposal().publicReason()), lore);
     }
@@ -227,7 +229,7 @@ final class PunishmentRequestGuiRenderer {
         inventory.setItem(preset.slot(), item(
                 preset.material(),
                 preset.label(),
-                List.of(Component.text("Click to deny with this audit note", NamedTextColor.YELLOW))
+                List.of(Component.text("Click to deny with this audit note", StaffMessageStyle.THEME_GOLD))
         ));
     }
 
@@ -256,7 +258,7 @@ final class PunishmentRequestGuiRenderer {
     private static ItemStack item(Material material, String name, List<Component> lore) {
         ItemStack stack = ItemStack.of(material);
         ItemMeta meta = stack.getItemMeta();
-        meta.displayName(Component.text(name, NamedTextColor.WHITE)
+        meta.displayName(Component.text(name, StaffMessageStyle.THEME_CREAM)
                 .decoration(TextDecoration.BOLD, true)
                 .decoration(TextDecoration.ITALIC, false));
         meta.lore(lore.stream()

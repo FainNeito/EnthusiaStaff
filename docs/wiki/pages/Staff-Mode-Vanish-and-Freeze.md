@@ -24,6 +24,8 @@ For implementation status and source files, use [Staff Tools, Investigations, an
 /stafftools help
 /stafftools random
 /stafftools spectate <player>
+/stafftools follow <player>
+/stafftools flyspeed <1-10>
 /cheattester ...
 ```
 
@@ -53,6 +55,10 @@ Fresh Staff Mode entry resolves visibility in this order: explicit command overr
 
 Mod, Developer, Admin, and Founder require an active Staff Mode session for normal vanish unless an explicitly unrestricted identity path applies. Helper has no full-vanish authority. Leaving Staff Mode disables the live vanish state but preserves the staff member's last intentional vanish preference for a later vanish-capable rank.
 
+Use the Staff Chat tool or `/staffchat` to switch between the staff channel and your regular RoseChat channel. A public message you intentionally send can be seen by that channel's members while you are vanished. Plain-text replies to moderation GUI prompts are intercepted before public chat and Discord relay, including punishment reasons, private notes and case searches.
+
+DiscordSRV hides real joins, quits and advancement announcements while you are vanished. Turning vanish on while visible uses the configured Discord leave announcement once. This also applies when Staff Mode enables vanish. Reconnecting while already vanished is silent.
+
 ### Before entering
 
 - Finish or leave normal combat first.
@@ -76,11 +82,28 @@ Spectator. After activation:
   mutation, and combat testing remain available while on duty and are audit-logged.
   This does not elevate Developer into Mod/Admin punishment or approval authority.
 
+While Staff Mode is active, every rank is prevented from activating pressure plates,
+tripwire, buttons, levers, and sculk shriekers by contact or use. Sculk sensors,
+calibrated sensors, and shriekers ignore vibrations attributed to staff or their
+projectiles. Other players and ambient vibrations still trigger these blocks normally.
+
 Changing game mode does not enter/leave Staff Mode and does not toggle vanish.
 The selected mode is the real Bukkit/Paper game mode. Spectator block phasing comes
 from actual Spectator mode; vanish itself does not add no-clip to Survival,
 Creative, or Adventure. When Staff Mode exits, the exact pre-Staff game mode from
 the durable snapshot is restored with the rest of the saved state.
+
+Vanish now honors that same rank-authorized mode selection. Admin and Founder keep
+their real Survival or Creative mode and its normal hotbar when enabling vanish;
+they can switch into or out of real Spectator without disabling vanish. Lower
+staff retain the Spectator-only restriction. Spectator itself uses Minecraft's
+spectator controls instead of the normal inventory hotbar.
+
+Java F3+N/F3+F4 shortcuts receive a client capability hint for Admin/Founder who
+already have `minecraft.command.gamemode`. No operator status or server command
+permission is granted. Real operators keep their existing status; loss of the
+rank or command permission clears the hint. The server still authorizes the
+requested mode, and vanilla keyboard shortcuts do not apply to Bedrock clients.
 
 ## Staff hotbar
 
@@ -123,6 +146,8 @@ Random-teleport/cooldown settings under `staff-tools` are restart-owned; `/estaf
 ## Follow / spectate
 
 `/stafftools spectate <player>` and the hotbar action share one path. The target must be an eligible player on the current backend and the target location is captured on the target's owning scheduler before the staff teleport.
+
+Use `/stafftools flyspeed 5` to make manual Staff Mode flight five times normal speed while tracking a fast target. Staff Mode and the spectate permission are required. `/stafftools flyspeed 1` returns to normal flight during the session. Leaving Staff Mode restores the flight speed saved on entry.
 
 Follow / Spectate does not own the staff member's game mode. It must not silently
 toggle Staff Mode or vanish, and lower-rank game-mode restrictions still apply. A

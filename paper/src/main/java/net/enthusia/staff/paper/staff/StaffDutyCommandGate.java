@@ -3,6 +3,7 @@ package net.enthusia.staff.paper.staff;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import net.enthusia.staff.domain.auth.StaffRank;
 import net.enthusia.staff.paper.auth.PaperStaffRankResolver;
 import net.enthusia.staff.paper.presentation.StaffMessageStyle;
@@ -38,7 +39,7 @@ public final class StaffDutyCommandGate implements Listener {
             "removepunishment", "unban", "unmute", "removewarning", "unwarn",
             "reports", "aireview", "inspect", "invsee", "endersee",
             "alts", "alt", "client", "freeze", "unfreeze",
-            "case", "fakebase", "cheattester", "stafftools", "staffwho");
+            "case", "fakebase", "cheattester", "stafftools", "follow", "staffwho");
 
     /** The one command that may be exempted from the duty gate by permission. */
     private static final String PUNISH_COMMAND = "punish";
@@ -53,9 +54,11 @@ public final class StaffDutyCommandGate implements Listener {
     private static final String ESTAFF_COMMAND = "estaff";
 
     private final StaffModeManager staffMode;
+    private final BooleanSupplier punishRequiresStaffMode;
 
-    public StaffDutyCommandGate(StaffModeManager staffMode) {
+    public StaffDutyCommandGate(StaffModeManager staffMode, BooleanSupplier punishRequiresStaffMode) {
         this.staffMode = Objects.requireNonNull(staffMode, "staffMode");
+        this.punishRequiresStaffMode = Objects.requireNonNull(punishRequiresStaffMode, "punishRequiresStaffMode");
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -70,7 +73,7 @@ public final class StaffDutyCommandGate implements Listener {
         if (isAlwaysAllowed(name)) {
             return; // going on/off duty, vanish, and staff chat work off duty
         }
-        if (requiresOnDuty(name, message, player)) {
+        if (requiresOnDuty(name, message, player, rank)) {
             deny(event, player);
             // The rejected command never reaches the ordinary uncancelled-command
             // listener. Record its known root only; never retain arguments.
@@ -90,14 +93,20 @@ public final class StaffDutyCommandGate implements Listener {
         return DUTY_COMMAND.equals(name) || VANISH_COMMAND.equals(name) || STAFF_CHAT_COMMAND.equals(name);
     }
 
-    private boolean requiresOnDuty(String name, String message, Player player) {
+    private boolean requiresOnDuty(String name, String message, Player player, StaffRank rank) {
         if (ESTAFF_COMMAND.equals(name)) {
             return isReloadSubcommand(message)
                     && !staffMode.authorityActiveOrUnrestricted(player.getUniqueId());
         }
         return ON_DUTY_COMMANDS.contains(name)
                 && !staffMode.authorityActiveOrUnrestricted(player.getUniqueId())
-                && !punishExemptOffDuty(name, player::hasPermission);
+                && !punishAllowedOffDuty(name, rank, punishRequiresStaffMode, player::hasPermission);
+    }
+
+    static boolean punishAllowedOffDuty(String name, StaffRank rank, BooleanSupplier requiresStaffMode,
+            java.util.function.Predicate<String> permissions) {
+        return PUNISH_COMMAND.equals(name)
+                && (rank == StaffRank.HELPER || !requiresStaffMode.getAsBoolean() || punishExemptOffDuty(name, permissions));
     }
 
     /** Only the /punish label is exempt, and only for holders of the dedicated permission. */

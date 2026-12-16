@@ -341,7 +341,7 @@ final class JdaStaffModerationListener extends ListenerAdapter {
                     int number = 1;
                     for (var review : reviews) {
                         message.append(number).append(". **").append(review.reasonId())
-                                .append("** · Target: `").append(review.targetId())
+                                .append("** · Target: `").append(review.targetName())
                                 .append("` · Required: ").append(review.requiredRank())
                                 .append(" · Request: `").append(review.requestId()).append("`\n");
                         var target = SignedComponentCodec.TargetRef.request(review.requestId());

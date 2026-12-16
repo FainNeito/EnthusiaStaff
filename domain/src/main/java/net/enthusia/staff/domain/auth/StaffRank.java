@@ -22,6 +22,10 @@ public enum StaffRank {
         };
     }
 
+    public boolean canUseStaffMode() {
+        return this == MOD || this == DEVELOPER || this == ADMIN || this == FOUNDER;
+    }
+
     public boolean canApprovePunishmentRequests() {
         return this == MOD || this == ADMIN || this == FOUNDER;
     }

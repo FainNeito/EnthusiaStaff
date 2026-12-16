@@ -80,7 +80,7 @@ class VanishStaffModeRestorationWiringTest {
                 "@EventHandler(priority = EventPriority.HIGHEST)\n    public void onJoin"
         );
         assertTrue(change.contains(
-                "!isSelectableGameMode(rank, event.getNewGameMode(), unrestricted)"
+                "!isSelectableGameMode(playerId, rank, event.getNewGameMode(), unrestricted)"
         ));
 
         String reconcile = method(
@@ -100,7 +100,7 @@ class VanishStaffModeRestorationWiringTest {
         );
 
         assertTrue(method.contains(
-                "!isSelectableGameMode(rank, selected, isUnrestricted(player))"
+                "!isSelectableGameMode(playerId, rank, selected, isUnrestricted(player))"
         ));
         assertTrue(method.contains("persistSelectedGameMode(playerId, rank, selected)"));
         assertTrue(method.contains("player.setGameMode(selected)"));

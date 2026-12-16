@@ -223,6 +223,7 @@ public final class EnthusiaStaffPaperPlugin extends JavaPlugin {
         }
         resources.close("AI review subsystem", aiReview);
         resources.close("mute enforcement", muteEnforcement);
+        resources.close("armadillo protection", runtimeComponents == null ? null : runtimeComponents.armadilloProtection());
         resources.close("inventory coordinator", runtimeComponents == null ? null : runtimeComponents.inventory());
         resources.close("staff action audit logger",
                 runtimeComponents == null ? null : runtimeComponents.staffActionLogger());
@@ -1151,6 +1152,9 @@ public final class EnthusiaStaffPaperPlugin extends JavaPlugin {
                     }
                     if (net.enthusia.staff.protocol.ChatBridgeMessages.INBOUND.equals(envelope.messageType())) {
                         return integrations.handleInboundChat(channel.proxyId(), envelope);
+                    }
+                    if (net.enthusia.staff.protocol.StaffPresenceNotice.TYPE.equals(envelope.messageType())) {
+                        return integrations.handleStaffPresence(channel.proxyId(), envelope);
                     }
                     return messageHandler.handle(runtime.networkOutboxStore(), backendId, envelope);
                 },

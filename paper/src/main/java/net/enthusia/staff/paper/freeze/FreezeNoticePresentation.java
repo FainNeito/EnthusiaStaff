@@ -1,5 +1,6 @@
 package net.enthusia.staff.paper.freeze;
 
+import net.enthusia.staff.domain.player.PlayerNames;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -20,9 +21,7 @@ public final class FreezeNoticePresentation {
                     NamedTextColor.RED
             ));
         }
-        String displayedActor = actorName == null || actorName.isBlank()
-                ? record.frozenBy().toString()
-                : actorName;
+        String displayedActor = PlayerNames.display(actorName);
         return List.of(
                 Component.text("You are frozen by network staff.", NamedTextColor.RED),
                 Component.text("Frozen by: " + displayedActor, NamedTextColor.GRAY),

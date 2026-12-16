@@ -1,8 +1,10 @@
 package net.enthusia.staff.paper.tester;
 
+import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Location;
 
 final class FakeBasePresentation {
@@ -18,15 +20,18 @@ final class FakeBasePresentation {
         return dx * dx + dy * dy + dz * dz;
     }
 
-    static Component controls(String prefix, String targetName, NamedTextColor color) {
-        return Component.text(prefix + " ", color)
+    static Component controls(String prefix, String targetName, TextColor color, boolean allowTeleport) {
+        Component controls = Component.text(prefix + " ", color)
                 .append(Component.text("[Extend]", NamedTextColor.GREEN)
                         .clickEvent(ClickEvent.runCommand(COMMAND_PREFIX + "extend " + targetName)))
                 .append(Component.space())
                 .append(Component.text("[Clear]", NamedTextColor.RED)
-                        .clickEvent(ClickEvent.runCommand(COMMAND_PREFIX + "clear " + targetName)))
-                .append(Component.space())
-                .append(Component.text("[Teleport]", NamedTextColor.AQUA)
+                        .clickEvent(ClickEvent.runCommand(COMMAND_PREFIX + "clear " + targetName)));
+        if (!allowTeleport) {
+            return controls;
+        }
+        return controls.append(Component.space())
+                .append(Component.text("[Teleport]", StaffMessageStyle.THEME_COPPER)
                         .clickEvent(ClickEvent.runCommand(COMMAND_PREFIX + "teleport " + targetName)));
     }
 }

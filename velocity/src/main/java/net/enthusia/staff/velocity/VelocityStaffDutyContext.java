@@ -129,7 +129,7 @@ final class VelocityStaffDutyContext implements ContextCalculator<Player>, AutoC
         }
     }
 
-    private static boolean hasStaffIdentity(Player player) {
+    static boolean hasStaffIdentity(Player player) {
         for (String node : IDENTITY_NODES) {
             if (player.hasPermission(node)) {
                 return true;

@@ -6,7 +6,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import net.enthusia.staff.domain.freeze.FreezeRecord;
-import net.enthusia.staff.domain.player.PlayerIdentity;
+import net.enthusia.staff.domain.player.PlayerNames;
 import net.enthusia.staff.domain.ports.PlayerDirectory;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -60,16 +60,11 @@ public final class FreezeNoticeService implements FreezeNoticeSink {
     }
 
     private String actorName(UUID actorId) {
-        PlayerDirectory directory = players.get();
-        if (directory == null) {
-            return actorId.toString();
-        }
         try {
-            PlayerIdentity actor = directory.find(actorId.toString()).orElse(null);
-            return actor == null ? actorId.toString() : actor.currentUsername().orElse(actorId.toString());
+            return new PlayerNames(players.get()).apply(actorId);
         } catch (RuntimeException exception) {
             plugin.getLogger().log(Level.FINE, "Freeze actor name lookup failed", exception);
-            return actorId.toString();
+            return PlayerNames.UNKNOWN_PLAYER;
         }
     }
 

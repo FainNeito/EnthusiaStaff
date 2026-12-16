@@ -46,6 +46,8 @@ final class WebsiteApiRouter {
     private static final String ELIGIBLE_APPEALS_PATH = APPEAL_PREFIX + "eligible";
     private static final String MINE_APPEALS_PATH = APPEAL_PREFIX + "mine";
     private static final String SUBMIT_APPEAL_PATH = APPEAL_PREFIX + "submit";
+    private static final String LINKED_APPEALS_PATH = APPEAL_PREFIX + "linked";
+    private static final String LINKED_SUBMIT_APPEAL_PATH = LINKED_APPEALS_PATH + "/submit";
     private static final String EDIT_APPEAL_SUFFIX = "/edit";
     private static final String REVIEW_PREFIX = APPEAL_PREFIX + "reviewer/";
     private static final String REVIEW_APPEALS_PATH = REVIEW_PREFIX + "list";
@@ -65,6 +67,12 @@ final class WebsiteApiRouter {
     private static final Set<String> MINE_FIELDS = Set.of(ACCOUNT_ID);
     private static final Set<String> SUBMIT_FIELDS = Set.of(
             PUNISHMENT_ID, ACCOUNT_ID, "username", "reason", IDEMPOTENCY_KEY
+    );
+    private static final Set<String> LINKED_FIELDS = Set.of(
+            DISCORD_USER_ID, "scope", "minecraftUuid", "cursor"
+    );
+    private static final Set<String> LINKED_SUBMIT_FIELDS = Set.of(
+            PUNISHMENT_ID, ACCOUNT_ID, "reason", IDEMPOTENCY_KEY, DISCORD_USER_ID, "minecraftUuid"
     );
     private static final Set<String> EDIT_FIELDS = Set.of(
             ACCOUNT_ID, EXPECTED_VERSION, "reason", IDEMPOTENCY_KEY
@@ -209,6 +217,12 @@ final class WebsiteApiRouter {
         }
         if (SUBMIT_APPEAL_PATH.equals(path)) {
             return appealWorkflow.submit(decoder.jsonBody(headers, body, SUBMIT_FIELDS));
+        }
+        if (LINKED_APPEALS_PATH.equals(path)) {
+            return appealWorkflow.linked(decoder.jsonBody(headers, body, LINKED_FIELDS));
+        }
+        if (LINKED_SUBMIT_APPEAL_PATH.equals(path)) {
+            return appealWorkflow.submitLinked(decoder.jsonBody(headers, body, LINKED_SUBMIT_FIELDS));
         }
         if (ACCEPT_APPEAL_PATH.equals(path)) {
             ObjectNode input = decoder.jsonBody(headers, body, ACCEPT_FIELDS);

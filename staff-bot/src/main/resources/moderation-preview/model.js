@@ -28,7 +28,7 @@ const NAV = [
 
 const identity = {
   displayName:'Loading moderation data…', username:'loading', discordId:LOADING_TEXT,
-  minecraft:LOADING_TEXT, minecraftUuid:LOADING_TEXT, alts:[], status:'Loading',
+  minecraft:LOADING_TEXT, alts:[], status:'Loading',
   statusDetail:'Waiting for authoritative read data'
 };
 

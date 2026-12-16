@@ -17,7 +17,7 @@ function renderTargetHeader() {
     statusBadge('Java + Bedrock linked', 'neutral'));
   const technical = element('details', {className: 'technical-meta'},
     element('summary', {text: 'Technical IDs'}),
-    element('div', {text: `Discord ${identity.discordId} · Minecraft ${identity.minecraftUuid}`}));
+    element('div', {text: `Discord ${identity.discordId}`}));
   const targetIdentity = element('div', {className: 'target-identity'},
     identityLine,
     element('div', {className: 'target-subline', text: `@${identity.username} • ${identity.minecraft} • ${identity.alts.length} linked alt`}),
@@ -456,7 +456,7 @@ function accountsNode() {
   return element('div', {}, pageHeading('Identity graph', 'Accounts', 'Discord and Minecraft identities associated with this moderation target.'),
     element('div', {className: 'account-grid'},
       accountCard('Discord identity', identity.displayName, `@${identity.username}`, [['Discord ID', identity.discordId], ['Link status', 'Verified']]),
-      accountCard('Minecraft main', identity.minecraft, 'Java Edition · Main account', [['UUID', identity.minecraftUuid], ['Link status', 'Verified']]),
+      accountCard('Minecraft main', identity.minecraft, 'Java Edition · Main account', [['Link status', 'Verified']]),
       accountCard('Linked alt', identity.alts[0].name, 'Bedrock Edition', [['Relationship', 'Linked alt'], ['Status', 'Active link']])));
 }
 

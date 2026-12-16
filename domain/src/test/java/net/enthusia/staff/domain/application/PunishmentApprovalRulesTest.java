@@ -29,9 +29,19 @@ final class PunishmentApprovalRulesTest {
     }
 
     @Test
-    void helperActionsAlwaysRequireApprovalRegardlessOfSeverity() {
-        assertTrue(PunishmentApprovalRules.requiresApproval(StaffRank.HELPER, TEMPORARY));
+    void helperCanApplyConfiguredMutesKicksAndReputationRestrictions() {
+        assertFalse(PunishmentApprovalRules.requiresApproval(StaffRank.HELPER, TEMPORARY));
+        assertFalse(PunishmentApprovalRules.requiresApproval(StaffRank.HELPER, List.of(
+                new SanctionSpec(SanctionType.KICK, SanctionLength.instant()),
+                new SanctionSpec(SanctionType.REPUTATION_BLACKLIST, SanctionLength.temporary(Duration.ofDays(7)))
+        )));
         assertTrue(PunishmentApprovalRules.requiresApproval(StaffRank.HELPER, PERMANENT));
+        assertTrue(PunishmentApprovalRules.requiresApproval(StaffRank.HELPER, List.of(
+                TEMPORARY.getFirst(), PERMANENT.getFirst()
+        )));
+        assertTrue(PunishmentApprovalRules.requiresApproval(StaffRank.HELPER, TEMPORARY, List.of(
+                new SanctionSpec(SanctionType.MUTE, SanctionLength.temporary(Duration.ofHours(2)))
+        )));
     }
 
     @Test

@@ -19,6 +19,8 @@ import java.util.function.Supplier;
 import net.enthusia.staff.domain.auth.StaffRank;
 import net.enthusia.staff.domain.staff.StaffSessionState;
 import net.enthusia.staff.persistence.MariaDbRuntime;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextColor;
 import org.slf4j.Logger;
 
 /** Optional public Velocitab API integration, without bundling another plugin's classes. */
@@ -113,7 +115,7 @@ final class VelocitabStaffBridge implements AutoCloseable {
         }
         try {
             publicOnlinePlaceholderCleanup = MiniPlaceholdersPublicOnlineBridge.register(
-                    this::publicOnlineCount, this::localPublicOnlineCount, logger);
+                    this::publicOnlineCount, this::localPublicOnlineCount, this::founderStaffModeRoster, logger);
         } catch (LinkageError | RuntimeException exception) {
             if (logger.isErrorEnabled()) {
                 logger.error("Staff public-online placeholder integration unavailable ({})",
@@ -142,17 +144,44 @@ final class VelocitabStaffBridge implements AutoCloseable {
 
     int publicOnlineCount() {
         VerifiedPresence current = verifiedPresence;
-        Set<UUID> vanished = current == null ? Set.of() : current.presence().vanished().keySet();
+        Set<UUID> vanished = current == null ? Set.of() : current.presence().hiddenFromPublic();
         return PublicOnlineCountPolicy.count(fresh(current), current == null ? Set.of() : current.playerIds(), vanished);
+    }
+
+    boolean publiclyListed(UUID playerId) {
+        VerifiedPresence current = verifiedPresence;
+        return fresh(current) && current.playerIds().contains(playerId)
+                && !current.presence().hiddenFromPublic(playerId);
     }
 
     int localPublicOnlineCount(Player viewer) {
         VerifiedPresence current = verifiedPresence;
-        Set<UUID> vanished = current == null ? Set.of() : current.presence().vanished().keySet();
+        Set<UUID> vanished = current == null ? Set.of() : current.presence().hiddenFromPublic();
         String backend = viewer == null ? null : viewer.getCurrentServer()
                 .map(connection -> connection.getServerInfo().getName())
                 .orElse(null);
         return LocalPublicOnlineCountPolicy.count(fresh(current), backend, currentBackends(), vanished);
+    }
+
+    Component founderStaffModeRoster(Player viewer) {
+        VerifiedPresence current = verifiedPresence;
+        if (viewer == null || rank(viewer) != StaffRank.FOUNDER || !fresh(current)) {
+            return Component.empty();
+        }
+        var names = proxy.getAllPlayers().stream()
+                .filter(player -> current.presence().founderCanSeeStaffMode(StaffRank.FOUNDER, player.getUniqueId()))
+                .filter(player -> {
+                    StaffRank targetRank = rank(player);
+                    return targetRank != null && targetRank.canUseStaffMode();
+                })
+                .map(Player::getUsername)
+                .sorted(String.CASE_INSENSITIVE_ORDER)
+                .toList();
+        if (names.isEmpty()) {
+            return Component.empty();
+        }
+        return Component.text("[SM] ", TextColor.color(0xFFCF1F))
+                .append(Component.text(String.join(", ", names), TextColor.color(0xFFF6E0)));
     }
 
     private Map<UUID, String> currentBackends() {
@@ -179,8 +208,10 @@ final class VelocitabStaffBridge implements AutoCloseable {
                         target.get().getUniqueId(), rank(target.get()))
                 : verifiedOrdinaryPlayer(current, target.get());
         return permitted
-                && (boolean) integrationType.getMethod("canSee", String.class, String.class)
-                        .invoke(previous, viewerName, targetName);
+                && ((fresh(current) && current.presence().founderCanSeeStaffMode(rank(viewer.get()),
+                        target.get().getUniqueId()))
+                    || (boolean) integrationType.getMethod("canSee", String.class, String.class)
+                        .invoke(previous, viewerName, targetName));
     }
 
     private boolean isVanished(String name) throws ReflectiveOperationException {
@@ -190,7 +221,7 @@ final class VelocitabStaffBridge implements AutoCloseable {
         }
         VerifiedPresence current = verifiedPresence;
         boolean hidden = fresh(current)
-                ? current.presence().vanished().containsKey(player.get().getUniqueId())
+                ? current.presence().hiddenFromPublic(player.get().getUniqueId())
                 : !verifiedOrdinaryPlayer(current, player.get());
         return hidden || (boolean) integrationType.getMethod("isVanished", String.class).invoke(previous, name);
     }

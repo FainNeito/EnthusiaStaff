@@ -20,6 +20,7 @@ dependencies {
     implementation(project(":moderation-platform-api"))
     compileOnly(integrationContractsProject)
     implementation("com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.20.1")
+    implementation("net.kyori:adventure-nbt:5.2.0")
     compileOnly("io.papermc.paper:paper-api:26.2.build.122-stable")
     compileOnly("net.dmulloy2:ProtocolLib:5.4.0")
     compileOnly("net.luckperms:api:5.4")
@@ -61,6 +62,7 @@ tasks.jar {
 tasks.shadowJar {
     archiveBaseName.set("EnthusiaStaff-Paper")
     archiveClassifier.set("")
+    relocate("net.kyori.adventure.nbt", "net.enthusia.staff.paper.internal.nbt")
     mergeServiceFiles()
 }
 

@@ -11,7 +11,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import net.enthusia.staff.paper.visibility.VanishManager;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -225,7 +224,7 @@ final class StaffToolsMenuController implements Listener {
         }
         if (vanish.isVanished(target.playerId())) {
             viewer.sendMessage(StaffMessageStyle.style(Component.text("That player is no longer available in the staff-tools menu.",
-                    NamedTextColor.YELLOW)));
+                    StaffMessageStyle.THEME_GOLD)));
             requestTargetPicker(viewer, picker.tool());
             return;
         }

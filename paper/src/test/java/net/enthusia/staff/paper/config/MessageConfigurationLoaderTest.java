@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 
 class MessageConfigurationLoaderTest {
     private static final String USAGE_LINE =
-            "    usage: \"<gray>Usage: <aqua>/{label} {operations}</aqua></gray>\"";
+            "    usage: \"<#fff6e0>Usage: <#ffcf1f>/{label} {operations}</#ffcf1f></#fff6e0>\"";
 
     private final MessageConfigurationLoader loader = new MessageConfigurationLoader();
 

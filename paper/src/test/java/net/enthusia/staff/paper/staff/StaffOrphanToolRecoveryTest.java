@@ -19,6 +19,87 @@ class StaffOrphanToolRecoveryTest {
     private static final Instant NOW = Instant.parse("2026-10-20T12:00:00Z");
 
     @Test
+    void provenInactiveSessionClearsLegacyStaffProtection() {
+        StaffModeRecoveryFixture fixture = new StaffModeRecoveryFixture();
+        fixture.invulnerable = true;
+        fixture.collidable = false;
+        fixture.canPickupItems = false;
+
+        fixture.manager.recover(PLAYER_ID, null);
+        fixture.workers.runNext();
+        fixture.runEntityTasks();
+
+        assertFalse(fixture.invulnerable);
+        assertTrue(fixture.collidable);
+        assertTrue(fixture.canPickupItems);
+        assertFalse(fixture.manager.transitioning(PLAYER_ID));
+    }
+
+    @Test
+    void unrelatedPersistentInvulnerabilityIsPreserved() {
+        StaffModeRecoveryFixture fixture = new StaffModeRecoveryFixture();
+        fixture.invulnerable = true;
+        fixture.clearInventory();
+
+        fixture.manager.recover(PLAYER_ID, null);
+        fixture.workers.runNext();
+        fixture.runEntityTasks();
+
+        assertTrue(fixture.invulnerable);
+        assertFalse(fixture.manager.transitioning(PLAYER_ID));
+    }
+
+    @Test
+    void moderatorReconnectRepairsLegacyInvulnerabilityEvenAfterOtherFlagsReset() {
+        StaffModeRecoveryFixture fixture = new StaffModeRecoveryFixture();
+        fixture.moderator = true;
+        fixture.invulnerable = true;
+        fixture.clearInventory();
+
+        fixture.manager.recover(PLAYER_ID, null);
+        fixture.workers.runNext();
+        fixture.runEntityTasks();
+
+        assertFalse(fixture.invulnerable);
+        assertTrue(fixture.collidable);
+        assertTrue(fixture.canPickupItems);
+    }
+
+    @Test
+    void unrestrictedProtectionIsPreserved() {
+        StaffModeRecoveryFixture fixture = new StaffModeRecoveryFixture();
+        fixture.unrestricted = true;
+        fixture.invulnerable = true;
+        fixture.collidable = false;
+        fixture.canPickupItems = false;
+
+        fixture.manager.recover(PLAYER_ID, null);
+        fixture.workers.runNext();
+        fixture.runEntityTasks();
+
+        assertTrue(fixture.invulnerable);
+        assertFalse(fixture.collidable);
+        assertFalse(fixture.canPickupItems);
+        assertFalse(fixture.manager.transitioning(PLAYER_ID));
+    }
+
+    @Test
+    void verifiedExitRepairsAnAlreadyContaminatedSnapshot() throws Exception {
+        StaffModeRecoveryFixture fixture = new StaffModeRecoveryFixture();
+        StaffSessionSnapshot session = fixture.startExit();
+        fixture.invulnerable = true;
+        fixture.collidable = false;
+        fixture.canPickupItems = false;
+
+        fixture.completeVerifiedExit(session);
+        assertTrue(fixture.invulnerable, "repair must wait for verified durable closure and the entity scheduler");
+        fixture.runEntityTasks();
+
+        assertFalse(fixture.invulnerable);
+        assertFalse(fixture.manager.transitioning(PLAYER_ID));
+    }
+
+    @Test
     void ranklessDetachedSessionClosesWithoutReplayingSourceInventory() {
         StaffModeRecoveryFixture fixture = new StaffModeRecoveryFixture();
         fixture.durableSession = new StaffSessionSnapshot(UUID.randomUUID(), PLAYER_ID,

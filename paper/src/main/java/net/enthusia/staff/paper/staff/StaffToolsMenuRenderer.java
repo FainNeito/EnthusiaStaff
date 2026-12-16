@@ -2,8 +2,8 @@ package net.enthusia.staff.paper.staff;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.inventory.Inventory;
@@ -60,7 +60,7 @@ final class StaffToolsMenuRenderer {
         inventory.setItem(HEADER_SLOT, item(
                 Material.NETHER_STAR,
                 "Staff Dashboard",
-                List.of(Component.text("Investigate above. Patrol and session tools below.", NamedTextColor.GRAY))
+                List.of(Component.text("Investigate above. Patrol and session tools below.", StaffMessageStyle.THEME_MUTED))
         ));
         for (StaffToolDefinition tool : root.tools()) {
             int index = tool.ordinal();
@@ -73,32 +73,32 @@ final class StaffToolsMenuRenderer {
         inventory.setItem(INFO_SLOT, item(
                 Material.PAPER,
                 "Staff commands",
-                List.of(Component.text("Click for your available commands and shortcuts.", NamedTextColor.GRAY))
+                List.of(Component.text("Click for your available commands and shortcuts.", StaffMessageStyle.THEME_MUTED))
         ));
         inventory.setItem(LAUNCH_SLOT, item(
                 Material.FIREWORK_ROCKET,
                 "Launch Forward",
-                List.of(Component.text("Propel yourself in the direction you are facing.", NamedTextColor.GRAY),
-                        Component.text("Shortcut: sneak + right-click the Staff Tools star.", NamedTextColor.AQUA))
+                List.of(Component.text("Propel yourself in the direction you are facing.", StaffMessageStyle.THEME_MUTED),
+                        Component.text("Shortcut: sneak + right-click the Staff Tools star.", StaffMessageStyle.THEME_COPPER))
         ));
         inventory.setItem(EXIT_SLOT, item(
                 Material.BARRIER,
                 "Exit Staff Mode",
-                List.of(Component.text("Leaves staff mode and restores your saved inventory, location, and game state.", NamedTextColor.RED))
+                List.of(Component.text("Leaves staff mode and restores your saved inventory, location, and game state.", StaffMessageStyle.THEME_CRIMSON))
         ));
         inventory.setItem(CLOSE_SLOT, item(Material.BARRIER, "Close menu",
-                List.of(Component.text("Keep your current Staff Mode session.", NamedTextColor.GRAY))));
+                List.of(Component.text("Keep your current Staff Mode session.", StaffMessageStyle.THEME_MUTED))));
     }
 
     private static List<Component> toolLore(StaffToolDefinition tool) {
         List<Component> lore = new ArrayList<>();
         lore.add(Component.text(menuInstruction(tool),
-                NamedTextColor.GRAY));
+                StaffMessageStyle.THEME_MUTED));
         if (tool == StaffToolDefinition.PLAYER_INSPECTOR) {
-            lore.add(Component.text("Overview, history, flags, evidence and inventories.", NamedTextColor.GRAY));
+            lore.add(Component.text("Overview, history, flags, evidence and inventories.", StaffMessageStyle.THEME_MUTED));
         }
         if (tool.targetRequired()) {
-            lore.add(Component.text("The target is checked again before the action runs.", NamedTextColor.DARK_GRAY));
+            lore.add(Component.text("The target is checked again before the action runs.", StaffMessageStyle.THEME_MUTED));
         }
         return List.copyOf(lore);
     }
@@ -120,14 +120,14 @@ final class StaffToolsMenuRenderer {
                 "Loading players",
                 List.of(Component.text(
                         "Preparing the " + loading.tool().displayName() + " player list.",
-                        NamedTextColor.GRAY
+                        StaffMessageStyle.THEME_MUTED
                 ))
         ));
         inventory.setItem(BACK_SLOT, item(Material.ARROW, "Back to Staff Dashboard", List.of()));
         inventory.setItem(CLOSE_SLOT, item(
                 Material.BARRIER,
                 "Close",
-                List.of(Component.text("No action has been started.", NamedTextColor.GRAY))
+                List.of(Component.text("No action has been started.", StaffMessageStyle.THEME_MUTED))
         ));
     }
 
@@ -139,8 +139,8 @@ final class StaffToolsMenuRenderer {
                     Material.PLAYER_HEAD,
                     target.playerName(),
                     List.of(
-                            Component.text("Select for " + picker.tool().displayName() + '.', NamedTextColor.GRAY),
-                            Component.text("The player is checked again before the action runs.", NamedTextColor.DARK_GRAY)
+                            Component.text("Select for " + picker.tool().displayName() + '.', StaffMessageStyle.THEME_MUTED),
+                            Component.text("The player is checked again before the action runs.", StaffMessageStyle.THEME_MUTED)
                     )
             ));
         }
@@ -149,7 +149,7 @@ final class StaffToolsMenuRenderer {
                     Material.BARRIER,
                     "No available players",
                     List.of(Component.text("Use the documented command fallback if you need an offline lookup.",
-                            NamedTextColor.GRAY))
+                            StaffMessageStyle.THEME_MUTED))
             ));
         }
         inventory.setItem(BACK_SLOT, item(
@@ -166,42 +166,42 @@ final class StaffToolsMenuRenderer {
         inventory.setItem(REFRESH_SLOT, item(
                 Material.SUNFLOWER,
                 "Refresh players",
-                List.of(Component.text("Reload the online player list.", NamedTextColor.GRAY))
+                List.of(Component.text("Reload the online player list.", StaffMessageStyle.THEME_MUTED))
         ));
         inventory.setItem(INFO_SLOT, item(
                 Material.PAPER,
                 "Players " + (picker.page() + 1) + " of " + picker.totalPages(),
                 picker.truncated()
                         ? List.of(Component.text("Showing the first " + StaffToolsMenuView.MAX_TARGETS
-                                + " available players. Use a command for another target.", NamedTextColor.YELLOW))
-                        : List.of(Component.text("Vanished players are not included here.", NamedTextColor.GRAY))
+                                + " available players. Use a command for another target.", StaffMessageStyle.THEME_GOLD))
+                        : List.of(Component.text("Vanished players are not included here.", StaffMessageStyle.THEME_MUTED))
         ));
         inventory.setItem(CLOSE_SLOT, item(Material.BARRIER, "Close", List.of()));
     }
 
     private static Component title(StaffToolsMenuView view) {
         if (view instanceof StaffToolsMenuView.Investigation investigation) {
-            return Component.text("Investigate · " + investigation.target().playerName(), NamedTextColor.DARK_AQUA);
+            return Component.text("Investigate · " + investigation.target().playerName(), StaffMessageStyle.THEME_GOLD);
         }
         if (view instanceof StaffToolsMenuView.ExitConfirmation) {
-            return Component.text("Leave Staff Mode?", NamedTextColor.DARK_AQUA);
+            return Component.text("Leave Staff Mode?", StaffMessageStyle.THEME_GOLD);
         }
         if (view instanceof StaffToolsMenuView.TargetPicker picker) {
-            return Component.text("Select Player · " + picker.tool().displayName(), NamedTextColor.DARK_AQUA);
+            return Component.text("Select Player · " + picker.tool().displayName(), StaffMessageStyle.THEME_GOLD);
         }
         if (view instanceof StaffToolsMenuView.Loading loading) {
-            return Component.text("Loading · " + loading.tool().displayName(), NamedTextColor.DARK_AQUA);
+            return Component.text("Loading · " + loading.tool().displayName(), StaffMessageStyle.THEME_GOLD);
         }
-        return Component.text("Staff Dashboard", NamedTextColor.DARK_AQUA);
+        return Component.text("Staff Dashboard", StaffMessageStyle.THEME_GOLD);
     }
 
     private static void renderInvestigation(Inventory inventory, StaffToolsMenuView.Investigation view) {
         inventory.setItem(HEADER_SLOT, item(Material.PLAYER_HEAD, view.target().playerName(),
-                List.of(Component.text("Choose what to review for this player.", NamedTextColor.GRAY))));
+                List.of(Component.text("Choose what to review for this player.", StaffMessageStyle.THEME_MUTED))));
         for (InvestigationMenuAction action : view.actions()) {
             inventory.setItem(action.slot(), item(action.material(), action.label(), List.of(
-                    Component.text(action.description(), NamedTextColor.GRAY),
-                    Component.text('/' + action.command(view.target().playerName()), NamedTextColor.DARK_GRAY))));
+                    Component.text(action.description(), StaffMessageStyle.THEME_MUTED),
+                    Component.text('/' + action.command(view.target().playerName()), StaffMessageStyle.THEME_MUTED))));
         }
         inventory.setItem(BACK_SLOT, item(Material.ARROW, "Choose another player", List.of()));
         inventory.setItem(INFO_SLOT, item(Material.PAPER, "Player command shortcuts", List.of()));
@@ -210,7 +210,7 @@ final class StaffToolsMenuRenderer {
 
     private static void renderExitConfirmation(Inventory inventory) {
         inventory.setItem(HEADER_SLOT, item(Material.NETHER_STAR, "Leave Staff Mode?", List.of(
-                Component.text("Restore your saved inventory, location and game state.", NamedTextColor.GRAY))));
+                Component.text("Restore your saved inventory, location and game state.", StaffMessageStyle.THEME_MUTED))));
         inventory.setItem(CANCEL_EXIT_SLOT, item(Material.ARROW, "Keep Staff Mode", List.of()));
         inventory.setItem(CONFIRM_EXIT_SLOT, item(Material.RED_CONCRETE, "Confirm leaving Staff Mode", List.of()));
         inventory.setItem(CLOSE_SLOT, item(Material.BARRIER, "Close menu", List.of()));
@@ -226,7 +226,7 @@ final class StaffToolsMenuRenderer {
     private static ItemStack item(Material material, String name, List<Component> lore) {
         ItemStack item = ItemStack.of(material);
         ItemMeta meta = item.getItemMeta();
-        meta.displayName(Component.text(name, NamedTextColor.WHITE));
+        meta.displayName(Component.text(name, StaffMessageStyle.THEME_CREAM));
         meta.lore(lore);
         item.setItemMeta(meta);
         return item;

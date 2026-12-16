@@ -9,6 +9,7 @@ load: POSTWORLD
 loadbefore:
   - TigerReports
 softdepend:
+  - UnlimitedNameTags
   - voicechat
   - ViaVersion
   - floodgate
@@ -108,17 +109,25 @@ commands:
     usage: /staffinv
     aliases: [staffinventory]
     permission: enthusiastaff.staffmode
+  follow:
+    description: Follow a player through their Spectator camera
+    usage: /follow <player>
+    permission: enthusiastaff.stafftools.spectate
   stafftools:
     description: Use the staff-mode operational tool menu and text fallbacks
-    usage: /stafftools [help | random | launch | spectate <player>]
+    usage: /stafftools [help | random | launch | follow <player> | spectate <player> | flyspeed <1-10>]
     permission: enthusiastaff.stafftools.menu
   cheattester:
     description: Configure and run bounded evidence-only cheat tester probes and virtual fake bases
     usage: /cheattester <select|run|cancel|status|config|base>
     permission: enthusiastaff.cheattester
+  staffprobe:
+    description: Visit a probe from a moderation staff alert
+    usage: /staffprobe <probe-id>
+    permission: enthusiastaff.staffmode
   fakebase:
-    description: Manage bounded client-only fake-base probes
-    usage: /fakebase <create|extend|clear|teleport|status> [player]
+    description: Manage client-only fake bases and ore decoys
+    usage: /fakebase <create|ore|extend|clear|teleport|status> [player]
     permission: enthusiastaff.cheattester.fake-base
   vanish:
     description: Toggle durable rank-aware vanish or spectator tab presentation
@@ -163,6 +172,9 @@ commands:
 permissions:
   enthusiastaff.punish.offduty:
     description: Use /punish without an active Staff Mode session (grant deliberately, e.g. Mod and above)
+    default: false
+  rosechat.channel.staff:
+    description: Access the private RoseChat staff channel
     default: false
   enthusiastaff.investigation.view:
     description: View active player investigation flags
@@ -311,14 +323,29 @@ permissions:
     default: false
   enthusiastaff.identity.helper:
     default: false
+    children:
+      enthusiastaff.staffchat: true
+      rosechat.channel.staff: true
   enthusiastaff.identity.mod:
     default: false
+    children:
+      enthusiastaff.staffchat: true
+      rosechat.channel.staff: true
   enthusiastaff.identity.admin:
     default: false
+    children:
+      enthusiastaff.staffchat: true
+      rosechat.channel.staff: true
   enthusiastaff.identity.owner:
     default: false
+    children:
+      enthusiastaff.staffchat: true
+      rosechat.channel.staff: true
   enthusiastaff.identity.developer:
     default: false
+    children:
+      enthusiastaff.staffchat: true
+      rosechat.channel.staff: true
   enthusiastaff.rank.helper:
     default: false
     children:
@@ -333,7 +360,6 @@ permissions:
       enthusiastaff.alerts: true
       enthusiastaff.freeze: true
       enthusiastaff.freeze.chat: true
-      enthusiastaff.staffmode: true
       enthusiastaff.stafftools.teleport: true
       enthusiastaff.stafftools.spectate: true
       enthusiastaff.stafftools.menu: true
@@ -376,6 +402,7 @@ permissions:
     default: false
     children:
       enthusiastaff.rank.helper: true
+      enthusiastaff.staffmode: true
       enthusiastaff.vanish: true
       enthusiastaff.history.view-sensitive: true
       enthusiastaff.punishment.requests.review: true

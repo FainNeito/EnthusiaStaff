@@ -225,8 +225,11 @@ final class JdbcPunishmentRequestNotifications {
         payload.put("requestId", request.requestId().toString());
         payload.put("requestRevision", request.revision());
         payload.put("requesterId", request.proposal().requester().id().toString());
+        payload.put("requesterName", request.proposal().requester().displayName());
+        payload.put("requesterRank", request.proposal().requester().rank().name());
         payload.put("targetId", request.proposal().targetId().toString());
         payload.put("reasonId", request.proposal().reasonId());
+        payload.put("publicReason", request.proposal().publicReason());
         payload.put("requiredRank", approvalMinimum(request.proposal().requiredRank()).name());
         payload.put("visibility", request.proposal().visibility().name());
         payload.put("occurrenceKey", occurrence.key());

@@ -22,9 +22,14 @@ class RoseChatStaffChannelVisibilityTest {
                 HIDDEN, context(ChannelClassification.STAFF)));
     }
 
-    @Test void publicChatStillRespectsWorldVanishFiltering() {
-        assertFalse(RoseChatIntegration.canReceiveChannelMessage(
+    @Test void selectedPublicChatDoesNotRequireWorldVisibility() {
+        assertTrue(RoseChatIntegration.canReceiveChannelMessage(
                 HIDDEN, context(ChannelClassification.PUBLIC)));
+    }
+
+    @Test void privateChannelsStillRespectWorldVanishFiltering() {
+        assertFalse(RoseChatIntegration.canReceiveChannelMessage(
+                HIDDEN, context(ChannelClassification.PRIVATE)));
     }
 
     private static ChannelRecipientContext context(ChannelClassification classification) {

@@ -31,6 +31,16 @@ final class FakeBaseWorldBlockView implements FakeBasePlacementPlanner.BlockView
     }
 
     @Override
+    public boolean occludes(int x, int y, int z) {
+        return world.getBlockAt(x, y, z).getType().isOccluding();
+    }
+
+    @Override
+    public Material oreHost(int x, int y, int z) {
+        return world.getBlockAt(x, y, z).getType();
+    }
+
+    @Override
     public boolean isSafeFloor(int x, int y, int z) {
         Material material = world.getBlockAt(x, y, z).getType();
         return material.isSolid() && material != Material.MAGMA_BLOCK

@@ -148,7 +148,7 @@ class ConfigurationReloadCoordinatorTest {
     }
 
     @Test
-    void moderationPresentationOnlyChangeDoesNotRestartWorkerOrResetRuntimeServices() {
+    void moderationSettingsChangeDoesNotRestartWorkerOrResetRuntimeServices() {
         CountingFactory factory = new CountingFactory();
         PaperConfigurationSnapshot active = snapshot(enabled(10), restart(4, 256, "SMP"));
         PunishmentRequestAlertController controller = controller(active, factory);
@@ -158,7 +158,9 @@ class ConfigurationReloadCoordinatorTest {
                 false,
                 true,
                 ZoneId.of("America/Chicago"),
-                new SanctionActionLimits(5, 250, false)
+                new SanctionActionLimits(5, 250, false),
+                false,
+                false
         );
         PaperConfigurationSnapshot candidate = new PaperConfigurationSnapshot(
                 1,

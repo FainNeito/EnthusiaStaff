@@ -6,6 +6,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import net.enthusia.staff.domain.player.PlayerNames;
 import net.dv8tion.jda.api.JDA;
 import net.enthusia.staff.persistence.DiscordRoleSyncPersistenceRuntime;
 import net.enthusia.staff.persistence.DiscordStaffReadRuntime;
@@ -221,6 +223,10 @@ final class StaffModerationRuntime implements AutoCloseable {
 
     SignedComponentCodec components() {
         return componentCodec;
+    }
+
+    String playerName(UUID playerId) {
+        return data.player(playerId).map(PlayerNames::label).orElse(PlayerNames.UNKNOWN_PLAYER);
     }
 
     MinecraftProfileLookup minecraftProfiles() {

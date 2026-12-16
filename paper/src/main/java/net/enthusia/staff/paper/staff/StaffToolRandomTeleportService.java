@@ -179,7 +179,7 @@ final class StaffToolRandomTeleportService {
 
     private static CandidateEligibility candidateFilter(JavaPlugin plugin, StaffModeManager staffMode,
             VanishManager vanish, FreezeManager freeze, StaffToolSettings settings) {
-        boolean skipIdle = plugin.getConfig().getBoolean("staff-tools.random-teleport.skip-idle", false);
+        boolean skipIdle = plugin.getConfig().getBoolean("staff-tools.random-teleport.skip-idle", true);
         long seconds = plugin.getConfig().getLong("staff-tools.random-teleport.idle-seconds", 300L);
         if (seconds < 30 || seconds > 3600) { throw new IllegalArgumentException("patrol idle-seconds must be 30..3600"); }
         return (actor, target) -> {

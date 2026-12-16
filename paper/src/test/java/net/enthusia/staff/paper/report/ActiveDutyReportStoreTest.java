@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.enthusia.staff.common.IdempotencyKey;
 import net.enthusia.staff.domain.ports.ReportStore;
@@ -31,7 +32,7 @@ class ActiveDutyReportStoreTest {
     @Test
     void inactiveActorCannotReachReportMutationStore() {
         CountingStore delegate = new CountingStore();
-        ActiveDutyReportStore store = new ActiveDutyReportStore(delegate, ignored -> false);
+        ActiveDutyReportStore store = new ActiveDutyReportStore(delegate, ignored -> false, () -> true);
 
         ReportStateChangeResult result = store.changeState(request(ACTOR_ID));
 
@@ -43,7 +44,7 @@ class ActiveDutyReportStoreTest {
     @Test
     void activeActorStillUsesUnderlyingReportMutationStore() {
         CountingStore delegate = new CountingStore();
-        ActiveDutyReportStore store = new ActiveDutyReportStore(delegate, ACTOR_ID::equals);
+        ActiveDutyReportStore store = new ActiveDutyReportStore(delegate, ACTOR_ID::equals, () -> true);
 
         ReportStateChangeResult result = store.changeState(request(ACTOR_ID));
 
@@ -52,9 +53,25 @@ class ActiveDutyReportStoreTest {
     }
 
     @Test
+    void reportMutationUsesCurrentDutyRequirementWhenQueuedWorkReachesStore() {
+        CountingStore delegate = new CountingStore();
+        AtomicBoolean required = new AtomicBoolean(true);
+        ActiveDutyReportStore store = new ActiveDutyReportStore(delegate, ignored -> false, required::get);
+
+        assertInstanceOf(ReportStateChangeResult.Rejected.class, store.changeState(request(ACTOR_ID)));
+
+        required.set(false);
+        assertInstanceOf(ReportStateChangeResult.Applied.class, store.changeState(request(ACTOR_ID)));
+
+        required.set(true);
+        assertInstanceOf(ReportStateChangeResult.Rejected.class, store.changeState(request(ACTOR_ID)));
+        assertEquals(1, delegate.changes.get());
+    }
+
+    @Test
     void consoleActorPreservesSystemMutationPathWithoutPlayerSession() {
         CountingStore delegate = new CountingStore();
-        ActiveDutyReportStore store = new ActiveDutyReportStore(delegate, ignored -> false);
+        ActiveDutyReportStore store = new ActiveDutyReportStore(delegate, ignored -> false, () -> true);
 
         ReportStateChangeResult result = store.changeState(request(CONSOLE_ACTOR_ID));
 

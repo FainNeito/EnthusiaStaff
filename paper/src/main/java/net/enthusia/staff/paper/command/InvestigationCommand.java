@@ -1,5 +1,6 @@
 package net.enthusia.staff.paper.command;
 
+import net.enthusia.staff.domain.player.PlayerNames;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Arrays;
@@ -123,22 +124,30 @@ public final class InvestigationCommand implements CommandExecutor {
         var noteStore = notes.get();
         var recentNotes = noteStore == null ? java.util.List.<net.enthusia.staff.domain.ports.StaffNoteStore.StaffNote>of()
                 : noteStore.recent(targetId, 10);
+        PlayerNames names = new PlayerNames(directory.get());
+        var noteActors = recentNotes.stream().map(note -> names.apply(note.actorId())).toList();
+        var flagActors = result.stream().map(flag -> names.apply(flag.actorId())).toList();
         owned(actor, () -> {
             if (PaperActorResolver.resolve(actor).isEmpty()) { return; }
             if (actor.hasPermission(net.enthusia.staff.paper.staff.InvestigationJoinListener.NOTES)) {
                 actor.sendMessage(StaffMessageStyle.style("Recent staff notes (up to 10): " + recentNotes.size()));
-                recentNotes.forEach(note -> actor.sendMessage(StaffMessageStyle.style(
-                        note.createdAt() + " | actor " + note.actorId() + " | " + note.noteText())));
+                for (int index = 0; index < recentNotes.size(); index++) {
+                    var note = recentNotes.get(index);
+                    actor.sendMessage(StaffMessageStyle.style(
+                            note.createdAt() + " | actor " + noteActors.get(index) + " | " + note.noteText()));
+                }
             }
             if (!actor.hasPermission(VIEW)) { return; }
             actor.sendMessage(StaffMessageStyle.style("Active investigation flags (up to 20): " + result.size()));
-            result.forEach(flag -> renderFlag(actor, flag));
+            for (int index = 0; index < result.size(); index++) {
+                renderFlag(actor, result.get(index), flagActors.get(index));
+            }
         });
     }
 
-    private static void renderFlag(Player actor, InvestigationFlag flag) {
+    private static void renderFlag(Player actor, InvestigationFlag flag, String actorName) {
         actor.sendMessage(StaffMessageStyle.style(flag.flagId() + " | " + flag.category()
-                + " | " + flag.reason() + " | actor " + flag.actorId() + " | created " + flag.createdAt()
+                + " | " + flag.reason() + " | actor " + actorName + " | created " + flag.createdAt()
                 + " | expiry " + (flag.expiresAt() == null ? "permanent" : flag.expiresAt())
                 + " | case " + (flag.caseId() == null ? "none" : flag.caseId())));
     }

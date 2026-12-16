@@ -11,6 +11,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import net.enthusia.staff.domain.ports.ReportStore;
 import net.enthusia.staff.domain.report.ReportSummary;
+import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
@@ -74,7 +75,7 @@ final class InspectReportSection {
     }
 
     private static Component action(String label, String command) {
-        return Component.text(label, NamedTextColor.AQUA)
+        return Component.text(label, StaffMessageStyle.THEME_COPPER)
                 .clickEvent(ClickEvent.runCommand(command))
                 .hoverEvent(HoverEvent.showText(Component.text(command, NamedTextColor.GRAY)));
     }

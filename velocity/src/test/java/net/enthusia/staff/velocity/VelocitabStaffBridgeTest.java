@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
 class VelocitabStaffBridgeTest {
+    private static final String FOUNDER_NAME = "Founder";
     private static final String MOD = "Mod";
     private static final String ADMIN = "Admin";
     private static final String MOD_RANK = "mod";
@@ -183,6 +184,37 @@ class VelocitabStaffBridgeTest {
     }
 
     @Test
+    void founderSeesVerifiedStaffModeEvenWhenAnotherTabIntegrationHidesTheEntry() throws ReflectiveOperationException {
+        Player founder = player(UUID.randomUUID(), FOUNDER_NAME, "founder");
+        Player admin = player(UUID.randomUUID(), ADMIN, "admin", "Frontier");
+        Player mod = player(UUID.randomUUID(), MOD, MOD_RANK, SMP_SERVER);
+        FakeApi api = new FakeApi();
+        api.integration = new VanishIntegration() {
+            public boolean canSee(String viewer, String target) { return false; }
+            public boolean isVanished(String name) { return true; }
+        };
+        try (VelocitabStaffBridge bridge = bridge(api, List.of(founder, admin, mod))) {
+            setPresence(bridge, new StaffTabPresence(
+                    Map.of(admin.getUniqueId(), StaffRank.ADMIN, mod.getUniqueId(), StaffRank.MOD),
+                    Set.of(admin.getUniqueId())),
+                    Map.of(founder.getUniqueId(), StaffRank.FOUNDER, admin.getUniqueId(), StaffRank.ADMIN,
+                            mod.getUniqueId(), StaffRank.MOD),
+                    Set.of(founder.getUniqueId(), admin.getUniqueId(), mod.getUniqueId()), System.nanoTime());
+
+            assertTrue(api.integration.canSee(FOUNDER_NAME, ADMIN));
+            assertFalse(api.integration.canSee(FOUNDER_NAME, MOD));
+            assertFalse(api.integration.canSee(MOD, ADMIN));
+            var plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText();
+            assertEquals("[SM] Admin", plain.serialize(bridge.founderStaffModeRoster(founder)));
+            assertEquals("", plain.serialize(bridge.founderStaffModeRoster(mod)));
+            var verified = VelocitabStaffBridge.class.getDeclaredField("verifiedPresence");
+            verified.trySetAccessible();
+            verified.set(bridge, null);
+            assertEquals("", plain.serialize(bridge.founderStaffModeRoster(founder)));
+        }
+    }
+
+    @Test
     void markersPreserveForeignNamesAndCleanupRestoresOnlyOwnedValues() throws ReflectiveOperationException {
         Player player = player(UUID.randomUUID(), STAFF, MOD_RANK);
         FakeApi api = new FakeApi();
@@ -232,7 +264,7 @@ class VelocitabStaffBridgeTest {
         Player ordinary = player(ordinaryId, ORDINARY, NO_STAFF_RANK, SMP_SERVER);
         Player hidden = player(hiddenId, HIDDEN, MOD_RANK, SMP_SERVER);
         Player ordinaryViewer = player(ordinaryViewerId, VIEWER, NO_STAFF_RANK, SMP_SERVER);
-        Player founderViewer = player(founderViewerId, "Founder", FOUNDER_RANK, SMP_SERVER);
+        Player founderViewer = player(founderViewerId, FOUNDER_NAME, FOUNDER_RANK, SMP_SERVER);
         VelocitabStaffBridge bridge = bridge(new FakeApi(),
                 List.of(ordinary, hidden, ordinaryViewer, founderViewer));
 

@@ -17,12 +17,16 @@ import net.enthusia.staff.domain.auth.Actor;
 import net.enthusia.staff.domain.casefile.CaseReview;
 import net.enthusia.staff.domain.escalation.PunishmentStep;
 import net.enthusia.staff.domain.escalation.ReasonPolicy;
+import net.enthusia.staff.domain.player.PlayerIdentity;
+import net.enthusia.staff.domain.player.PlayerNames;
 import net.enthusia.staff.domain.history.ModerationHistoryEntry;
 import net.enthusia.staff.domain.sanction.ActiveSanction;
 import net.enthusia.staff.domain.sanction.SanctionLength;
 import net.enthusia.staff.domain.sanction.SanctionSpec;
+import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -102,14 +106,16 @@ final class PunishmentGuiRenderer {
         List<Player> sorted = targets.stream()
                 .sorted(java.util.Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
-        List<java.util.UUID> ids = sorted.stream().map(Player::getUniqueId).toList();
+        List<PunishmentTargetPickerHolder.Target> pickerTargets = sorted.stream()
+                .map(player -> new PunishmentTargetPickerHolder.Target(player.getUniqueId(), player.getName()))
+                .toList();
         PunishmentTargetPickerHolder holder = new PunishmentTargetPickerHolder(
-                viewerId, commandName, page, ids
+                viewerId, commandName, page, pickerTargets
         );
         Inventory inventory = Bukkit.createInventory(
                 holder,
                 54,
-                Component.text("Punish · Select Player", NamedTextColor.DARK_AQUA)
+                Component.text("Punish · Select Player", StaffMessageStyle.THEME_GOLD)
         );
         holder.attach(inventory);
         fill(inventory);
@@ -138,18 +144,18 @@ final class PunishmentGuiRenderer {
             inventory.setItem(13, item(
                     Material.OAK_SIGN,
                     "Choose a Category",
-                    NamedTextColor.AQUA,
+                    StaffMessageStyle.THEME_COPPER,
                     List.of(
-                            Component.text("Pick what happened, not the punishment.", NamedTextColor.WHITE),
-                            Component.text("Each category contains exact rule violations.", NamedTextColor.GRAY),
-                            Component.text("Or use Search below to find one directly.", NamedTextColor.GRAY)
+                            Component.text("Pick what happened, not the punishment.", StaffMessageStyle.THEME_CREAM),
+                            Component.text("Each category contains exact rule violations.", StaffMessageStyle.THEME_MUTED),
+                            Component.text("Or use Search below to find one directly.", StaffMessageStyle.THEME_MUTED)
                     )
             ));
         }
         inventory.setItem(48, pageLabel("Categories", categories.size(), categories.size(), 0));
         footerHistory(inventory);
         inventory.setItem(SEARCH_SLOT, searchButton());
-        inventory.setItem(CLOSE_SLOT, button(Material.BARRIER, CLOSE_LABEL, NamedTextColor.RED));
+        inventory.setItem(CLOSE_SLOT, button(Material.BARRIER, CLOSE_LABEL, StaffMessageStyle.THEME_CRIMSON));
     }
 
     static int categorySlot(int index, int total) {
@@ -174,25 +180,25 @@ final class PunishmentGuiRenderer {
             List<ReasonPolicy> reasons
     ) {
         List<Component> lore = new ArrayList<>();
-        lore.add(Component.text(category.description(), NamedTextColor.GRAY));
+        lore.add(Component.text(category.description(), StaffMessageStyle.THEME_MUTED));
         lore.add(Component.empty());
         lore.add(Component.text(reasons.size() + (reasons.size() == 1 ? " specific reason" : " specific reasons"),
                 category.color()).decoration(TextDecoration.BOLD, true));
         List<ReasonPolicy> examples = categoryExamples(reasons);
         if (!examples.isEmpty()) {
-            lore.add(Component.text("INCLUDES", NamedTextColor.DARK_GRAY)
+            lore.add(Component.text("INCLUDES", StaffMessageStyle.THEME_MUTED)
                     .decoration(TextDecoration.BOLD, true));
             examples.stream().limit(2).forEach(policy ->
-                    lore.add(Component.text(" • " + compact(policy.publicReason(), 42), NamedTextColor.WHITE)));
+                    lore.add(Component.text(" • " + compact(policy.publicReason(), 42), StaffMessageStyle.THEME_CREAM)));
         }
         int recentCases = reasons.stream().map(ReasonPolicy::family).distinct()
                 .mapToInt(overview::familyCaseCount).sum();
         if (overview.casesAvailable() && recentCases > 0) {
             lore.add(Component.text("Recent cases in these families: " + recentCases
-                    + (overview.recentCasesTruncated() ? "+" : ""), NamedTextColor.GOLD));
+                    + (overview.recentCasesTruncated() ? "+" : ""), StaffMessageStyle.THEME_GOLD));
         }
         lore.add(Component.empty());
-        lore.add(Component.text("Click to browse exact violations", NamedTextColor.YELLOW));
+        lore.add(Component.text("Click to browse exact violations", StaffMessageStyle.THEME_GOLD));
         return List.copyOf(lore);
     }
 
@@ -235,8 +241,8 @@ final class PunishmentGuiRenderer {
         inventory.setItem(48, pageLabel("Reasons", reasons.size(), CONTENT_SIZE, state.page()));
         footerHistory(inventory);
         inventory.setItem(SEARCH_SLOT, searchButton());
-        inventory.setItem(BACK_SLOT, button(Material.ARROW, "Back · Categories", NamedTextColor.AQUA));
-        inventory.setItem(CLOSE_SLOT, button(Material.BARRIER, CLOSE_LABEL, NamedTextColor.RED));
+        inventory.setItem(BACK_SLOT, button(Material.ARROW, "Back · Categories", StaffMessageStyle.THEME_COPPER));
+        inventory.setItem(CLOSE_SLOT, button(Material.BARRIER, CLOSE_LABEL, StaffMessageStyle.THEME_CRIMSON));
     }
 
     private void renderSearch(Inventory inventory, PunishmentGuiState.Search state, Actor actor) {
@@ -248,7 +254,7 @@ final class PunishmentGuiRenderer {
                     reasonLore(policy, state.overview()).stream(),
                     java.util.stream.Stream.of(Component.text("Category: "
                             + PunishmentGuiCategory.forFamily(policy.family()).title(),
-                            NamedTextColor.GRAY))
+                            StaffMessageStyle.THEME_MUTED))
             ).toList();
             inventory.setItem(CONTENT_START + index, item(
                     reasonMaterial(policy), policy.publicReason(), reasonNameColor(policy), lore
@@ -260,15 +266,15 @@ final class PunishmentGuiRenderer {
         pageControls(inventory, state.page(), results.size());
         inventory.setItem(48, pageLabel("Matches", results.size(), CONTENT_SIZE, state.page()));
         footerHistory(inventory);
-        inventory.setItem(BACK_SLOT, button(Material.ARROW, "Back to Categories", NamedTextColor.AQUA));
+        inventory.setItem(BACK_SLOT, button(Material.ARROW, "Back to Categories", StaffMessageStyle.THEME_COPPER));
         inventory.setItem(SEARCH_SLOT, searchButton());
-        inventory.setItem(CLOSE_SLOT, button(Material.BARRIER, CLOSE_LABEL, NamedTextColor.RED));
+        inventory.setItem(CLOSE_SLOT, button(Material.BARRIER, CLOSE_LABEL, StaffMessageStyle.THEME_CRIMSON));
     }
 
     private static ItemStack searchButton() {
-        return item(Material.COMPASS, "Search All Reasons", NamedTextColor.AQUA, List.of(
-                Component.text("Find a specific reason by name, ID or example.", NamedTextColor.GRAY),
-                Component.text("Type privately in the next chat prompt.", NamedTextColor.YELLOW)
+        return item(Material.COMPASS, "Search All Reasons", StaffMessageStyle.THEME_COPPER, List.of(
+                Component.text("Find a specific reason by name, ID or example.", StaffMessageStyle.THEME_MUTED),
+                Component.text("Type privately in the next chat prompt.", StaffMessageStyle.THEME_GOLD)
         ));
     }
 
@@ -293,22 +299,22 @@ final class PunishmentGuiRenderer {
         inventory.setItem(41, historySummaryItem(state));
         inventory.setItem(43, authorityItem(actor, policy));
 
-        inventory.setItem(BACK_SLOT, button(Material.ARROW, "Back · Reasons", NamedTextColor.AQUA));
+        inventory.setItem(BACK_SLOT, button(Material.ARROW, "Back · Reasons", StaffMessageStyle.THEME_COPPER));
         footerHistory(inventory);
         inventory.setItem(CONFIRM_SLOT, policy == null
-                ? item(Material.GRAY_DYE, "Reason Unavailable", NamedTextColor.RED,
-                        List.of(Component.text("Go back and choose a current reason.", NamedTextColor.YELLOW)))
+                ? item(Material.GRAY_DYE, "Reason Unavailable", StaffMessageStyle.THEME_CRIMSON,
+                        List.of(Component.text("Go back and choose a current reason.", StaffMessageStyle.THEME_GOLD)))
                 : item(Material.LIME_CONCRETE, "Submit Punishment", NamedTextColor.GREEN,
                         List.of(
-                                Component.text("Applies this sanction or requests approval", NamedTextColor.WHITE),
-                                Component.text("depending on your rank.", NamedTextColor.GRAY),
-                                Component.text("The reason and outcome are checked again.", NamedTextColor.GRAY)
+                                Component.text("Applies this sanction or requests approval", StaffMessageStyle.THEME_CREAM),
+                                Component.text("depending on your rank.", StaffMessageStyle.THEME_MUTED),
+                                Component.text("The reason and outcome are checked again.", StaffMessageStyle.THEME_MUTED)
                         )));
         inventory.setItem(CLOSE_SLOT, item(
                 Material.BARRIER,
                 "Save Draft & Close",
-                NamedTextColor.RED,
-                List.of(Component.text("The draft remains resumable for its configured lifetime.", NamedTextColor.GRAY))
+                StaffMessageStyle.THEME_CRIMSON,
+                List.of(Component.text("The draft remains resumable for its configured lifetime.", StaffMessageStyle.THEME_MUTED))
         ));
     }
 
@@ -328,15 +334,15 @@ final class PunishmentGuiRenderer {
         int page = state.history().page();
         int totalPages = state.history().totalPages();
         if (page > FIRST_HISTORY_PAGE) {
-            inventory.setItem(PREVIOUS_SLOT, button(Material.ARROW, "Previous History Page", NamedTextColor.AQUA));
+            inventory.setItem(PREVIOUS_SLOT, button(Material.ARROW, "Previous History Page", StaffMessageStyle.THEME_COPPER));
         }
         if (page < totalPages) {
-            inventory.setItem(NEXT_SLOT, button(Material.ARROW, "Next History Page", NamedTextColor.AQUA));
+            inventory.setItem(NEXT_SLOT, button(Material.ARROW, "Next History Page", StaffMessageStyle.THEME_COPPER));
         }
-        inventory.setItem(BACK_SLOT, button(Material.ARROW, "Back", NamedTextColor.AQUA));
+        inventory.setItem(BACK_SLOT, button(Material.ARROW, "Back", StaffMessageStyle.THEME_COPPER));
         inventory.setItem(48, pageLabel("History", state.history().totalEntries(),
                 CONTENT_SIZE, Math.max(0, page - 1)));
-        inventory.setItem(CLOSE_SLOT, button(Material.BARRIER, CLOSE_LABEL, NamedTextColor.RED));
+        inventory.setItem(CLOSE_SLOT, button(Material.BARRIER, CLOSE_LABEL, StaffMessageStyle.THEME_CRIMSON));
     }
 
     private void renderHeader(Inventory inventory, PunishmentGuiState state) {
@@ -356,11 +362,11 @@ final class PunishmentGuiRenderer {
         boolean reviewing = state instanceof PunishmentGuiState.Review;
         return item(Material.KNOWLEDGE_BOOK,
                 "Punishment | " + phase,
-                NamedTextColor.AQUA,
+                StaffMessageStyle.THEME_COPPER,
                 List.of(
-                        Component.text("1  Choose what happened", NamedTextColor.WHITE),
-                        Component.text("2  Review the calculated outcome", NamedTextColor.WHITE),
-                        Component.text("3  Submit or request approval", NamedTextColor.WHITE),
+                        Component.text("1  Choose what happened", StaffMessageStyle.THEME_CREAM),
+                        Component.text("2  Review the calculated outcome", StaffMessageStyle.THEME_CREAM),
+                        Component.text("3  Submit or request approval", StaffMessageStyle.THEME_CREAM),
                         Component.text(reviewing
                                         ? "Check the player, reason and sanctions before submitting."
                                         : "No punishment happens when browsing.",
@@ -375,40 +381,39 @@ final class PunishmentGuiRenderer {
                 ? overview.historyAvailable()
                 : history.available();
         if (!historyAvailable) {
-            lore.add(Component.text("Timeline: unavailable", NamedTextColor.RED));
+            lore.add(Component.text("Timeline: unavailable", StaffMessageStyle.THEME_CRIMSON));
         } else {
-            lore.add(Component.text("History events: " + overview.totalHistoryEntries(), NamedTextColor.WHITE));
+            lore.add(Component.text("History events: " + overview.totalHistoryEntries(), StaffMessageStyle.THEME_CREAM));
         }
         if (!overview.casesAvailable()) {
-            lore.add(Component.text("Recent cases: unavailable", NamedTextColor.RED));
+            lore.add(Component.text("Recent cases: unavailable", StaffMessageStyle.THEME_CRIMSON));
         } else {
             lore.add(Component.text(
                     "Recent punishments: " + overview.recentCases().size()
                             + (overview.recentCasesTruncated() ? "+" : ""),
-                    NamedTextColor.GRAY
+                    StaffMessageStyle.THEME_MUTED
             ));
-            lore.add(Component.text("Recent warnings: " + overview.recentWarningCount(), NamedTextColor.GRAY));
+            lore.add(Component.text("Recent warnings: " + overview.recentWarningCount(), StaffMessageStyle.THEME_MUTED));
             overview.latestCase().ifPresent(review -> lore.add(Component.text(
                     "Last: " + compact(review.publicReason(), 42),
-                    NamedTextColor.GRAY
+                    StaffMessageStyle.THEME_MUTED
             )));
         }
-        lore.add(Component.text("Click to view the full history", NamedTextColor.YELLOW));
-        return item(Material.BOOK, "Punishment History", NamedTextColor.AQUA, lore);
+        lore.add(Component.text("Click to view the full history", StaffMessageStyle.THEME_GOLD));
+        return item(Material.BOOK, "Punishment History", StaffMessageStyle.THEME_COPPER, lore);
     }
 
     private static ItemStack targetItem(PunishmentGuiState state) {
         boolean online = Bukkit.getPlayer(state.target().playerId()) != null;
         List<Component> lore = new ArrayList<>();
-        lore.add(Component.text("Platform: " + state.target().platform(), NamedTextColor.GRAY));
+        lore.add(Component.text("Platform: " + state.target().platform(), StaffMessageStyle.THEME_MUTED));
         lore.add(booleanLine("Online", online));
         lore.add(Component.text("Last seen: " + formatInstant(state.target().lastSeenAt(), state.overview()),
-                NamedTextColor.GRAY));
-        lore.add(Component.text("ID: " + state.target().playerId(), NamedTextColor.DARK_GRAY));
+                StaffMessageStyle.THEME_MUTED));
         return playerHead(
                 state.target().playerId(),
                 targetName(state.target()),
-                NamedTextColor.WHITE,
+                StaffMessageStyle.THEME_CREAM,
                 lore
         );
     }
@@ -416,35 +421,35 @@ final class PunishmentGuiRenderer {
     private static ItemStack activeSanctionsItem(PunishmentGuiOverview overview) {
         List<Component> lore = new ArrayList<>();
         if (!overview.sanctionsAvailable()) {
-            lore.add(Component.text("Active sanctions: unavailable", NamedTextColor.RED));
-            return item(Material.IRON_BARS, "Active Sanctions", NamedTextColor.RED, lore);
+            lore.add(Component.text("Active sanctions: unavailable", StaffMessageStyle.THEME_CRIMSON));
+            return item(Material.IRON_BARS, "Active Sanctions", StaffMessageStyle.THEME_CRIMSON, lore);
         }
         if (overview.activeSanctions().isEmpty()) {
             lore.add(Component.text("None", NamedTextColor.GREEN));
         } else {
-            lore.add(Component.text("Count: " + overview.activeSanctions().size(), NamedTextColor.RED));
+            lore.add(Component.text("Count: " + overview.activeSanctions().size(), StaffMessageStyle.THEME_CRIMSON));
             overview.activeSanctions().stream().limit(MAX_HEADER_SANCTIONS)
                     .forEach(sanction -> lore.add(activeSanctionLine(sanction, overview)));
             if (overview.activeSanctions().size() > MAX_HEADER_SANCTIONS) {
                 lore.add(Component.text("… +" + (overview.activeSanctions().size() - MAX_HEADER_SANCTIONS) + " more",
-                        NamedTextColor.DARK_GRAY));
+                        StaffMessageStyle.THEME_MUTED));
             }
         }
         return item(Material.IRON_BARS, "Active Sanctions",
-                overview.activeSanctions().isEmpty() ? NamedTextColor.GREEN : NamedTextColor.RED, lore);
+                overview.activeSanctions().isEmpty() ? NamedTextColor.GREEN : StaffMessageStyle.THEME_CRIMSON, lore);
     }
 
     private static ItemStack reportsItem(PunishmentGuiOverview overview) {
         List<Component> lore = new ArrayList<>();
         if (!overview.reportsAvailable()) {
-            lore.add(Component.text("Open reports: unavailable", NamedTextColor.RED));
+            lore.add(Component.text("Open reports: unavailable", StaffMessageStyle.THEME_CRIMSON));
         } else {
             String count = overview.activeReportCount() + (overview.activeReportsTruncated() ? "+" : "");
-            NamedTextColor color = overview.activeReportCount() == 0 ? NamedTextColor.GREEN : NamedTextColor.GOLD;
+            TextColor color = overview.activeReportCount() == 0 ? NamedTextColor.GREEN : StaffMessageStyle.THEME_GOLD;
             lore.add(Component.text("Open reports: " + count, color));
         }
-        lore.add(Component.text("Use /reports to review details.", NamedTextColor.GRAY));
-        return item(Material.PAPER, "Open Reports", NamedTextColor.GOLD, lore);
+        lore.add(Component.text("Use /reports to review details.", StaffMessageStyle.THEME_MUTED));
+        return item(Material.PAPER, "Open Reports", StaffMessageStyle.THEME_GOLD, lore);
     }
 
     private static List<Component> reasonLore(ReasonPolicy policy, PunishmentGuiOverview overview) {
@@ -452,19 +457,19 @@ final class PunishmentGuiRenderer {
         lore.add(Component.text("Severity: " + severityLabel(policy.severity())
                 + " (" + policy.severity() + ")", severityColor(policy.severity())));
         lore.add(Component.text("Required rank: " + humanize(policy.requiredRank().name()),
-                NamedTextColor.GRAY));
+                StaffMessageStyle.THEME_MUTED));
         if (overview.casesAvailable() && overview.exactCaseCount(policy.id()) > 0) {
             lore.add(Component.text("Recent cases: " + overview.exactCaseCount(policy.id())
-                            + (overview.recentCasesTruncated() ? "+" : ""), NamedTextColor.GOLD));
+                            + (overview.recentCasesTruncated() ? "+" : ""), StaffMessageStyle.THEME_GOLD));
         }
         lore.add(Component.text("First step without history: "
-                + compact(policy.steps().getFirst().label(), 35), NamedTextColor.GRAY));
+                + compact(policy.steps().getFirst().label(), 35), StaffMessageStyle.THEME_MUTED));
         if (!policy.examples().isEmpty()) {
             lore.add(Component.text("Example: " + compact(policy.examples().getFirst(), 48),
-                    NamedTextColor.DARK_GRAY));
+                    StaffMessageStyle.THEME_MUTED));
         }
-        lore.add(Component.text("ID: " + policy.id(), NamedTextColor.DARK_GRAY));
-        lore.add(Component.text("Click to calculate this player's outcome", NamedTextColor.YELLOW));
+        lore.add(Component.text("ID: " + policy.id(), StaffMessageStyle.THEME_MUTED));
+        lore.add(Component.text("Click to calculate this player's outcome", StaffMessageStyle.THEME_GOLD));
         return List.copyOf(lore);
     }
 
@@ -473,7 +478,7 @@ final class PunishmentGuiRenderer {
         List<Component> lore = new ArrayList<>(PunishmentReasonPresentation.lore(draft.reasonId(), descriptor));
         if (policy != null) {
             lore.add(Component.text(
-                    "Category: " + PunishmentGuiCategory.forFamily(policy.family()).title(), NamedTextColor.GRAY
+                    "Category: " + PunishmentGuiCategory.forFamily(policy.family()).title(), StaffMessageStyle.THEME_MUTED
             ));
             lore.add(Component.text(
                     "Severity: " + severityLabel(policy.severity()),
@@ -483,7 +488,7 @@ final class PunishmentGuiRenderer {
         return item(
                 Material.WRITABLE_BOOK,
                 PunishmentReasonPresentation.name(descriptor),
-                policy == null ? NamedTextColor.WHITE : reasonNameColor(policy),
+                policy == null ? StaffMessageStyle.THEME_CREAM : reasonNameColor(policy),
                 lore
         );
     }
@@ -493,8 +498,8 @@ final class PunishmentGuiRenderer {
         PunishmentAssessment assessment = state.assessment().orElse(null);
         if (assessment == null) {
             lore.add(Component.text("Past case details are unavailable for this saved draft.",
-                    NamedTextColor.YELLOW));
-            return item(Material.PRISMARINE_CRYSTALS, "02 | Prior History", NamedTextColor.AQUA, lore);
+                    StaffMessageStyle.THEME_GOLD));
+            return item(Material.PRISMARINE_CRYSTALS, "02 | Prior History", StaffMessageStyle.THEME_COPPER, lore);
         }
         int contributing = (int) assessment.escalation().contributions().stream()
                 .filter(value -> value.effective() > 0)
@@ -504,10 +509,10 @@ final class PunishmentGuiRenderer {
                 .count();
         lore.add(Component.text("Past cases counted: " + contributing, NamedTextColor.GREEN));
         if (decayed > 0) {
-            lore.add(Component.text("Older cases discounted: " + decayed, NamedTextColor.AQUA));
+            lore.add(Component.text("Older cases discounted: " + decayed, StaffMessageStyle.THEME_COPPER));
         }
-        lore.add(Component.text("The outcome below accounts for this history.", NamedTextColor.GRAY));
-        return item(Material.PRISMARINE_CRYSTALS, "02 | Prior History", NamedTextColor.AQUA, lore);
+        lore.add(Component.text("The outcome below accounts for this history.", StaffMessageStyle.THEME_MUTED));
+        return item(Material.PRISMARINE_CRYSTALS, "02 | Prior History", StaffMessageStyle.THEME_COPPER, lore);
     }
 
     private static ItemStack recommendationItem(
@@ -519,11 +524,11 @@ final class PunishmentGuiRenderer {
         List<Component> lore = new ArrayList<>();
         lore.add(Component.text(
                 "Step " + (draft.expectation().stepOrdinal() + 1) + (total > 0 ? "/" + total : ""),
-                NamedTextColor.GOLD
+                StaffMessageStyle.THEME_GOLD
         ));
-        lore.add(Component.text(describe(draft.expectation().sanctions()), NamedTextColor.WHITE));
-        lore.add(Component.text("This is what confirmation will submit.", NamedTextColor.GRAY));
-        return item(Material.GOLD_INGOT, "03 | Recommended Outcome", NamedTextColor.GOLD, lore);
+        lore.add(Component.text(describe(draft.expectation().sanctions()), StaffMessageStyle.THEME_CREAM));
+        lore.add(Component.text("This is what confirmation will submit.", StaffMessageStyle.THEME_MUTED));
+        return item(Material.GOLD_INGOT, "03 | Recommended Outcome", StaffMessageStyle.THEME_GOLD, lore);
     }
 
     private static ItemStack safetyItem(PunishmentGuiState.Review state, String activePolicyVersion) {
@@ -531,14 +536,14 @@ final class PunishmentGuiRenderer {
         return item(
                 Material.CLOCK,
                 "04 | Draft & Policy",
-                NamedTextColor.AQUA,
+                StaffMessageStyle.THEME_COPPER,
                 List.of(
                         Component.text("Expires: " + formatInstant(state.draft().expiresAt(), state.overview()),
-                                NamedTextColor.GRAY),
+                                StaffMessageStyle.THEME_MUTED),
                         Component.text(currentVersion ? "Matches the current rules"
                                         : "Rules changed; confirm will recheck this draft",
-                                currentVersion ? NamedTextColor.GREEN : NamedTextColor.YELLOW),
-                        Component.text("You can resume this draft after leaving.", NamedTextColor.GRAY)
+                                currentVersion ? NamedTextColor.GREEN : StaffMessageStyle.THEME_GOLD),
+                        Component.text("You can resume this draft after leaving.", StaffMessageStyle.THEME_MUTED)
                 )
         );
     }
@@ -548,12 +553,12 @@ final class PunishmentGuiRenderer {
         return item(
                 publicCase ? Material.LIME_DYE : Material.GRAY_DYE,
                 publicCase ? "Public punishment (default)" : "Private punishment",
-                publicCase ? NamedTextColor.GREEN : NamedTextColor.GRAY,
+                publicCase ? NamedTextColor.GREEN : StaffMessageStyle.THEME_MUTED,
                 List.of(
                         booleanLine("Public", publicCase),
                         Component.text(
                                 publicCase ? "Click to make this case private." : "Click to make this case public.",
-                                NamedTextColor.YELLOW
+                                StaffMessageStyle.THEME_GOLD
                         )
                 )
         );
@@ -562,38 +567,38 @@ final class PunishmentGuiRenderer {
     private static ItemStack noteItem(PunishmentDraft draft) {
         List<Component> lore = new ArrayList<>();
         if (draft.internalExplanation().isBlank()) {
-            lore.add(Component.text("No internal explanation entered.", NamedTextColor.RED));
+            lore.add(Component.text("No internal explanation entered.", StaffMessageStyle.THEME_CRIMSON));
         } else {
-            lore.addAll(wrapped(draft.internalExplanation(), 48, 3, NamedTextColor.GRAY));
+            lore.addAll(wrapped(draft.internalExplanation(), 48, 3, StaffMessageStyle.THEME_MUTED));
         }
-        lore.add(Component.text("Click to edit the private internal explanation.", NamedTextColor.YELLOW));
-        return item(Material.NAME_TAG, "Internal Explanation", NamedTextColor.AQUA, lore);
+        lore.add(Component.text("Click to edit the private internal explanation.", StaffMessageStyle.THEME_GOLD));
+        return item(Material.NAME_TAG, "Internal Explanation", StaffMessageStyle.THEME_COPPER, lore);
     }
 
     private static ItemStack historySummaryItem(PunishmentGuiState.Review state) {
         List<Component> lore = new ArrayList<>();
         if (state.overview().historyAvailable()) {
-            lore.add(Component.text("History events: " + state.overview().totalHistoryEntries(), NamedTextColor.WHITE));
+            lore.add(Component.text("History events: " + state.overview().totalHistoryEntries(), StaffMessageStyle.THEME_CREAM));
         } else {
-            lore.add(Component.text("Timeline unavailable", NamedTextColor.RED));
+            lore.add(Component.text("Timeline unavailable", StaffMessageStyle.THEME_CRIMSON));
         }
         state.overview().latestCase().ifPresent(review -> {
-            lore.add(Component.text("Last case: " + compact(review.publicReason(), 48), NamedTextColor.GRAY));
-            lore.add(Component.text("Issued: " + formatInstant(review.issuedAt(), state.overview()), NamedTextColor.DARK_GRAY));
+            lore.add(Component.text("Last case: " + compact(review.publicReason(), 48), StaffMessageStyle.THEME_MUTED));
+            lore.add(Component.text("Issued: " + formatInstant(review.issuedAt(), state.overview()), StaffMessageStyle.THEME_MUTED));
         });
-        lore.add(Component.text("Use History below for the full timeline.", NamedTextColor.YELLOW));
-        return item(Material.BOOK, "Relevant History", NamedTextColor.AQUA, lore);
+        lore.add(Component.text("Use History below for the full timeline.", StaffMessageStyle.THEME_GOLD));
+        return item(Material.BOOK, "Relevant History", StaffMessageStyle.THEME_COPPER, lore);
     }
 
     private static ItemStack authorityItem(Actor actor, ReasonPolicy policy) {
         List<Component> lore = new ArrayList<>();
-        lore.add(Component.text("Your rank: " + humanize(actor.rank().name()), NamedTextColor.WHITE));
+        lore.add(Component.text("Your rank: " + humanize(actor.rank().name()), StaffMessageStyle.THEME_CREAM));
         if (policy != null) {
             lore.add(Component.text("Direct action requires: " + humanize(policy.requiredRank().name()),
-                    NamedTextColor.GRAY));
+                    StaffMessageStyle.THEME_MUTED));
         }
-        lore.add(Component.text("If approval is needed, confirmation sends a request.", NamedTextColor.GRAY));
-        return item(Material.SHIELD, "Authority", NamedTextColor.LIGHT_PURPLE, lore);
+        lore.add(Component.text("If approval is needed, confirmation sends a request.", StaffMessageStyle.THEME_MUTED));
+        return item(Material.SHIELD, "Authority", StaffMessageStyle.THEME_COPPER, lore);
     }
 
     private static void renderLadder(Inventory inventory, PunishmentAssessment assessment) {
@@ -624,10 +629,10 @@ final class PunishmentGuiRenderer {
             inventory.setItem(35, item(
                     Material.MAP,
                     "Additional Ladder Steps",
-                    NamedTextColor.GRAY,
+                    StaffMessageStyle.THEME_MUTED,
                     List.of(Component.text(
                             (steps.size() - shown) + " additional configured steps are not shown here.",
-                            NamedTextColor.GRAY
+                            StaffMessageStyle.THEME_MUTED
                     ))
             ));
         }
@@ -643,7 +648,7 @@ final class PunishmentGuiRenderer {
         boolean permanent = step.sanctions().stream().anyMatch(spec -> spec.length().isPermanent());
         LadderVisual visual = ladderVisual(position, permanent);
         List<Component> lore = new ArrayList<>();
-        lore.add(Component.text(step.label(), NamedTextColor.WHITE));
+        lore.add(Component.text(step.label(), StaffMessageStyle.THEME_CREAM));
         lore.add(Component.text(describe(step.sanctions()), sanctionTextColor(permanent)));
         lore.add(booleanLine("Permanent", permanent));
         lore.add(Component.text(ladderStatus(position, frozenDraft), visual.color()));
@@ -669,18 +674,18 @@ final class PunishmentGuiRenderer {
         return switch (position) {
             case CURRENT -> new LadderVisual(
                     permanent ? Material.RED_CONCRETE : Material.LIME_CONCRETE,
-                    NamedTextColor.GOLD,
+                    StaffMessageStyle.THEME_GOLD,
                     "▶ "
             );
-            case PRIOR -> new LadderVisual(Material.LIGHT_GRAY_CONCRETE, NamedTextColor.GRAY, "✓ ");
+            case PRIOR -> new LadderVisual(Material.LIGHT_GRAY_CONCRETE, StaffMessageStyle.THEME_MUTED, "✓ ");
             case FUTURE -> permanent
-                    ? new LadderVisual(Material.RED_CONCRETE, NamedTextColor.RED, "")
-                    : new LadderVisual(Material.GRAY_CONCRETE, NamedTextColor.GRAY, "");
+                    ? new LadderVisual(Material.RED_CONCRETE, StaffMessageStyle.THEME_CRIMSON, "")
+                    : new LadderVisual(Material.GRAY_CONCRETE, StaffMessageStyle.THEME_MUTED, "");
         };
     }
 
-    private static NamedTextColor sanctionTextColor(boolean permanent) {
-        return permanent ? NamedTextColor.RED : NamedTextColor.GRAY;
+    private static TextColor sanctionTextColor(boolean permanent) {
+        return permanent ? StaffMessageStyle.THEME_CRIMSON : StaffMessageStyle.THEME_MUTED;
     }
 
     private static String ladderStatus(LadderPosition position, boolean frozenDraft) {
@@ -697,21 +702,21 @@ final class PunishmentGuiRenderer {
             boolean sensitiveHistory
     ) {
         List<Component> lore = new ArrayList<>();
-        lore.add(Component.text(formatInstant(entry.occurredAt(), overview), NamedTextColor.DARK_GRAY));
+        lore.add(Component.text(formatInstant(entry.occurredAt(), overview), StaffMessageStyle.THEME_MUTED));
         entry.punishmentType().ifPresent(type ->
-                lore.add(Component.text("Type: " + humanize(type), NamedTextColor.GRAY)));
+                lore.add(Component.text("Type: " + humanize(type), StaffMessageStyle.THEME_MUTED)));
         lore.add(Component.text("Status: " + humanize(entry.status()), statusColor(entry.status())));
         if (!entry.publicReason().isBlank()) {
             lore.add(Component.text("Reason: " + compact(entry.publicReason(), MAX_HISTORY_REASON_LENGTH),
-                    NamedTextColor.WHITE));
+                    StaffMessageStyle.THEME_CREAM));
         }
         entry.caseId().ifPresent(caseId ->
-                lore.add(Component.text("Case: " + caseId.value(), NamedTextColor.DARK_GRAY)));
+                lore.add(Component.text("Case: " + caseId.value(), StaffMessageStyle.THEME_MUTED)));
         if (sensitiveHistory) {
             entry.actorName().ifPresent(name ->
-                    lore.add(Component.text("Actor: " + name, NamedTextColor.DARK_GRAY)));
+                    lore.add(Component.text("Actor: " + name, StaffMessageStyle.THEME_MUTED)));
             entry.sensitiveReason().ifPresent(reason ->
-                    lore.add(Component.text("Internal: " + compact(reason, 56), NamedTextColor.DARK_GRAY)));
+                    lore.add(Component.text("Internal: " + compact(reason, 56), StaffMessageStyle.THEME_MUTED)));
         }
         return item(historyMaterial(entry), humanize(entry.eventType().name()), statusColor(entry.status()), lore);
     }
@@ -741,21 +746,21 @@ final class PunishmentGuiRenderer {
         inventory.setItem(0, item(
                 Material.KNOWLEDGE_BOOK,
                 "How to use /punish",
-                NamedTextColor.AQUA,
+                StaffMessageStyle.THEME_COPPER,
                 List.of(
-                        Component.text("Choose a player to review reasons.", NamedTextColor.WHITE),
-                        Component.text("Use /punish <player> for offline players.", NamedTextColor.GRAY),
+                        Component.text("Choose a player to review reasons.", StaffMessageStyle.THEME_CREAM),
+                        Component.text("Use /punish <player> for offline players.", StaffMessageStyle.THEME_MUTED),
                         Component.text("Nothing is applied until confirmation.", NamedTextColor.GREEN)
                 )
         ));
         inventory.setItem(4, item(
                 Material.COMPASS,
                 "Select Player",
-                NamedTextColor.AQUA,
+                StaffMessageStyle.THEME_COPPER,
                 List.of(
-                        Component.text(total + " visible online player" + (total == 1 ? "" : "s"), NamedTextColor.WHITE),
-                        Component.text("Page " + (page + 1), NamedTextColor.GRAY),
-                        Component.text("Click a player to choose a reason.", NamedTextColor.YELLOW)
+                        Component.text(total + " visible online player" + (total == 1 ? "" : "s"), StaffMessageStyle.THEME_CREAM),
+                        Component.text("Page " + (page + 1), StaffMessageStyle.THEME_MUTED),
+                        Component.text("Click a player to choose a reason.", StaffMessageStyle.THEME_GOLD)
                 )
         ));
     }
@@ -767,11 +772,10 @@ final class PunishmentGuiRenderer {
             inventory.setItem(CONTENT_START + index, playerHead(
                     target.getUniqueId(),
                     target.getName(),
-                    NamedTextColor.WHITE,
+                    StaffMessageStyle.THEME_CREAM,
                     List.of(
                             booleanLine("Online", true),
-                            Component.text(target.getUniqueId().toString(), NamedTextColor.DARK_GRAY),
-                            Component.text("Click to open punishment categories.", NamedTextColor.YELLOW)
+                            Component.text("Click to open punishment categories.", StaffMessageStyle.THEME_GOLD)
                     )
             ));
         }
@@ -782,23 +786,23 @@ final class PunishmentGuiRenderer {
 
     private static void renderTargetPickerFooter(Inventory inventory, int page, int total) {
         if (page > 0) {
-            inventory.setItem(PREVIOUS_SLOT, button(Material.ARROW, "Previous Page", NamedTextColor.AQUA));
+            inventory.setItem(PREVIOUS_SLOT, button(Material.ARROW, "Previous Page", StaffMessageStyle.THEME_COPPER));
         }
         if ((page + 1) * CONTENT_SIZE < total) {
-            inventory.setItem(NEXT_SLOT, button(Material.ARROW, "Next Page", NamedTextColor.AQUA));
+            inventory.setItem(NEXT_SLOT, button(Material.ARROW, "Next Page", StaffMessageStyle.THEME_COPPER));
         }
         inventory.setItem(48, pageLabel("Players", total, CONTENT_SIZE, page));
-        inventory.setItem(TARGET_REFRESH_SLOT, button(Material.CLOCK, "Refresh Players", NamedTextColor.YELLOW));
-        inventory.setItem(TARGET_CLOSE_SLOT, button(Material.BARRIER, CLOSE_LABEL, NamedTextColor.RED));
+        inventory.setItem(TARGET_REFRESH_SLOT, button(Material.CLOCK, "Refresh Players", StaffMessageStyle.THEME_GOLD));
+        inventory.setItem(TARGET_CLOSE_SLOT, button(Material.BARRIER, CLOSE_LABEL, StaffMessageStyle.THEME_CRIMSON));
     }
 
     private static ItemStack pageLabel(String section, long total, int pageSize, int page) {
         long count = Math.max(0, total);
         long pages = Math.max(1L, (count + pageSize - 1) / pageSize);
         return item(Material.MAP, section + " | " + (page + 1) + "/" + pages,
-                NamedTextColor.GRAY, List.of(
-                        Component.text(count + (count == 1 ? " entry" : " entries"), NamedTextColor.WHITE),
-                        Component.text("Page indicator - not a button", NamedTextColor.DARK_GRAY)
+                StaffMessageStyle.THEME_MUTED, List.of(
+                        Component.text(count + (count == 1 ? " entry" : " entries"), StaffMessageStyle.THEME_CREAM),
+                        Component.text("Page indicator - not a button", StaffMessageStyle.THEME_MUTED)
                 ));
     }
 
@@ -806,17 +810,17 @@ final class PunishmentGuiRenderer {
         inventory.setItem(HISTORY_SLOT, item(
                 Material.BOOK,
                 "History",
-                NamedTextColor.AQUA,
-                List.of(Component.text("Open this player's history.", NamedTextColor.YELLOW))
+                StaffMessageStyle.THEME_COPPER,
+                List.of(Component.text("Open this player's history.", StaffMessageStyle.THEME_GOLD))
         ));
     }
 
     private static void pageControls(Inventory inventory, int page, int entries) {
         if (page > 0) {
-            inventory.setItem(PREVIOUS_SLOT, button(Material.ARROW, "Previous Page", NamedTextColor.AQUA));
+            inventory.setItem(PREVIOUS_SLOT, button(Material.ARROW, "Previous Page", StaffMessageStyle.THEME_COPPER));
         }
         if ((page + 1) * CONTENT_SIZE < entries) {
-            inventory.setItem(NEXT_SLOT, button(Material.ARROW, "Next Page", NamedTextColor.AQUA));
+            inventory.setItem(NEXT_SLOT, button(Material.ARROW, "Next Page", StaffMessageStyle.THEME_COPPER));
         }
     }
 
@@ -824,8 +828,8 @@ final class PunishmentGuiRenderer {
         inventory.setItem(31, item(
                 Material.GRAY_DYE,
                 title,
-                NamedTextColor.GRAY,
-                List.of(Component.text(detail, NamedTextColor.DARK_GRAY))
+                StaffMessageStyle.THEME_MUTED,
+                List.of(Component.text(detail, StaffMessageStyle.THEME_MUTED))
         ));
     }
 
@@ -845,7 +849,7 @@ final class PunishmentGuiRenderer {
     }
 
     private static ItemStack pane(Material material) {
-        return item(material, " ", NamedTextColor.DARK_GRAY, List.of());
+        return item(material, " ", StaffMessageStyle.THEME_MUTED, List.of());
     }
 
     private static Component title(PunishmentGuiState state) {
@@ -853,21 +857,21 @@ final class PunishmentGuiRenderer {
         if (state instanceof PunishmentGuiState.Reasons reasons) {
             PunishmentGuiCategory category = PunishmentGuiCategory.byId(reasons.categoryId());
             return Component.text("Punish · " + (category == null ? "Reasons" : category.title()),
-                    NamedTextColor.DARK_AQUA);
+                    StaffMessageStyle.THEME_GOLD);
         }
         if (state instanceof PunishmentGuiState.Search) {
-            return Component.text("Punish | Search", NamedTextColor.DARK_AQUA);
+            return Component.text("Punish | Search", StaffMessageStyle.THEME_GOLD);
         }
         if (state instanceof PunishmentGuiState.Review) {
-            return Component.text("Review · " + target, NamedTextColor.DARK_AQUA);
+            return Component.text("Review · " + target, StaffMessageStyle.THEME_GOLD);
         }
         if (state instanceof PunishmentGuiState.History history) {
             return Component.text(
                     "History " + target + " · " + history.history().page() + "/" + Math.max(1, history.history().totalPages()),
-                    NamedTextColor.DARK_AQUA
+                    StaffMessageStyle.THEME_GOLD
             );
         }
-        return Component.text("Punish · " + target, NamedTextColor.DARK_AQUA);
+        return Component.text("Punish · " + target, StaffMessageStyle.THEME_GOLD);
     }
 
     private static Material reasonMaterial(ReasonPolicy policy) {
@@ -883,30 +887,30 @@ final class PunishmentGuiRenderer {
         return Material.PAPER;
     }
 
-    private static NamedTextColor reasonNameColor(ReasonPolicy policy) {
+    private static TextColor reasonNameColor(ReasonPolicy policy) {
         if (policy.severity() >= EXTREME_SEVERITY_THRESHOLD) {
             return NamedTextColor.DARK_RED;
         }
         if (policy.severity() >= HIGH_SEVERITY_THRESHOLD) {
-            return NamedTextColor.RED;
+            return StaffMessageStyle.THEME_CRIMSON;
         }
         if (policy.severity() >= MODERATE_SEVERITY_THRESHOLD) {
-            return NamedTextColor.GOLD;
+            return StaffMessageStyle.THEME_GOLD;
         }
-        return NamedTextColor.AQUA;
+        return StaffMessageStyle.THEME_COPPER;
     }
 
-    private static NamedTextColor severityColor(int severity) {
+    private static TextColor severityColor(int severity) {
         if (severity >= EXTREME_SEVERITY_THRESHOLD) {
             return NamedTextColor.DARK_RED;
         }
         if (severity >= HIGH_SEVERITY_THRESHOLD) {
-            return NamedTextColor.RED;
+            return StaffMessageStyle.THEME_CRIMSON;
         }
         if (severity >= MODERATE_SEVERITY_THRESHOLD) {
-            return NamedTextColor.GOLD;
+            return StaffMessageStyle.THEME_GOLD;
         }
-        return NamedTextColor.AQUA;
+        return StaffMessageStyle.THEME_COPPER;
     }
 
     private static String severityLabel(int severity) {
@@ -916,14 +920,14 @@ final class PunishmentGuiRenderer {
         return "Mild";
     }
 
-    private static ItemStack button(Material material, String name, NamedTextColor color) {
+    private static ItemStack button(Material material, String name, TextColor color) {
         return item(material, name, color, List.of());
     }
 
     private static ItemStack playerHead(
             UUID playerId,
             String name,
-            NamedTextColor color,
+            TextColor color,
             List<Component> lore
     ) {
         ItemStack item = ItemStack.of(Material.PLAYER_HEAD);
@@ -938,7 +942,7 @@ final class PunishmentGuiRenderer {
         return item(Material.PLAYER_HEAD, name, color, lore);
     }
 
-    private static ItemStack item(Material material, String name, NamedTextColor color, List<Component> lore) {
+    private static ItemStack item(Material material, String name, TextColor color, List<Component> lore) {
         ItemStack item = ItemStack.of(material);
         ItemMeta meta = item.getItemMeta();
         meta.displayName(displayName(name, color));
@@ -947,7 +951,7 @@ final class PunishmentGuiRenderer {
         return item;
     }
 
-    private static Component displayName(String name, NamedTextColor color) {
+    private static Component displayName(String name, TextColor color) {
         return Component.text(name, color)
                 .decoration(TextDecoration.ITALIC, false)
                 .decoration(TextDecoration.BOLD, true);
@@ -960,8 +964,8 @@ final class PunishmentGuiRenderer {
     }
 
     private static Component booleanLine(String label, boolean value) {
-        return Component.text(label + ": ", NamedTextColor.GRAY)
-                .append(Component.text(value ? "YES" : "NO", value ? NamedTextColor.GREEN : NamedTextColor.RED));
+        return Component.text(label + ": ", StaffMessageStyle.THEME_MUTED)
+                .append(Component.text(value ? "YES" : "NO", value ? NamedTextColor.GREEN : StaffMessageStyle.THEME_CRIMSON));
     }
 
     private static Component yesNoLine(String label, boolean value) {
@@ -969,28 +973,28 @@ final class PunishmentGuiRenderer {
     }
 
     private static Component activeSanctionLine(ActiveSanction sanction, PunishmentGuiOverview overview) {
-        Component line = Component.text("• " + humanize(sanction.type().name()), NamedTextColor.RED);
+        Component line = Component.text("• " + humanize(sanction.type().name()), StaffMessageStyle.THEME_CRIMSON);
         if (sanction.permanent()) {
-            return line.append(Component.text(" · PERMANENT", NamedTextColor.RED));
+            return line.append(Component.text(" · PERMANENT", StaffMessageStyle.THEME_CRIMSON));
         }
         return line.append(Component.text(
                 " · expires " + formatInstant(sanction.expiresAt().orElseThrow(), overview),
-                NamedTextColor.GOLD
+                StaffMessageStyle.THEME_GOLD
         ));
     }
 
-    private static NamedTextColor statusColor(String status) {
+    private static TextColor statusColor(String status) {
         String normalized = status == null ? "" : status.toLowerCase(Locale.ROOT);
         if (containsStatusTerm(normalized, SUCCESS_STATUS_TERMS)) {
             return NamedTextColor.GREEN;
         }
         if (containsStatusTerm(normalized, FAILURE_STATUS_TERMS)) {
-            return NamedTextColor.RED;
+            return StaffMessageStyle.THEME_CRIMSON;
         }
         if (containsStatusTerm(normalized, FINISHED_STATUS_TERMS)) {
-            return NamedTextColor.GRAY;
+            return StaffMessageStyle.THEME_MUTED;
         }
-        return NamedTextColor.GOLD;
+        return StaffMessageStyle.THEME_GOLD;
     }
 
     private static boolean containsStatusTerm(String status, List<String> terms) {
@@ -1025,22 +1029,22 @@ final class PunishmentGuiRenderer {
         return duration.toString();
     }
 
-    private static String targetName(net.enthusia.staff.domain.player.PlayerIdentity target) {
-        return target.currentUsername().orElse(target.playerId().toString());
+    private static String targetName(PlayerIdentity target) {
+        return PlayerNames.label(target);
     }
 
     private static String formatInstant(Instant instant, PunishmentGuiOverview overview) {
         return DATE.withZone(overview.timezone()).format(instant);
     }
 
-    private static List<Component> wrapped(String value, int width, int maxLines, NamedTextColor color) {
+    private static List<Component> wrapped(String value, int width, int maxLines, TextColor color) {
         String compact = value.replace('\n', ' ').replace('\r', ' ').trim();
         List<Component> lines = new ArrayList<>();
         for (int start = 0; start < compact.length() && lines.size() < maxLines; start += width) {
             lines.add(Component.text(compact.substring(start, Math.min(compact.length(), start + width)), color));
         }
         if (compact.length() > width * maxLines) {
-            lines.add(Component.text("…", NamedTextColor.DARK_GRAY));
+            lines.add(Component.text("…", StaffMessageStyle.THEME_MUTED));
         }
         return List.copyOf(lines);
     }
@@ -1076,7 +1080,7 @@ final class PunishmentGuiRenderer {
         FUTURE
     }
 
-    private record LadderVisual(Material material, NamedTextColor color, String prefix) {
+    private record LadderVisual(Material material, TextColor color, String prefix) {
     }
 
 }

@@ -10,13 +10,15 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 final class FakeBaseCommandRouter {
     private static final String CREATE = "create";
+    private static final String ORE = "ore";
     private static final String EXTEND = "extend";
     private static final String CLEAR = "clear";
     private static final String TELEPORT = "teleport";
     private static final String STATUS = "status";
     private static final int ACTION_ARGUMENT_COUNT = 2;
     private static final int TARGET_ARGUMENT_COUNT = 3;
-    private static final List<String> ACTIONS = List.of(CREATE, EXTEND, CLEAR, TELEPORT, STATUS);
+    private static final int TEMPLATE_ARGUMENT_COUNT = 4;
+    private static final List<String> ACTIONS = List.of(CREATE, ORE, EXTEND, CLEAR, TELEPORT, STATUS);
 
     private final JavaPlugin plugin;
     private final FakeBaseManager manager;
@@ -49,7 +51,8 @@ final class FakeBaseCommandRouter {
     }
 
     private boolean handleTargetAction(Player staff, String[] args, String action) {
-        if (args.length != TARGET_ARGUMENT_COUNT) {
+        boolean canSelectTemplate = CREATE.equals(action) || ORE.equals(action);
+        if (args.length != TARGET_ARGUMENT_COUNT && !(canSelectTemplate && args.length == TEMPLATE_ARGUMENT_COUNT)) {
             return usage(staff);
         }
         Player target = plugin.getServer().getPlayerExact(args[2]);
@@ -57,12 +60,24 @@ final class FakeBaseCommandRouter {
             staff.sendMessage(StaffMessageStyle.style(Component.text("That player is not online on this backend.", NamedTextColor.RED)));
             return true;
         }
-        return dispatch(staff, target, action);
+        if (staff.getUniqueId().equals(target.getUniqueId()) && canSelectTemplate) {
+            staff.sendMessage(StaffMessageStyle.style(Component.text("Choose another player for this probe.", NamedTextColor.RED)));
+            return true;
+        }
+        String templateName = args.length == TEMPLATE_ARGUMENT_COUNT ? args[3] : null;
+        return dispatch(staff, target, action, templateName);
     }
 
-    private boolean dispatch(Player staff, Player target, String action) {
+    private boolean dispatch(Player staff, Player target, String action, String templateName) {
         switch (action) {
-            case CREATE -> manager.create(staff, target);
+            case CREATE -> {
+                if (templateName == null) {
+                    manager.create(staff, target);
+                } else {
+                    manager.createSchematic(staff, target, templateName);
+                }
+            }
+            case ORE -> createOre(staff, target, templateName);
             case EXTEND -> manager.extend(staff, target);
             case CLEAR -> manager.clear(staff, target);
             case TELEPORT -> manager.teleport(staff, target);
@@ -71,6 +86,18 @@ final class FakeBaseCommandRouter {
             }
         }
         return true;
+    }
+
+    private void createOre(Player staff, Player target, String oreName) {
+        FakeOreKind kind;
+        try {
+            kind = oreName == null ? FakeOreKind.DIAMOND : FakeOreKind.parse(oreName);
+        } catch (IllegalArgumentException exception) {
+            staff.sendMessage(StaffMessageStyle.style(Component.text(
+                    "Available ores: " + String.join(", ", FakeOreKind.labels()), NamedTextColor.YELLOW)));
+            return;
+        }
+        manager.create(staff, target, FakeBaseTemplate.ore(kind));
     }
 
     List<String> tabComplete(Player staff, String[] args) {
@@ -84,6 +111,9 @@ final class FakeBaseCommandRouter {
             return CheatTesterCommand.filter(
                     plugin.getServer().getOnlinePlayers().stream().map(Player::getName).toList(), args[2]);
         }
+        if (args.length == TEMPLATE_ARGUMENT_COUNT && ORE.equalsIgnoreCase(args[1])) {
+            return CheatTesterCommand.filter(FakeOreKind.labels(), args[3]);
+        }
         return List.of();
     }
 
@@ -93,10 +123,10 @@ final class FakeBaseCommandRouter {
         }
         List<String> lines = manager.statusLines(staff);
         if (lines.isEmpty()) {
-            staff.sendMessage(StaffMessageStyle.style(Component.text("No controllable fake-base operations are active.", NamedTextColor.GRAY)));
+            staff.sendMessage(StaffMessageStyle.style(Component.text("No controllable visual probes are active.", NamedTextColor.GRAY)));
             return true;
         }
-        staff.sendMessage(StaffMessageStyle.style(Component.text("Active fake-base operations:", NamedTextColor.GOLD)));
+        staff.sendMessage(StaffMessageStyle.style(Component.text("Active visual probes:", NamedTextColor.GOLD)));
         for (String line : lines) {
             staff.sendMessage(StaffMessageStyle.style(Component.text("• " + line, NamedTextColor.GRAY)));
         }
@@ -105,7 +135,7 @@ final class FakeBaseCommandRouter {
 
     private boolean usage(Player staff) {
         staff.sendMessage(StaffMessageStyle.style(Component.text(
-                "Usage: " + commandPrefix + " <create|extend|clear|teleport|status> [player]",
+                "Usage: " + commandPrefix + " create <player> [schematic] | ore <player> [ore] | extend/clear/teleport <player> | status",
                 NamedTextColor.YELLOW
         )));
         return true;

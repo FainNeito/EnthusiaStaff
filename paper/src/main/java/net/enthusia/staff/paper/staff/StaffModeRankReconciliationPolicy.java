@@ -13,7 +13,7 @@ final class StaffModeRankReconciliationPolicy {
     }
 
     static Action decide(StaffRank cachedRank, StaffRank liveRank) {
-        if (liveRank == null || liveRank == StaffRank.SYSTEM) {
+        if (liveRank == null || !liveRank.canUseStaffMode()) {
             return Action.EXIT_SESSION;
         }
         return liveRank == cachedRank ? Action.NONE : Action.APPLY_PROFILE;

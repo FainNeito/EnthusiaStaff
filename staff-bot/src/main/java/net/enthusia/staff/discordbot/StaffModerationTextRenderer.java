@@ -1,5 +1,6 @@
 package net.enthusia.staff.discordbot;
 
+import net.enthusia.staff.domain.player.PlayerNames;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
@@ -114,7 +115,7 @@ final class StaffModerationTextRenderer {
                 .findFirst();
         main.ifPresentOrElse(
                 linked -> content.append("Main Minecraft: ")
-                        .append(escape(linked.username().orElse(linked.playerId().toString())))
+                        .append(escape(PlayerNames.display(linked.username().orElse(null))))
                         .append(" (").append(linked.platform()).append(")\n"),
                 () -> content.append("Main Minecraft: none\n")
         );
@@ -131,9 +132,9 @@ final class StaffModerationTextRenderer {
         }
         for (StaffModerationReadService.LinkedMinecraft linked : snapshot.linkedMinecraft()) {
             content.append(linked.main() ? "• **Main:** " : "• ")
-                    .append(escape(linked.username().orElse(linked.playerId().toString())))
+                    .append(escape(PlayerNames.display(linked.username().orElse(null))))
                     .append(ITEM_SEPARATOR).append(linked.platform())
-                    .append(" (`").append(linked.playerId()).append("`)\n");
+                    .append('\n');
         }
     }
 

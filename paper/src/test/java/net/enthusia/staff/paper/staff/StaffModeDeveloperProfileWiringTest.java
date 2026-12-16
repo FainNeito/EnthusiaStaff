@@ -1,6 +1,7 @@
 package net.enthusia.staff.paper.staff;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -23,7 +24,9 @@ class StaffModeDeveloperProfileWiringTest {
         String method = source.substring(start, end);
 
         assertTrue(method.contains("boolean unrestrictedInteraction = unrestricted || rank == StaffRank.DEVELOPER"));
-        assertTrue(method.contains("player.setInvulnerable(!unrestrictedInteraction)"));
+        assertFalse(method.contains("player.setInvulnerable(!unrestrictedInteraction)"));
+        assertFalse(method.contains("player.setInvulnerable(true)"));
+        assertTrue(source.contains("event.setCancelled(true)"));
         assertTrue(method.contains("player.setCollidable(unrestrictedInteraction)"));
         assertTrue(method.contains("player.setCanPickupItems(unrestrictedInteraction)"));
     }

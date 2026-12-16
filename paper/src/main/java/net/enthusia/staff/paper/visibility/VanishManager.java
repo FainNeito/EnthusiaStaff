@@ -32,6 +32,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerGameModeChangeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.metadata.LazyMetadataValue;
 import org.bukkit.event.server.PluginDisableEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -55,7 +56,7 @@ public final class VanishManager implements Listener {
     private final Map<UUID, GameMode> selectedGameModes = new ConcurrentHashMap<>();
     private final Set<UUID> hiddenSpectators = ConcurrentHashMap.newKeySet();
     private final Set<UUID> pendingRankChecks = ConcurrentHashMap.newKeySet();
-    private final Set<UUID> pendingDurableLoads = ConcurrentHashMap.newKeySet();
+    private final VanishRecoveryFence recoveryFence = new VanishRecoveryFence();
     private final Set<UUID> stateWrites = ConcurrentHashMap.newKeySet();
     // Short-lived per-player critical sections; no per-UUID locks to retain.
     private final Object[] stateGuards = java.util.stream.IntStream.range(0, 64)
@@ -72,9 +73,12 @@ public final class VanishManager implements Listener {
     private final VanishAudienceCoordinator<Player> audiences;
     private final PresenceTransitionRevisions presenceRevisions = new PresenceTransitionRevisions();
     private final SpectatorTabPacketAdapter spectatorTabPackets;
+    private final UnlimitedNametagsBridge nametags;
     private final SilentContainerTracker silentContainers;
     private final SilentContainerPacketAdapter silentContainerPackets;
     private volatile PresenceTransitionSink presenceTransitionSink = (subjectId, viewerId, vanished) -> {
+    };
+    private volatile java.util.function.Consumer<Player> publicDepartureSink = ignored -> {
     };
 
     public VanishManager(
@@ -92,9 +96,12 @@ public final class VanishManager implements Listener {
         this.store = store;
         this.sessions = sessions;
         this.staffMode = staffMode;
+        visibility.setStaffModeVisibility(staffMode::active, staffMode::sessionRank);
         this.workers = workers;
         this.audiences = new VanishAudienceCoordinator<>(this::onEntity, this::refreshPair);
+        staffMode.setPresenceListener(audiences::refreshTarget);
         this.spectatorTabPackets = installSpectatorTabPackets();
+        this.nametags = UnlimitedNametagsBridge.connect(plugin, visibility);
         this.silentContainers = new SilentContainerTracker(visibility::isVanished, clock);
         this.silentContainers.seedOnlinePlayers(plugin.getServer().getOnlinePlayers());
         this.silentContainerPackets = installSilentContainerPackets();
@@ -177,6 +184,7 @@ public final class VanishManager implements Listener {
 
     private void recoverOnlinePlayer(Player player) {
         UUID playerId = player.getUniqueId();
+        publishPublicPresence(player);
         audiences.register(playerId, player, player.getGameMode());
         recordViewerRank(player);
         applySpectatorPolicy(player, player.getGameMode(), false);
@@ -209,6 +217,10 @@ public final class VanishManager implements Listener {
         };
     }
 
+    public void setPublicDepartureSink(java.util.function.Consumer<Player> sink) {
+        publicDepartureSink = Objects.requireNonNull(sink, "sink");
+    }
+
     /**
      * Cross-server transfer hook (overnight/cross-server). Read-only: returns the staff
      * member's selected vanish game mode, if known, for inclusion in a transfer snapshot.
@@ -233,10 +245,11 @@ public final class VanishManager implements Listener {
         UUID playerId = player.getUniqueId();
         StaffRank rank = resolveLiveRank(player);
         if (!staffMode.active(playerId)
-                || !isSelectableGameMode(rank, selected, isUnrestricted(player))) {
+                || !isSelectableGameMode(playerId, rank, selected, isUnrestricted(player))) {
             return false;
         }
         selectedGameModes.put(playerId, selected);
+        recoveryFence.invalidate(playerId);
         if (visibility.isVanished(playerId)) {
             persistSelectedGameMode(playerId, rank, selected);
         }
@@ -265,6 +278,7 @@ public final class VanishManager implements Listener {
             return;
         }
         UUID playerId = player.getUniqueId();
+        recoveryFence.invalidate(playerId);
         if (!snapshot.playerId().equals(playerId)) {
             throw new IllegalArgumentException("transfer snapshot belongs to a different player");
         }
@@ -308,9 +322,32 @@ public final class VanishManager implements Listener {
         return visibility.canSee(viewerId, targetId);
     }
 
+    /** Conservative public presence for integrations, including persisted vanish during join. */
+    public boolean hiddenFromPublic(UUID playerId) {
+        return !presenceStateReady(playerId) || visibility.isVanished(playerId)
+                || staffMode.active(playerId) || durableVanishedRanks.containsKey(playerId);
+    }
+
+    @SuppressWarnings("deprecation") // Bukkit metadata is the on-demand cross-plugin presence signal.
+    private void publishPublicPresence(Player player) {
+        UUID playerId = player.getUniqueId();
+        player.setMetadata("enthusiastaff:hidden_presence", new LazyMetadataValue(
+                plugin, LazyMetadataValue.CacheStrategy.NEVER_CACHE, () -> hiddenFromPublic(playerId)));
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onPublicPresenceJoin(PlayerJoinEvent event) {
+        publishPublicPresence(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPublicPresenceQuit(PlayerQuitEvent event) {
+        event.getPlayer().removeMetadata("enthusiastaff:hidden_presence", plugin);
+    }
+
     int vanishedOnlineCount() {
         return (int) audiences.playerIds().stream()
-                .filter(this::isVanished)
+                .filter(this::hiddenFromPublic)
                 .count();
     }
 
@@ -449,6 +486,7 @@ public final class VanishManager implements Listener {
     }
 
     public void staffModeExited(UUID playerId) {
+        recoveryFence.invalidate(playerId);
         preparedStaffModeEntries.remove(playerId);
         audiences.onOwner(playerId, player -> disableAfterStaffModeExit(playerId, player));
     }
@@ -501,6 +539,7 @@ public final class VanishManager implements Listener {
             VanishStore.PreferenceUpdate preferenceUpdate
     ) {
         UUID playerId = player.getUniqueId();
+        recoveryFence.invalidate(playerId);
         if (vanished && !VanishRankReconciliationPolicy.mayVanish(rank)) {
             player.sendMessage(StaffMessageStyle.style(Component.text("Helpers cannot use vanish.")));
             return java.util.concurrent.CompletableFuture.completedFuture(false);
@@ -641,22 +680,26 @@ public final class VanishManager implements Listener {
                 message(playerId, "Vanish storage is not ready; no visibility change was made.");
                 return false;
             }
-            if (!pendingEnableStillEligible(playerId, vanished)) {
-                message(playerId, "Vanish enable was cancelled because your current staff rank does not permit it.");
-                return false;
-            }
-            persistState(loaded, playerId, rank, vanished, selectedGameMode, preferenceUpdate);
-            if (!pendingEnableStillEligible(playerId, vanished)) {
-                persistState(
-                        loaded,
-                        playerId,
+            if (vanished) {
+                boolean committed = VanishEnableAuthorityFence.commitIfEligible(
                         rank,
-                        false,
-                        selectedGameMode,
-                        VanishStore.PreferenceUpdate.KEEP
+                        () -> onlineStaffRanks.get(playerId),
+                        () -> persistState(loaded, playerId, rank, true, selectedGameMode, preferenceUpdate),
+                        () -> persistState(
+                                loaded,
+                                playerId,
+                                rank,
+                                false,
+                                selectedGameMode,
+                                VanishStore.PreferenceUpdate.KEEP
+                        )
                 );
-                message(playerId, "Vanish enable was cancelled because your current staff rank changed while it was being saved.");
-                return false;
+                if (!committed) {
+                    message(playerId, "Vanish enable was cancelled because your staff rank changed while it was being saved.");
+                    return false;
+                }
+            } else {
+                persistState(loaded, playerId, rank, false, selectedGameMode, preferenceUpdate);
             }
             rememberCommittedState(playerId, rank, vanished, restoreSelectedMode, selectedGameMode);
             boolean viewerChanged = publishViewerRank(playerId, rank);
@@ -669,6 +712,7 @@ public final class VanishManager implements Listener {
                 advanceVisibilityRevision(playerId);
             }
             // Record only committed changes, not an attempted command or a queued owner callback.
+            boolean announceDeparture = vanished && !previouslyVanished;
             if (committedVanishAuditAction(previouslyVanished, vanished).isPresent()) {
                 staffMode.logCommittedVisibilityTransition(playerId, actorName, rank, vanished);
             }
@@ -685,7 +729,8 @@ public final class VanishManager implements Listener {
                             viewerChanged,
                             restoreSelectedMode,
                             presenceViewers,
-                            revision
+                            revision,
+                            announceDeparture
                     ),
                     () -> presenceRevisions.retire(playerId, revision)
             );
@@ -699,10 +744,6 @@ public final class VanishManager implements Listener {
         }
     }
 
-    private boolean pendingEnableStillEligible(UUID playerId, boolean vanished) {
-        return !vanished
-                || VanishRankReconciliationPolicy.mayVanish(onlineStaffRanks.get(playerId));
-    }
     private void rememberCommittedState(
             UUID playerId,
             StaffRank rank,
@@ -710,6 +751,7 @@ public final class VanishManager implements Listener {
             boolean restoreSelectedMode,
             GameMode selectedGameMode
     ) {
+        recoveryFence.invalidate(playerId);
         if (vanished) {
             durableVanishedRanks.put(playerId, rank);
             selectedGameModes.put(playerId, selectedGameMode);
@@ -752,7 +794,8 @@ public final class VanishManager implements Listener {
             boolean viewerChanged,
             boolean restoreSelectedMode,
             Map<UUID, Boolean> presenceViewers,
-            UUID revision
+            UUID revision,
+            boolean announceDeparture
     ) {
         UUID playerId = player.getUniqueId();
         if (!presenceRevisions.isCurrent(playerId, revision)) {
@@ -773,6 +816,9 @@ public final class VanishManager implements Listener {
             audiences.refreshViewer(playerId);
         }
         audiences.refreshTarget(playerId);
+        if (announceDeparture && visibility.isVanished(playerId)) {
+            publishPublicDeparture(player);
+        }
         publishPresenceTransition(playerId, vanished, presenceViewers, revision);
         player.sendMessage(StaffMessageStyle.style(Component.text(vanished ? "Vanish enabled." : "Vanish disabled.")));
     }
@@ -782,6 +828,14 @@ public final class VanishManager implements Listener {
             return java.util.Optional.empty();
         }
         return java.util.Optional.of(after ? "vanish-enabled" : "vanish-disabled");
+    }
+
+    private void publishPublicDeparture(Player player) {
+        try {
+            publicDepartureSink.accept(player);
+        } catch (RuntimeException | LinkageError exception) {
+            plugin.getLogger().log(Level.WARNING, "Public vanish departure failed", exception);
+        }
     }
 
     private Map<UUID, Boolean> presenceViewers(UUID subjectId) {
@@ -1038,6 +1092,7 @@ public final class VanishManager implements Listener {
 
     private void applyReconciledMemoryState(Player player, StaffRank rank, boolean vanished) {
         UUID playerId = player.getUniqueId();
+        recoveryFence.invalidate(playerId);
         synchronized (stateGuard(playerId)) {
             visibility.setVanished(playerId, rank, vanished);
             advanceVisibilityRevision(playerId);
@@ -1060,6 +1115,7 @@ public final class VanishManager implements Listener {
 
     private void reconcileDurableState(
             UUID playerId, String actorName, StaffRank rank, boolean vanished, String successMessage) {
+        recoveryFence.invalidate(playerId);
         Instant retryAfter = reconciliationRetryAfter.get(playerId);
         if (retryAfter != null && clock.instant().isBefore(retryAfter)) {
             return;
@@ -1144,11 +1200,11 @@ public final class VanishManager implements Listener {
                 && !vanishGameModeApplications.contains(playerId)) {
             StaffRank rank = resolveLiveRank(player);
             boolean unrestricted = isUnrestricted(player);
-            if (isSelectableGameMode(rank, event.getNewGameMode(), unrestricted)) {
+            if (isSelectableGameMode(playerId, rank, event.getNewGameMode(), unrestricted)) {
                 selectedGameModes.put(playerId, event.getNewGameMode());
                 persistSelectedGameMode(playerId, rank, event.getNewGameMode());
             }
-            if (!isSelectableGameMode(rank, event.getNewGameMode(), unrestricted)) {
+            if (!isSelectableGameMode(playerId, rank, event.getNewGameMode(), unrestricted)) {
                 event.setCancelled(true);
                 return;
             }
@@ -1166,13 +1222,14 @@ public final class VanishManager implements Listener {
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
         UUID playerId = player.getUniqueId();
+        recoveryFence.invalidate(playerId);
         audiences.register(playerId, player, player.getGameMode());
         recordViewerRank(player);
         applySpectatorPolicy(player, player.getGameMode(), true);
         reconcileLiveRank(player);
         reconcileVanishGameMode(player);
         refreshDurableVanish(playerId);
-        if (visibility.isVanished(playerId)) {
+        if (hiddenFromPublic(playerId)) {
             event.joinMessage(null);
         }
         audiences.refreshViewer(playerId);
@@ -1182,11 +1239,12 @@ public final class VanishManager implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
-        if (visibility.isVanished(player.getUniqueId())) {
+        if (hiddenFromPublic(player.getUniqueId())) {
             event.quitMessage(null);
         }
         UUID playerId = player.getUniqueId();
         presenceRevisions.retire(playerId);
+        recoveryFence.invalidate(playerId);
         audiences.remove(playerId);
         visibility.removeViewer(playerId);
         onlineStaffRanks.remove(playerId);
@@ -1196,7 +1254,6 @@ public final class VanishManager implements Listener {
         staffSessionCheckFailureNotified.remove(playerId);
         hiddenSpectators.remove(playerId);
         pendingRankChecks.remove(playerId);
-        pendingDurableLoads.remove(playerId);
         pendingStaffModeExitDisables.remove(playerId);
         reconciliationRetryAfter.remove(playerId);
         reconciliationFailureNotified.remove(playerId);
@@ -1207,6 +1264,9 @@ public final class VanishManager implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPluginDisable(PluginDisableEvent event) {
         if (event.getPlugin().equals(plugin) || event.getPlugin().getName().equals("ProtocolLib")) {
+            if (event.getPlugin().equals(plugin)) {
+                recoveryFence.clear();
+            }
             spectatorTabPackets.close();
             silentContainerPackets.close();
             if (!event.getPlugin().equals(plugin)) {
@@ -1231,6 +1291,10 @@ public final class VanishManager implements Listener {
                 viewer.showPlayer(plugin, target);
             } else {
                 viewer.hidePlayer(plugin, target);
+                // The entity hide event only fires when the underlying player visibility changes.
+                if (nametags != null) {
+                    nametags.hide(viewer, target);
+                }
             }
             applyTabListing(viewer, target, targetEntry, canSee && viewer.canSee(target));
         } catch (IllegalStateException exception) {
@@ -1433,7 +1497,11 @@ public final class VanishManager implements Listener {
     }
 
     private void refreshDurableVanish(UUID playerId) {
-        if (!pendingDurableLoads.add(playerId)) {
+        if (stateWrites.contains(playerId) || selectedModeWrites.contains(playerId)) {
+            return;
+        }
+        VanishRecoveryFence.Ticket read = recoveryFence.begin(playerId).orElse(null);
+        if (read == null) {
             return;
         }
         long versionAtRead = visibilityRevision(playerId);
@@ -1441,6 +1509,7 @@ public final class VanishManager implements Listener {
             try {
                 VanishStore loaded = store.get();
                 if (loaded == null) {
+                    recoveryFence.finish(read);
                     return;
                 }
                 java.util.Optional<VanishRecord> record = loaded.active(playerId);
@@ -1449,7 +1518,7 @@ public final class VanishManager implements Listener {
                         player -> {
                             try {
                                 synchronized (stateGuard(playerId)) {
-                                    if (recoverySnapshotCurrent(versionAtRead,
+                                    if (recoveryFence.current(read) && recoverySnapshotCurrent(versionAtRead,
                                             visibilityStateRevisions.getOrDefault(playerId, 0L),
                                             stateWrites.contains(playerId))) {
                                         applyDurableVanishRecovery(player, record.orElse(null));
@@ -1457,17 +1526,17 @@ public final class VanishManager implements Listener {
                                     }
                                 }
                             } finally {
-                                pendingDurableLoads.remove(playerId);
+                                recoveryFence.finish(read);
                             }
                         },
-                        () -> pendingDurableLoads.remove(playerId)
+                        () -> recoveryFence.finish(read)
                 );
             } catch (RuntimeException exception) {
-                pendingDurableLoads.remove(playerId);
+                recoveryFence.finish(read);
                 plugin.getLogger().log(Level.WARNING, "Durable vanish recovery failed", exception);
             }
         })) {
-            pendingDurableLoads.remove(playerId);
+            recoveryFence.finish(read);
         }
     }
 
@@ -1562,15 +1631,15 @@ public final class VanishManager implements Listener {
 
     private GameMode selectedGameModeForEnable(Player player, StaffRank rank) {
         GameMode current = player.getGameMode();
-        return isSelectableGameMode(rank, current, isUnrestricted(player))
+        UUID playerId = player.getUniqueId();
+        return isSelectableGameMode(playerId, rank, current, isUnrestricted(player))
                 ? current
-                : defaultSelectedGameMode(rank);
+                : defaultSelectedGameMode(playerId, rank);
     }
 
-    private static GameMode defaultSelectedGameMode(StaffRank rank) {
-        return rank == StaffRank.DEVELOPER || rank == StaffRank.ADMIN || rank == StaffRank.FOUNDER
-                ? GameMode.CREATIVE
-                : GameMode.SPECTATOR;
+    private GameMode defaultSelectedGameMode(UUID playerId, StaffRank liveRank) {
+        ModeAuthority authority = modeAuthority(playerId, liveRank);
+        return VanishGameModePolicy.defaultMode(authority.rank(), authority.onDuty());
     }
 
     private static boolean isSelectableGameMode(StaffRank rank, GameMode mode) {
@@ -1587,6 +1656,19 @@ public final class VanishManager implements Listener {
         return unrestricted || isSelectableGameMode(rank, mode);
     }
 
+    private boolean isSelectableGameMode(UUID playerId, StaffRank liveRank, GameMode mode, boolean unrestricted) {
+        ModeAuthority authority = modeAuthority(playerId, liveRank);
+        return unrestricted || VanishGameModePolicy.allows(authority.rank(), mode, authority.onDuty());
+    }
+
+    private ModeAuthority modeAuthority(UUID playerId, StaffRank liveRank) {
+        boolean onDuty = staffMode.active(playerId);
+        return new ModeAuthority(onDuty ? staffMode.sessionRank(playerId) : liveRank, onDuty);
+    }
+
+    private record ModeAuthority(StaffRank rank, boolean onDuty) {
+    }
+
     private void reconcileVanishedGameMode(Player player) {
         StaffRank rank = resolveLiveRank(player);
         UUID playerId = player.getUniqueId();
@@ -1594,8 +1676,8 @@ public final class VanishManager implements Listener {
                 playerId,
                 selectedGameModeForEnable(player, rank)
         );
-        if (!isSelectableGameMode(rank, selected, isUnrestricted(player))) {
-            selected = defaultSelectedGameMode(rank);
+        if (!isSelectableGameMode(playerId, rank, selected, isUnrestricted(player))) {
+            selected = defaultSelectedGameMode(playerId, rank);
         }
         if (player.getGameMode() == selected) {
             return;
@@ -1617,9 +1699,12 @@ public final class VanishManager implements Listener {
     private void restoreSelectedGameMode(Player player) {
         UUID playerId = player.getUniqueId();
         StaffRank rank = resolveLiveRank(player);
-        GameMode selected = selectedGameModes.getOrDefault(playerId, defaultSelectedGameMode(rank));
-        if (!isSelectableGameMode(rank, selected, isUnrestricted(player))) {
-            selected = defaultSelectedGameMode(rank);
+        GameMode selected = selectedGameModes.getOrDefault(
+                playerId,
+                defaultSelectedGameMode(playerId, rank)
+        );
+        if (!isSelectableGameMode(playerId, rank, selected, isUnrestricted(player))) {
+            selected = defaultSelectedGameMode(playerId, rank);
         }
         vanishGameModeApplications.add(playerId);
         try {
@@ -1637,6 +1722,7 @@ public final class VanishManager implements Listener {
     }
 
     private void persistSelectedGameMode(UUID playerId, StaffRank rank, GameMode selected) {
+        recoveryFence.invalidate(playerId);
         if (rank == null || !selectedModeWrites.add(playerId)) {
             return;
         }

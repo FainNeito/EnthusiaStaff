@@ -22,8 +22,10 @@ import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Server;
 import org.bukkit.entity.Player;
+import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.plugin.Plugin;
 
 final class StaffToolSpectateFlowHarness {
@@ -42,6 +44,7 @@ final class StaffToolSpectateFlowHarness {
     final Server server = proxy(Server.class, this::serverCall);
     final Plugin plugin = proxy(Plugin.class, (method, ignored) -> pluginCall(method));
     int nextEntityId = 100;
+    boolean directFollow;
     final Handle actor = new Handle(actorId, "Actor", true);
     Handle target = new Handle(targetId, "Target", false);
     final StaffToolSpectateFlow flow;
@@ -59,7 +62,11 @@ final class StaffToolSpectateFlowHarness {
     }
 
     void beginAndInspectTarget() {
-        flow.begin(actor.player, targetId);
+        if (directFollow) {
+            flow.beginFollow(actor.player, targetId);
+        } else {
+            flow.begin(actor.player, targetId);
+        }
         runOwned(target);
     }
 
@@ -178,6 +185,9 @@ final class StaffToolSpectateFlowHarness {
         final Deque<Pending> pending = new ArrayDeque<>();
         final Deque<Recurring> recurring = new ArrayDeque<>();
         final List<Component> messages = new ArrayList<>();
+        final Map<NamespacedKey, Object> persistentData = new ConcurrentHashMap<>();
+        final PersistentDataContainer persistentDataContainer =
+                proxy(PersistentDataContainer.class, this::persistentDataCall);
         final EntityScheduler scheduler = proxy(EntityScheduler.class, this::schedulerCall);
         final Player player = proxy(Player.class, this::playerCall);
         int teleports;
@@ -295,7 +305,7 @@ final class StaffToolSpectateFlowHarness {
         private Object playerCall(Method method, Object[] arguments) {
             return switch (method.getName()) {
                 case "getUniqueId", "getName", "getLocation", "getEntityId", "getScheduler", "isOnline",
-                        "getSpectatorTarget" -> playerStateCall(method);
+                        "getSpectatorTarget", "getPersistentDataContainer" -> playerStateCall(method);
                 default -> playerActionCall(method, arguments);
             };
         }
@@ -309,6 +319,7 @@ final class StaffToolSpectateFlowHarness {
                 case "getScheduler" -> scheduler;
                 case "isOnline" -> online.get();
                 case "getSpectatorTarget" -> lastSpectator;
+                case "getPersistentDataContainer" -> persistentDataContainer;
                 default -> unexpected(method);
             };
         }
@@ -317,9 +328,30 @@ final class StaffToolSpectateFlowHarness {
             return switch (method.getName()) {
                 case "hasPermission" -> permission((String) arguments[0]);
                 case "getGameMode" -> gameMode;
+                case "setGameMode" -> {
+                    gameMode = (GameMode) arguments[0];
+                    yield null;
+                }
+                case "getSpectatorTarget" -> lastSpectator;
                 case "teleportAsync" -> teleport((Location) arguments[0]);
                 case "setSpectatorTarget" -> setSpectatorTarget((Player) arguments[0]);
                 case "sendMessage" -> sendMessage(arguments[0]);
+                default -> unexpected(method);
+            };
+        }
+
+        private Object persistentDataCall(Method method, Object[] arguments) {
+            return switch (method.getName()) {
+                case "get" -> persistentData.get((NamespacedKey) arguments[0]);
+                case "set" -> {
+                    persistentData.put((NamespacedKey) arguments[0], arguments[2]);
+                    yield null;
+                }
+                case "remove" -> {
+                    persistentData.remove((NamespacedKey) arguments[0]);
+                    yield null;
+                }
+                case "has" -> persistentData.containsKey((NamespacedKey) arguments[0]);
                 default -> unexpected(method);
             };
         }

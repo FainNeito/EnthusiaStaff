@@ -103,7 +103,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/gui/mineflayer"
           (cd "$RUNNER_TEMP/gui/mineflayer" && npm init -y >/dev/null && \
             npm install --no-audit --no-fund \
-            "https://github.com/zkonikishi/Mineflayer/archive/$MINEFLAYER_COMMIT.tar.gz")
+            "https://github.com/PrismarineJS/mineflayer/archive/$MINEFLAYER_COMMIT.tar.gz")
 
       - name: Verify actual Paper GUI holder and window packet on loopback
         shell: bash
@@ -112,6 +112,12 @@ jobs:
           server="$RUNNER_TEMP/gui/server"
           evidence="$RUNNER_TEMP/gui/evidence"
           printf 'eula=true\n' > "$server/eula.txt"
+          # The off-duty denial scenario exercises the explicit restriction on this disposable server.
+          mkdir -p "$server/plugins/EnthusiaStaff"
+          unzip -p "$server/plugins/EnthusiaStaff-Paper.jar" config.yml \
+            | sed -E 's/^  require-staff-mode-for-punishments: (true|false)$/  require-staff-mode-for-punishments: true/' \
+            > "$server/plugins/EnthusiaStaff/config.yml"
+          grep -Fx '  require-staff-mode-for-punishments: true' "$server/plugins/EnthusiaStaff/config.yml"
           cat > "$server/server.properties" <<'EOF'
           server-ip=127.0.0.1
           server-port=25589
@@ -132,7 +138,11 @@ jobs:
           trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
           ready=0
           for _ in $(seq 1 140); do
-            if grep -q 'Done (' "$server/logs/latest.log" 2>/dev/null; then ready=1; break; fi
+            if grep -q 'Done (' "$server/logs/latest.log" 2>/dev/null \
+              && grep -qF 'Storage verified; EnthusiaStaff entered SHADOW_MIGRATION' "$server/logs/latest.log"; then
+              ready=1
+              break
+            fi
             if ! kill -0 "$pid" 2>/dev/null; then break; fi
             sleep 1
           done

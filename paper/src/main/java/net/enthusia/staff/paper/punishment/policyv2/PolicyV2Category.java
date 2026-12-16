@@ -3,7 +3,9 @@ package net.enthusia.staff.paper.punishment.policyv2;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Material;
 
 /**
@@ -13,7 +15,7 @@ import org.bukkit.Material;
 public enum PolicyV2Category {
     CHAT_SPAM(
             "chat-spam", "Chat & Spam", "Chat misuse, spam, language, and public-topic rules",
-            Material.WRITABLE_BOOK, NamedTextColor.AQUA,
+            Material.WRITABLE_BOOK, StaffMessageStyle.THEME_COPPER,
             Set.of("chat-spam", "chat", "spam", "language")
     ),
     HARASSMENT_ABUSE(
@@ -28,7 +30,7 @@ public enum PolicyV2Category {
     ),
     SEXUAL_INAPPROPRIATE(
             "sexual-inappropriate", "Sexual/Inappropriate Content", "Sexual, explicit, or otherwise inappropriate content",
-            Material.PAINTING, NamedTextColor.LIGHT_PURPLE,
+            Material.PAINTING, StaffMessageStyle.THEME_COPPER,
             Set.of("sexual-inappropriate", "sexual", "inappropriate-content", "content")
     ),
     SAFETY_THREATS_PRIVACY(
@@ -59,23 +61,23 @@ public enum PolicyV2Category {
     ),
     ACCOUNTS_VPN_ACCESS(
             "accounts-vpn-access", "Accounts/VPN/Access", "Account, VPN, and access-policy violations",
-            Material.ENDER_EYE, NamedTextColor.LIGHT_PURPLE,
+            Material.ENDER_EYE, StaffMessageStyle.THEME_COPPER,
             Set.of("accounts-vpn-access", "accounts", "account", "vpn", "access")
     ),
     EVASION_ALT_ABUSE(
             "evasion-alt-abuse", "Evasion/Alt Abuse", "Punishment evasion and abusive alternate-account use",
-            Material.ENDER_PEARL, NamedTextColor.LIGHT_PURPLE,
+            Material.ENDER_PEARL, StaffMessageStyle.THEME_COPPER,
             Set.of("evasion-alt-abuse", "evasion", "alt-abuse")
     ),
     PROFILES_IDENTITY(
             "profiles-identity", "Profiles/Identity", "Usernames, skins, profiles, and impersonation",
-            Material.NAME_TAG, NamedTextColor.LIGHT_PURPLE,
+            Material.NAME_TAG, StaffMessageStyle.THEME_COPPER,
             Set.of("profiles-identity", "profiles", "profile", "identity")
     ),
     REPORTS_EVIDENCE_COOPERATION(
             "reports-evidence-cooperation", "Reports/Evidence/Staff Cooperation",
             "Reports, evidence integrity, and required staff cooperation",
-            Material.LECTERN, NamedTextColor.AQUA,
+            Material.LECTERN, StaffMessageStyle.THEME_COPPER,
             Set.of("reports-evidence-cooperation", "reports", "evidence", "staff-cooperation", "staff")
     ),
     COMPLICITY_ASSISTANCE(
@@ -104,7 +106,7 @@ public enum PolicyV2Category {
     private final String title;
     private final String description;
     private final Material material;
-    private final NamedTextColor color;
+    private final TextColor color;
     private final Set<String> navigationIds;
 
     PolicyV2Category(
@@ -112,7 +114,7 @@ public enum PolicyV2Category {
             String title,
             String description,
             Material material,
-            NamedTextColor color,
+            TextColor color,
             Set<String> navigationIds
     ) {
         this.id = id;
@@ -139,7 +141,7 @@ public enum PolicyV2Category {
         return material;
     }
 
-    NamedTextColor color() {
+    TextColor color() {
         return color;
     }
 

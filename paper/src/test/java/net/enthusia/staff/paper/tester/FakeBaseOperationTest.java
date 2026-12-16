@@ -80,6 +80,38 @@ class FakeBaseOperationTest {
         assertEquals(0L, operation.remainingSeconds(START.plusSeconds(300)));
     }
 
+    @Test
+    void reactionRequiresARenderedLiveProbeAndOnlyAnnouncesOnceAcrossExtensions() {
+        FakeBaseOperation operation = operation();
+        assertFalse(operation.markReaction(START));
+        operation.markDisplayed();
+        assertTrue(operation.markReaction(START.plusSeconds(1)));
+        assertTrue(operation.reacted());
+        assertTrue(operation.extend(START.plusSeconds(2), Duration.ofMinutes(5)));
+        assertFalse(operation.markReaction(START.plusSeconds(3)));
+
+        FakeBaseOperation expired = operation();
+        expired.markDisplayed();
+        assertFalse(expired.markReaction(START.plusSeconds(300)));
+        assertTrue(expired.close());
+        assertFalse(expired.markReaction(START.plusSeconds(4)));
+    }
+
+    @Test
+    void baseEntryTracksTheFootprintAndOnlyModerationRanksReceiveFeedback() {
+        FakeBaseOperation operation = operation();
+        var outside = new org.bukkit.Location(null, 4.5, 64, 8.5);
+        var inside = new org.bukkit.Location(null, 5.5, 64, 8.5);
+        assertTrue(operation.bounds.entered(outside, inside));
+        assertFalse(operation.bounds.entered(inside, inside));
+        assertFalse(operation.bounds.entered(outside, new org.bukkit.Location(null, 5.5, 63, 8.5)));
+        assertFalse(operation.occupies(5, 64, 8));
+        assertTrue(operation.occupies(5, 65, 8));
+        for (var rank : net.enthusia.staff.domain.auth.StaffRank.values()) {
+            assertEquals(rank.canApprovePunishmentRequests(), FakeProbeStaffFeedback.receivesAlerts(rank));
+        }
+    }
+
     private static FakeBaseOperation operation() {
         return new FakeBaseOperation(
                 UUID.randomUUID(),
@@ -88,7 +120,9 @@ class FakeBaseOperationTest {
                 UUID.randomUUID(),
                 new FakeBasePlacementPlanner.Anchor(8, 64, 8),
                 START,
-                Duration.ofMinutes(5)
+                Duration.ofMinutes(5),
+                FakeBaseTemplate.standard(),
+                "Target"
         );
     }
 }

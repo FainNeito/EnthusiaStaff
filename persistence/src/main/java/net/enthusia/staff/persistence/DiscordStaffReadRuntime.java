@@ -67,7 +67,7 @@ public final class DiscordStaffReadRuntime implements AutoCloseable {
     }
 
     /** A bounded, read-only list for the bot-owned private review queue (no evidence body). */
-    public record PendingReview(UUID requestId, UUID targetId, String reasonId, String requiredRank,
+    public record PendingReview(UUID requestId, UUID targetId, String targetName, String reasonId, String requiredRank,
             UUID requesterId, Instant createdAt) { }
 
     /** Read-only dashboard pulse; recent alt alerts are not equivalent to unresolved cases. */
@@ -109,10 +109,12 @@ public final class DiscordStaffReadRuntime implements AutoCloseable {
         }
         try (var connection = dataSource.getConnection();
              var statement = connection.prepareStatement("""
-                    SELECT request_id, target_id, reason_id, required_rank, requester_id, created_at
-                      FROM punishment_requests
-                     WHERE status = 'PENDING' AND expires_at > ?
-                     ORDER BY created_at DESC LIMIT ?
+                    SELECT r.request_id, r.target_id, target.current_username AS target_name,
+                           r.reason_id, r.required_rank, r.requester_id, r.created_at
+                      FROM punishment_requests r
+                      LEFT JOIN players target ON target.player_id = r.target_id
+                     WHERE r.status = 'PENDING' AND r.expires_at > ?
+                     ORDER BY r.created_at DESC, r.request_id DESC LIMIT ?
                     """)) {
             statement.setTimestamp(1, java.sql.Timestamp.from(now));
             statement.setInt(2, limit);
@@ -122,6 +124,7 @@ public final class DiscordStaffReadRuntime implements AutoCloseable {
                     pending.add(new PendingReview(
                             UuidBytes.fromBytes(rows.getBytes("request_id")),
                             UuidBytes.fromBytes(rows.getBytes("target_id")),
+                            ReportPlayerNames.display(rows.getString("target_name")),
                             rows.getString("reason_id"), rows.getString("required_rank"),
                             UuidBytes.fromBytes(rows.getBytes("requester_id")),
                             rows.getTimestamp("created_at").toInstant()));

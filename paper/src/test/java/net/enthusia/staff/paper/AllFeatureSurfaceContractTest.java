@@ -57,9 +57,11 @@ final class AllFeatureSurfaceContractTest {
             "staffsession",
             "staffinv",
             "stafftools",
+            "follow",
             "staffflags",
             "cheattester",
             "fakebase",
+            "staffprobe",
             "vanish",
             "staffchat",
             "staffapi",
@@ -155,7 +157,8 @@ final class AllFeatureSurfaceContractTest {
         permissions.properties().forEach(entry -> {
             String permission = entry.getKey();
             JsonNode definition = entry.getValue();
-            assertTrue(permission.startsWith("enthusiastaff."), permission);
+            assertTrue(permission.startsWith("enthusiastaff.") || permission.equals("rosechat.channel.staff"),
+                    permission);
             assertTrue(definition.has("default"), permission + " has no explicit default");
             JsonNode defaultValue = definition.get("default");
             assertTrue(defaultValue.isBoolean(), permission + " default must be literal boolean false");
@@ -183,7 +186,8 @@ final class AllFeatureSurfaceContractTest {
         assertGranted(permissions, RANK_ADMIN, RANK_MOD);
         assertGranted(permissions, RANK_FOUNDER, RANK_ADMIN);
 
-        assertGranted(permissions, RANK_HELPER, "enthusiastaff.staffmode");
+        assertNotGranted(permissions, RANK_HELPER, "enthusiastaff.staffmode");
+        assertGranted(permissions, RANK_MOD, "enthusiastaff.staffmode");
         assertGranted(permissions, RANK_HELPER, "enthusiastaff.stafftools.teleport");
         assertGranted(permissions, RANK_HELPER, "enthusiastaff.stafftools.spectate");
         assertNotGranted(permissions, RANK_HELPER, "enthusiastaff.vanish");

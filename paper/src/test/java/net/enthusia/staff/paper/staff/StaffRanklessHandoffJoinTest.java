@@ -74,6 +74,20 @@ class StaffRanklessHandoffJoinTest {
     }
 
     @Test
+    void queuedStorageRetryCannotReopenAnAlreadySettledRecovery() throws Exception {
+        StaffModeRecoveryFixture fixture = joiningFixture(StaffSessionState.ACTIVE);
+        fixture.storageAvailable = false;
+        fixture.manager.onJoin(new PlayerJoinEvent(fixture.player, (Component) null));
+        fixture.workers.runNext();
+        assertTrue(fixture.recoveryGate().retryable(StaffModeRecoveryFixture.PLAYER_ID));
+
+        fixture.recoveryGate().clear(StaffModeRecoveryFixture.PLAYER_ID);
+        fixture.runEntityTasks();
+
+        assertTrue(fixture.workers.queued.isEmpty(), "a stale timer must not start another recovery");
+    }
+
+    @Test
     void rejectedDetachedRetirementAfterJoinPreservesInventoryAndRetry() throws Exception {
         StaffModeRecoveryFixture fixture = joiningFixture(StaffSessionState.ACTIVE);
         byte[] snapshot = fixture.durableSession.snapshot();

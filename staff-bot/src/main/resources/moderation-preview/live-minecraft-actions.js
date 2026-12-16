@@ -20,7 +20,11 @@ window.openWorkflow = function () {
   minecraftWorkflow = {target:'', family:'', reason:'', explanation:'', prepared:null, result:null, busy:false, uncertain:false};
   state.workflow = {minecraft:true};
   const accounts = liveModeration.bootstrap?.linkedAccounts || [];
-  if (accounts.length === 1) minecraftWorkflow.target = accounts[0].playerId;
+  const linkedName = accounts.length === 1 ? minecraftUsername(accounts[0].username) : '';
+  if (linkedName) {
+    minecraftWorkflow.target = linkedName;
+    minecraftWorkflow.linkedTargetId = accounts[0].playerId;
+  }
   if (liveActionCapabilities.discordEnabled) {
     renderScopeChoice();
     return;
@@ -55,15 +59,20 @@ $('#punishmentDialog').addEventListener('close', () => {
 });
 
 function minecraftActionPayload(workflow, operation) {
-  const payload = {targetKey:liveModeration.bootstrap?.targetKey, minecraftTarget:workflow.prepared?.targetId || workflow.target};
+  const payload = {targetKey:liveModeration.bootstrap?.targetKey, minecraftTarget:workflow.prepared?.targetId || workflow.linkedTargetId || workflow.target};
   if (operation === 'prepare') payload.minecraftIntent = {reasonId:workflow.reason, explanation:workflow.explanation};
   else payload.confirmationId = workflow.prepared.confirmationId;
   return payload;
 }
 
+function preparedMinecraftName(prepared) {
+  const name = minecraftUsername(prepared?.targetName);
+  return name === 'Unknown player' ? '' : name;
+}
+
 async function performMinecraftAction(operation) {
   const workflow = minecraftWorkflow;
-  if (!workflow || workflow.busy) return;
+  if (!workflow || workflow.busy || (operation === 'confirm' && !preparedMinecraftName(workflow.prepared))) return;
   workflow.busy = true;
   renderMinecraftPunishment();
   try {
@@ -124,7 +133,10 @@ function prepareMinecraftFrame(workflow, body, footer) {
 
 function renderMinecraftPrepare(workflow, body, footer) {
   const target = element('input',{id:'minecraftTarget',value:workflow.target,placeholder:'Minecraft username or UUID',attrs:{maxlength:36,autocomplete:'off'}});
-  target.addEventListener('input',() => { workflow.target = target.value.trim(); });
+  target.addEventListener('input',() => {
+    workflow.target = target.value.trim();
+    workflow.linkedTargetId = null;
+  });
   body.appendChild(fieldLabel('Minecraft player',target));
   const configured = liveActionCapabilities?.configuredReasons;
   const reasons = Array.isArray(configured)
@@ -212,7 +224,7 @@ function renderMinecraftReasonChoices(workflow, body, reasons) {
 
 function renderPreparedMinecraftSummary(workflow, body) {
   const prepared = workflow.prepared;
-  body.appendChild(summaryList([['Minecraft player',prepared.targetName],['Player UUID',prepared.targetId],['Reason',prepared.reason],
+  body.appendChild(summaryList([['Minecraft player',preparedMinecraftName(prepared) || 'Unknown player'],['Reason',prepared.reason],
     ['Consequences',(prepared.consequences || []).map(value => value.type + ' · ' + value.duration).join(', ')],
     ['Internal explanation',prepared.explanation || 'None']]));
 }
@@ -239,7 +251,9 @@ function renderMinecraftConfirmation(workflow, body, footer) {
   status.addEventListener('click',() => performMinecraftAction('status'));
   footer.appendChild(status);
   const confirm = buttonNode(workflow.busy ? 'Working…' : 'Confirm Minecraft punishment','button primary',{});
-  confirm.disabled = workflow.busy || workflow.uncertain;
+  const hasName = Boolean(preparedMinecraftName(prepared));
+  if (!hasName) body.appendChild(element('p',{text:'The player name is unavailable. Reopen the form once the account can be identified.'}));
+  confirm.disabled = workflow.busy || workflow.uncertain || !hasName;
   confirm.addEventListener('click',() => performMinecraftAction('confirm'));
   footer.appendChild(confirm);
 }

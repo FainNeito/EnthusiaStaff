@@ -1,5 +1,6 @@
 package net.enthusia.staff.discordbot;
 
+import net.enthusia.staff.domain.player.PlayerNames;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
@@ -306,7 +307,7 @@ final class StaffModerationReadService {
         return accountIds.stream()
                 .map(id -> linkedAccount(subject, id))
                 .sorted(Comparator.comparing(
-                        value -> value.username().orElse(value.playerId().toString()),
+                        value -> PlayerNames.display(value.username().orElse(null)),
                         String.CASE_INSENSITIVE_ORDER
                 ))
                 .toList();

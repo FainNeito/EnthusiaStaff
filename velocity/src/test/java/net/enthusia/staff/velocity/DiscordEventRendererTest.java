@@ -5,11 +5,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 import net.enthusia.staff.domain.discord.DiscordOutboxMessage;
+import net.enthusia.staff.domain.player.PlayerIdentity;
+import net.enthusia.staff.domain.player.PlayerPlatform;
 import org.junit.jupiter.api.Test;
 
 final class DiscordEventRendererTest {
+    private static final String JSON_STRING_OBJECT_END = "\"}";
+    private static final String JAVA_PLAYER_ID = "8667ba71-b85a-4004-af54-457a9734eed7";
     private static final String REPORTS = "reports";
     private static final String PUNISHMENTS = "punishments";
     private static final String ALERTS = "alerts";
@@ -56,7 +61,7 @@ final class DiscordEventRendererTest {
     }
 
     @Test
-    void punishmentWebhookWithholdsPrivateExplanationWithoutHidingPublicAuditFields() {
+    void punishmentWebhookWithholdsPrivateExplanationAndTechnicalIds() {
         String rendered = renderer.render(message(
                 PUNISHMENTS,
                 "PUNISHMENT_CREATED",
@@ -67,11 +72,11 @@ final class DiscordEventRendererTest {
                         + "\"investigationNotes\":\"should-never-render\"}"
         ));
 
-        assertTrue(rendered.contains("caseId=case-privacy"));
-        assertTrue(rendered.contains("targetId=target-1"));
-        assertTrue(rendered.contains("publicReason=Damaging builds"));
-        assertTrue(rendered.contains("sanctionDetails=BAN (7 days)"));
-        // Internal identifiers are no longer part of the public card.
+        assertTrue(rendered.contains("player=Unknown player"));
+        assertTrue(rendered.contains("reason=Damaging builds"));
+        assertTrue(rendered.contains("outcome=Ban (7 days)"));
+        assertFalse(rendered.contains("case-privacy"));
+        assertFalse(rendered.contains("target-1"));
         assertFalse(rendered.contains("reasonId="));
         assertFalse(rendered.contains("Private investigation notes"));
         assertFalse(rendered.contains("home IP"));
@@ -80,28 +85,28 @@ final class DiscordEventRendererTest {
     }
 
     @Test
-    void punishmentRenderingLeadsWithPlayerIdentityInCuratedOrder() {
-        String rendered = renderer.render(message(
-                PUNISHMENTS,
-                "PUNISHMENT_CREATED",
-                "{\"caseId\":\"case-9\",\"targetId\":\"target-9\","
-                        + "\"targetName\":\"Steve\",\"targetDiscordUserId\":\"123456789012345678\","
-                        + "\"sanctionTypes\":[\"BAN\"],\"publicReason\":\"Griefing\","
-                        + "\"actorName\":\"ModMolly\",\"actorRank\":\"MOD\","
-                        + "\"sanctionDetails\":[\"BAN (7 days)\"],\"issuedAt\":\"2026-12-05T00:00:00Z\"}"
-        ));
+    void punishmentIdentifiesAnUnresolvedStaffActorWhenRankIsPresent() {
+        String actorId = JAVA_PLAYER_ID;
+        String rendered = renderer.render(message(PUNISHMENTS, "PUNISHMENT_CREATED",
+                "{\"actorName\":\"" + actorId + "\",\"actorRank\":\"ADMIN\"}"));
+        assertTrue(rendered.contains("actor=Unknown player (Admin)"));
+        assertFalse(rendered.contains(actorId));
+    }
 
-        assertTrue(rendered.contains("targetName=Steve"));
-        assertTrue(rendered.contains("targetDiscordUserId=123456789012345678"));
-        int nameIndex = rendered.indexOf("targetName=");
-        int actionIndex = rendered.indexOf("sanctionTypes=");
-        int reasonIndex = rendered.indexOf("publicReason=");
-        int staffIndex = rendered.indexOf("actorName=");
-        int caseIndex = rendered.indexOf("caseId=");
-        assertTrue(nameIndex >= 0 && nameIndex < actionIndex);
-        assertTrue(actionIndex < reasonIndex);
-        assertTrue(reasonIndex < staffIndex);
-        assertTrue(staffIndex < caseIndex);
+    @Test
+    void submittedRequestUsesTheRecordedRequesterOrResolvesLegacyRows() {
+        UUID requester = UUID.fromString("8667ba71-b85a-4004-af54-457a9734eed7");
+        DiscordEventRenderer resolved = new DiscordEventRenderer(key -> key.equals(requester.toString())
+                ? Optional.of(identity(requester, "RenamedHelper", PlayerPlatform.JAVA)) : Optional.empty());
+        String event = "PUNISHMENT_REQUEST_SUBMITTED";
+        String legacy = "{\"requesterId\":\"" + requester + "\"}";
+        String current = "{\"requesterId\":\"" + requester
+                + "\",\"requesterName\":\"OriginalHelper\",\"requesterRank\":\"HELPER\"}";
+
+        assertTrue(resolved.render(message(PUNISHMENTS, event, legacy)).contains("actor=RenamedHelper"));
+        assertTrue(resolved.render(message(PUNISHMENTS, event, current)).contains("actor=OriginalHelper (Helper)"));
+        assertTrue(renderer.render(message(PUNISHMENTS, event, legacy)).contains("actor=Unknown player"));
+        assertFalse(resolved.render(message(PUNISHMENTS, event, current)).contains(requester.toString()));
     }
 
     @Test
@@ -109,14 +114,56 @@ final class DiscordEventRendererTest {
         String rendered = renderer.render(message(
                 PUNISHMENTS,
                 "PUNISHMENT_CREATED",
-                "{\"caseId\":\"case-1\",\"sanctionTypes\":[\"1\",\"2\",\"3\",\"4\",\"5\","
-                        + "\"6\",\"7\",\"8\",\"9\"],\"reasonId\":{\"raw\":\"secret\"}}"
+                "{\"caseId\":\"case-1\",\"sanctionDetails\":[\"WARNING\",\"KICK\",\"MUTE\",\"BAN\",\"FREEZE\","
+                        + "\"VOICE_MUTE\",\"PUBLIC_MUTE\",\"NETWORK_BAN\",\"NINTH\"],\"reasonId\":{\"raw\":\"secret\"}}"
         ));
 
-        assertTrue(rendered.contains("caseId=case-1"));
-        assertTrue(rendered.contains("sanctionTypes=1, 2, 3, 4, 5, 6, 7, 8"));
-        assertFalse(rendered.contains(", 9"));
+        assertTrue(rendered.contains("outcome=Warning, kick, mute, ban, freeze, voice mute, public mute, network ban"));
+        assertFalse(rendered.contains("ninth"));
+        assertFalse(rendered.contains("case-1"));
         assertFalse(rendered.contains("secret"));
+    }
+
+    @Test
+    void requestRendersDirectoryNameAndReadableReasonFromLegacyPayload() {
+        UUID id = UUID.fromString(JAVA_PLAYER_ID);
+        DiscordEventRenderer resolved = new DiscordEventRenderer(key -> key.equals(id.toString())
+                ? Optional.of(identity(id, "Alex", PlayerPlatform.JAVA))
+                : Optional.empty());
+        String payload = "{\"targetId\":\"" + id + "\",\"reasonId\":\"identity.inappropriate-profile\","
+                + "\"requestId\":\"private-request\",\"actorName\":\"Moderator\",\"actorRank\":\"ADMIN\"}";
+
+        String rendered = resolved.render(message(PUNISHMENTS, "PUNISHMENT_REQUEST_EXPIRED", payload));
+
+        assertTrue(rendered.contains("player=Alex"));
+        assertTrue(rendered.contains("reason=Inappropriate Profile"));
+        assertTrue(rendered.contains("actor=Moderator (Admin)"));
+        assertTrue(rendered.contains("avatarId=8667ba71b85a4004af54457a9734eed7"));
+        assertFalse(rendered.contains("private-request"));
+        assertFalse(rendered.contains(id.toString()));
+    }
+
+    @Test
+    void unavailableOrNonJavaProfilesStillRenderWithoutGuessedAvatars() {
+        UUID id = UUID.fromString(JAVA_PLAYER_ID);
+        String payload = "{\"subjectId\":\"" + id + "\",\"publicReason\":\"Readable policy label\"}";
+        DiscordOutboxMessage event = message(PUNISHMENTS, "SANCTION_CHANGED", payload);
+        DiscordEventRenderer bedrock = new DiscordEventRenderer(
+                ignored -> Optional.of(identity(id, ".BedrockPlayer", PlayerPlatform.BEDROCK))
+        );
+        DiscordEventRenderer unavailable = new DiscordEventRenderer(ignored -> {
+            throw new IllegalStateException("directory unavailable");
+        });
+
+        String resolved = bedrock.render(event);
+        assertTrue(resolved.contains("player=.BedrockPlayer"));
+        assertTrue(resolved.contains("reason=Readable policy label"));
+        assertFalse(resolved.contains("avatarId="));
+        assertTrue(unavailable.render(event).contains("player=Unknown player"));
+    }
+
+    private static PlayerIdentity identity(UUID id, String name, PlayerPlatform platform) {
+        return new PlayerIdentity(id, Optional.of(name), platform, Instant.EPOCH, Instant.EPOCH);
     }
 
     @Test
@@ -125,12 +172,13 @@ final class DiscordEventRendererTest {
                 + "\"sourcePlayerId\":\"private-source\",\"sourceSanctionId\":\"private-sanction\","
                 + "\"relationshipState\":\"CONFIRMED_ALT\"}";
         String punishment = renderer.render(message(PUNISHMENTS, "SANCTION_INHERITED", payload));
-        assertTrue(punishment.contains("caseId=case-1"));
+        assertFalse(punishment.contains("case-1"));
         assertFalse(punishment.contains("private-source"));
         assertFalse(punishment.contains("private-sanction"));
         assertFalse(punishment.contains("relationshipState"));
         String alert = renderer.render(message(ALERTS, "ALT_EVASION_REVIEW", payload));
-        assertTrue(alert.contains("sourcePlayerId=private-source"));
+        assertTrue(alert.contains("sourcePlayerName=Unknown player"));
+        assertFalse(alert.contains("private-source"));
         assertTrue(alert.contains("relationshipState=CONFIRMED_ALT"));
     }
 
@@ -147,6 +195,21 @@ final class DiscordEventRendererTest {
     }
 
     @Test
+    void alertAndStaffLogShowNamesWithoutPlayerIdentifiers() {
+        UUID id = UUID.fromString(JAVA_PLAYER_ID);
+        DiscordEventRenderer resolved = new DiscordEventRenderer(key -> Optional.of(
+                identity(id, "Alex", PlayerPlatform.JAVA)));
+        String payload = "{\"targetId\":\"" + id + "\",\"staffId\":\"" + id + "\","
+                + "\"actorId\":\"" + id + JSON_STRING_OBJECT_END;
+
+        for (String destination : new String[]{ALERTS, STAFF_LOGS}) {
+            String rendered = resolved.render(message(destination, "ALT_EVASION_REVIEW", payload));
+            assertTrue(rendered.contains("targetName=Alex"));
+            assertFalse(rendered.contains(id.toString()));
+        }
+    }
+
+    @Test
     void altReviewAlertShowsEvidenceCategoryWithoutRawNetworkAddress() {
         String rendered = renderer.render(message(
                 ALERTS, "ALT_EVASION_REVIEW",
@@ -155,7 +218,8 @@ final class DiscordEventRendererTest {
                         + "\"confidencePolicyGrade\":0.25,\"trigger\":\"JOIN\","
                         + "\"rawIp\":\"private-address\",\"caseId\":\"case-7\"}"
         ));
-        assertTrue(rendered.contains("relatedPlayerId=sanctioned"));
+        assertTrue(rendered.contains("relatedPlayerName=Unknown player"));
+        assertFalse(rendered.contains("relatedPlayerId="));
         assertTrue(rendered.contains("trigger=JOIN"));
         assertTrue(rendered.contains("confidencePolicyGrade=0.25"));
         assertFalse(rendered.contains("private-address"));
@@ -184,11 +248,12 @@ final class DiscordEventRendererTest {
         String rendered = renderer.render(message(
                 PUNISHMENTS,
                 "PLAYER_FROZEN",
-                "{\"reason\":\"" + reason + "\"}"
+                "{\"reason\":\"" + reason + JSON_STRING_OBJECT_END
         ));
 
-        assertTrue(rendered.endsWith("…"));
-        assertFalse(Character.isHighSurrogate(rendered.charAt(rendered.length() - 2)));
+        String reasonField = rendered.lines().filter(line -> line.startsWith("reason=")).findFirst().orElseThrow();
+        assertTrue(reasonField.endsWith("…"));
+        assertFalse(Character.isHighSurrogate(reasonField.charAt(reasonField.length() - 2)));
     }
 
     @Test
@@ -198,7 +263,7 @@ final class DiscordEventRendererTest {
         String rendered = renderer.render(message(
                 STAFF_LOGS,
                 "PLAYER_FROZEN",
-                "{\"reason\":\"" + reason + "\"}"
+                "{\"reason\":\"" + reason + JSON_STRING_OBJECT_END
         ));
 
         assertTrue(rendered.endsWith("reason=" + normalizedTail));
@@ -236,7 +301,7 @@ final class DiscordEventRendererTest {
                 IllegalArgumentException.class,
                 () -> renderer.render(message(REPORTS, REPORT_CREATED, "[1,2,3]"))
         );
-        String oversized = "{\"reportId\":\"" + "x".repeat(16_500) + "\"}";
+        String oversized = "{\"reportId\":\"" + "x".repeat(16_500) + JSON_STRING_OBJECT_END;
         assertThrows(
                 IllegalArgumentException.class,
                 () -> renderer.render(message(REPORTS, REPORT_CREATED, oversized))

@@ -35,6 +35,7 @@ final class ReportWorkflowWiringTest {
         assertTrue(source.contains("Supplier<ReportStore> activeReportStore = () ->"));
         assertTrue(source.contains("new net.enthusia.staff.paper.report.ActiveDutyReportStore("));
         assertTrue(source.contains("dependencies.players().staffMode()::authorityActive"));
+        assertTrue(source.contains("() -> moderationSettings.current().requireStaffModeForReportChanges()"));
         assertTrue(source.contains("new ReportCommand("));
         assertTrue(source.contains("reportStore,"));
         assertTrue(source.contains("bindCompleting(\"report\", report, report);"));

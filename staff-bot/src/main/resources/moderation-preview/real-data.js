@@ -73,6 +73,11 @@ function firstText(...values) {
     return '';
 }
 
+function minecraftUsername(value) {
+    const text = firstText(value).trim();
+    return /^(?:[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i.test(text) ? '' : text;
+}
+
 function optionalText(value) {
     return typeof value === 'string' ? value : '';
 }
@@ -113,7 +118,7 @@ function clearLiveData() {
   state.history = [];
   Object.assign(identity, {
     displayName:'Data unavailable', username:'unavailable', discordId:'Unavailable', minecraft:'Unavailable',
-    minecraftUuid:'Unavailable', alts:[], status:'Unavailable', statusDetail:'Read source unavailable', avatarUrl:''
+    alts:[], status:'Unavailable', statusDetail:'Read source unavailable', avatarUrl:''
   });
   RESTRICTION_TARGETS.splice(0);
 }
@@ -125,8 +130,8 @@ function applyIdentity(source) {
         displayName: firstText(source.displayName, source.serverName, source.globalName, source.username, source.discordId, 'Unknown Discord user'),
         username: firstText(source.username, 'unknown'),
         discordId: firstText(source.discordId, 'Unavailable'),
-        minecraft: firstText(source.minecraftMain, linkedAccountName(main), 'No linked Minecraft main'),
-        minecraftUuid: firstText(main?.playerId, 'Unavailable'), alts,
+        minecraft: firstText(minecraftUsername(source.minecraftMain), linkedAccountName(main), 'No linked Minecraft main'),
+        alts,
         status: firstText(source.targetStatus, 'Unknown'), statusDetail: sanctionStatusDetail(),
         avatarUrl: optionalText(source.avatarUrl), linkState: firstText(source.linkState, 'Unknown'),
         globalName: optionalText(source.globalName), serverName: optionalText(source.serverName)
@@ -134,11 +139,11 @@ function applyIdentity(source) {
 }
 
 function mapLinkedAlt(account) {
-    return {name:firstText(account.username, account.playerId), platform:friendlyPlatform(account.platform), status:'Linked', playerId:account.playerId};
+    return {name:linkedAccountName(account), platform:friendlyPlatform(account.platform), status:'Linked', playerId:account.playerId};
 }
 
 function linkedAccountName(account) {
-    return account ? firstText(account.username, account.playerId) : '';
+    return account ? firstText(minecraftUsername(account.username), 'Unknown player') : '';
 }
 
 function sanctionStatusDetail() {
@@ -238,7 +243,7 @@ function renderTargetHeader() {
     element('h1', {id:'targetName', text:identity.displayName}), statusBadge(identity.status, liveModeration.sanctions.length ? 'warning' : 'neutral'),
     statusBadge(identity.linkState || 'Unknown link state', 'neutral'));
   const technical = element('details', {className:'technical-meta'}, element('summary', {text:'Technical IDs'}),
-    element('div', {text:`Discord ${identity.discordId} · Minecraft ${identity.minecraftUuid}`}));
+    element('div', {text:`Discord ${identity.discordId} · Minecraft ${identity.minecraft}`}));
   const targetIdentity = element('div', {className:'target-identity'}, identityLine,
     element('div', {className:'target-subline', text:`@${identity.username} • ${identity.minecraft} • ${identity.alts.length} linked alt${identity.alts.length === 1 ? '' : 's'}`}), technical);
   const actions = element('div', {className:'target-actions'}, buttonNode('Review messages', 'button secondary', {openMessages:''}), buttonNode('Issue Punishment', 'button primary', {punish:''}));
@@ -274,7 +279,7 @@ function renderContextPanel() {
 function contextAccountsSection() {
   const content = [sectionHeading('Linked accounts', buttonNode('View', 'text-button', {contextView:'accounts'}))];
   if (!liveModeration.accounts.length) content.push(element('div', {className:'muted small', text:'No linked Minecraft accounts returned.'}));
-  else liveModeration.accounts.forEach((account) => content.push(accountLine(account.username || account.playerId, `${account.main ? 'Main · ' : ''}${friendlyPlatform(account.platform)}`)));
+  else liveModeration.accounts.forEach((account) => content.push(accountLine(linkedAccountName(account), `${account.main ? 'Main · ' : ''}${friendlyPlatform(account.platform)}`)));
   return element('div', {className:'context-section'}, content);
 }
 
@@ -412,15 +417,15 @@ function casesNode() {
 
 function notesNode() {
   const notes = liveModeration.notes.map((note) => element('article',{className:'timeline-item'}, element('div',{className:'timeline-dot'}),
-    element('div',{className:'card'}, element('div',{className:'section-heading'}, element('strong',{text:`Staff ${note.actorId}`}), element('time',{text:formatExact(note.createdAt)})), element('p',{text:note.text}))));
+    element('div',{className:'card'}, element('div',{className:'section-heading'}, element('strong',{text:`${firstText(minecraftUsername(note.actorName), 'Unknown staff member')}`}), element('time',{text:formatExact(note.createdAt)})), element('p',{text:note.text}))));
   return element('div', {}, pageHeading('Staff context','Notes','Authoritative private staff notes available to this actor.'), element('div',{className:'timeline'}, notes.length ? notes : emptyState('No notes returned')));
 }
 
 function accountsNode() {
   const cards = [accountCard('Discord identity', identity.displayName, `@${identity.username}`,[['Discord ID',identity.discordId],['Link state',identity.linkState || 'Unknown']])];
   for (const account of liveModeration.accounts) {
-    cards.push(accountCard(account.main ? 'Minecraft main' : 'Linked Minecraft account', account.username || account.playerId,
-      `${friendlyPlatform(account.platform)}${account.main ? ' · Main account' : ''}`,[['UUID',account.playerId],['Relationship',account.main ? 'Main' : 'Linked account']]));
+    cards.push(accountCard(account.main ? 'Minecraft main' : 'Linked Minecraft account', linkedAccountName(account),
+      `${friendlyPlatform(account.platform)}${account.main ? ' · Main account' : ''}`,[['Relationship',account.main ? 'Main' : 'Linked account']]));
   }
   return element('div', {}, pageHeading('Identity graph','Accounts','Discord and Minecraft identities returned by the authoritative link service.'), element('div',{className:'account-grid'},cards));
 }

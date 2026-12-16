@@ -3,6 +3,7 @@ package net.enthusia.staff.paper.tester;
 import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.Set;
+import org.bukkit.Material;
 
 /** Finds a conflict-free placement without loading chunks or mutating real blocks. */
 final class FakeBasePlacementPlanner {
@@ -19,9 +20,9 @@ final class FakeBasePlacementPlanner {
         if (!blocks.isChunkLoaded(chunkX, chunkZ)) {
             return Optional.empty();
         }
-        Set<Anchor> candidates = candidates(targetX, targetY, targetZ, chunkX, chunkZ);
+        Set<Anchor> candidates = candidates(targetX, targetY, targetZ, chunkX, chunkZ, placementRadius(template));
         for (Anchor candidate : candidates) {
-            if (safe(candidate, blocks, template)) {
+            if (safe(candidate, blocks, template) && avoidsPlayer(candidate, template, targetX, targetY, targetZ)) {
                 return Optional.of(candidate);
             }
         }
@@ -29,16 +30,54 @@ final class FakeBasePlacementPlanner {
     }
 
     boolean safe(Anchor anchor, BlockView blocks, FakeBaseTemplate template) {
-        return blocks.isChunkLoaded(anchor.chunkX(), anchor.chunkZ())
-                && insideWorldHeight(anchor, blocks)
-                && templateCellsAreClear(anchor, blocks, template)
+        if (!blocks.isChunkLoaded(anchor.chunkX(), anchor.chunkZ())
+                || !insideWorldHeight(anchor, blocks, template)) {
+            return false;
+        }
+        if (template.ore() != null) {
+            return oreCellsAreBuried(anchor, blocks, template);
+        }
+        return templateCellsAreClear(anchor, blocks, template)
                 && interiorIsClear(anchor, blocks)
                 && interiorFloorIsSafe(anchor, blocks);
     }
 
-    private static boolean insideWorldHeight(Anchor anchor, BlockView blocks) {
-        return anchor.y() - 1 >= blocks.minHeight()
-                && anchor.y() + FakeBaseTemplate.HEIGHT < blocks.maxHeight();
+    static boolean avoidsPlayer(Anchor anchor, FakeBaseTemplate template, int targetX, int targetY, int targetZ) {
+        int relativeX = targetX - anchor.x();
+        int relativeY = targetY - anchor.y();
+        int relativeZ = targetZ - anchor.z();
+        return template.cells().stream().noneMatch(cell -> cell.x() == relativeX && cell.z() == relativeZ
+                && cell.y() >= relativeY && cell.y() <= relativeY + 2);
+    }
+
+    private static int placementRadius(FakeBaseTemplate template) {
+        return template.ore() == null
+                ? Math.max(template.radius(), INTERIOR_FLOOR_RADIUS) : template.radius() + 1;
+    }
+
+    private static boolean insideWorldHeight(Anchor anchor, BlockView blocks, FakeBaseTemplate template) {
+        int minOffset = Math.min(-1, template.minY() - 1);
+        int maxOffset = Math.max(FakeBaseTemplate.HEIGHT, template.maxY());
+        return anchor.y() + minOffset >= blocks.minHeight() && anchor.y() + maxOffset < blocks.maxHeight();
+    }
+
+    private static boolean oreCellsAreBuried(Anchor anchor, BlockView blocks, FakeBaseTemplate template) {
+        for (FakeBaseTemplate.Cell cell : template.cells()) {
+            int x = anchor.x() + cell.x();
+            int y = anchor.y() + cell.y();
+            int z = anchor.z() + cell.z();
+            if (!inAnchorChunk(anchor, x - 1, z - 1) || !inAnchorChunk(anchor, x + 1, z + 1)
+                    || !template.ore().acceptsHost(blocks.oreHost(x, y, z)) || !enclosed(blocks, x, y, z)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean enclosed(BlockView blocks, int x, int y, int z) {
+        return blocks.occludes(x, y - 1, z) && blocks.occludes(x, y + 1, z)
+                && blocks.occludes(x - 1, y, z) && blocks.occludes(x + 1, y, z)
+                && blocks.occludes(x, y, z - 1) && blocks.occludes(x, y, z + 1);
     }
 
     private static boolean templateCellsAreClear(
@@ -84,12 +123,12 @@ final class FakeBasePlacementPlanner {
     }
 
     private static Set<Anchor> candidates(
-            int targetX, int targetY, int targetZ, int chunkX, int chunkZ
+            int targetX, int targetY, int targetZ, int chunkX, int chunkZ, int radius
     ) {
-        int minX = (chunkX << 4) + FakeBaseTemplate.RADIUS;
-        int maxX = (chunkX << 4) + 15 - FakeBaseTemplate.RADIUS;
-        int minZ = (chunkZ << 4) + FakeBaseTemplate.RADIUS;
-        int maxZ = (chunkZ << 4) + 15 - FakeBaseTemplate.RADIUS;
+        int minX = (chunkX << 4) + radius;
+        int maxX = (chunkX << 4) + 15 - radius;
+        int minZ = (chunkZ << 4) + radius;
+        int maxZ = (chunkZ << 4) + 15 - radius;
         int centerX = clamp(targetX, minX, maxX);
         int centerZ = clamp(targetZ, minZ, maxZ);
         Set<Anchor> candidates = new LinkedHashSet<>();
@@ -121,6 +160,14 @@ final class FakeBasePlacementPlanner {
         boolean isAir(int x, int y, int z);
 
         boolean isSafeFloor(int x, int y, int z);
+
+        default boolean occludes(int x, int y, int z) {
+            return isSafeFloor(x, y, z);
+        }
+
+        default Material oreHost(int x, int y, int z) {
+            return Material.AIR;
+        }
     }
 
     record Anchor(int x, int y, int z) {

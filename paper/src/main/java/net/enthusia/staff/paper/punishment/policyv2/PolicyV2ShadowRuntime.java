@@ -177,7 +177,7 @@ public final class PolicyV2ShadowRuntime implements PolicyV2ShadowAccess {
             }
             PlayerIdentity target = directory.find(targetQuery).orElse(null);
             if (target == null) {
-                message(viewer, "No known player matched " + targetQuery + '.');
+                message(viewer, "No known player matches that input.");
                 return;
             }
             onEntity(viewer, () -> gui.open(viewer, target));

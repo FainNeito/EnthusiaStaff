@@ -83,7 +83,7 @@ class PunishmentGuiSecurityRegressionTest {
         String method = method(source, "private void renderHistory(", "private void renderHeader(");
 
         assertTrue(method.contains(
-                "button(Material.ARROW, \"Back\", NamedTextColor.AQUA)"
+                "button(Material.ARROW, \"Back\","
         ));
         assertFalse(method.contains("Back · Categories"));
     }
@@ -94,6 +94,10 @@ class PunishmentGuiSecurityRegressionTest {
         String handler = method(controller, "public void onChat(", "public void onQuit(");
         assertTrue(handler.contains("searchCaptures.remove(viewer.getUniqueId())"));
         assertTrue(handler.contains("event.setCancelled(true)"));
+        assertTrue(handler.contains("() -> event.setMessage(\"\")"));
+        assertTrue(handler.contains("() -> event.message(Component.empty())"));
+        assertTrue(handler.indexOf("String note = text.get().trim();")
+                < handler.lastIndexOf("redact.run();"));
         String selection = method(controller, "private void searchClick(", "private void reviewClick(");
         assertTrue(selection.contains("catalog.search(actor, state.commandName(), state.query())"));
         assertTrue(selection.contains("prepare(viewer, actor, state, results.get(index))"));

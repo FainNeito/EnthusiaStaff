@@ -63,9 +63,16 @@ class StaffModeRankReconciliationPolicyTest {
         }
     }
 
+    @Test
+    void helperSessionsExitEvenWhenRankHasNotChanged() {
+        for (StaffRank cached : StaffRank.values()) {
+            assertEquals(StaffModeRankReconciliationPolicy.Action.EXIT_SESSION,
+                    StaffModeRankReconciliationPolicy.decide(cached, StaffRank.HELPER));
+        }
+    }
+
     private static StaffRank[] playerRanks() {
         return new StaffRank[]{
-                StaffRank.HELPER,
                 StaffRank.MOD,
                 StaffRank.DEVELOPER,
                 StaffRank.ADMIN,

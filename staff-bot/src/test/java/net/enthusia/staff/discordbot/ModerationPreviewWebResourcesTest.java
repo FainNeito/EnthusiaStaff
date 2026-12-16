@@ -93,11 +93,11 @@ class ModerationPreviewWebResourcesTest {
         assertTrue(enhancements.contains("identity.avatarUrl"));
         assertTrue(enhancements.contains("identity.serverName"));
         assertTrue(enhancements.contains("identity.globalName"));
-        assertTrue(enhancements.contains("account.username"));
         assertTrue(enhancements.contains("account.skinTextureUrl"));
         assertTrue(enhancements.contains("['Username', username]"));
         assertTrue(enhancements.contains("['Display name', discordName]"));
-        assertTrue(enhancements.contains("['UUID', account.playerId]"));
+        assertTrue(enhancements.contains("const username = linkedAccountName(account);"));
+        assertFalse(enhancements.contains("['UUID', account.playerId]"));
     }
 
     @Test

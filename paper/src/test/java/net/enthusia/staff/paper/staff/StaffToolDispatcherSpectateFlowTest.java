@@ -6,9 +6,54 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.bukkit.GameMode;
 import org.junit.jupiter.api.Test;
 
 class StaffToolDispatcherSpectateFlowTest {
+    @Test
+    void followEntersSpectatorAndRestoresSurvivalWhenTheCameraDetaches() {
+        var harness = new StaffToolSpectateFlowHarness();
+        harness.directFollow = true;
+        harness.actor.gameMode = GameMode.SURVIVAL;
+
+        harness.finishSuccessfulFlow();
+
+        assertEquals(GameMode.SPECTATOR, harness.actor.gameMode);
+        assertSame(harness.target.player, harness.actor.lastSpectator);
+        harness.actor.player.setSpectatorTarget(null);
+        harness.actor.runRecurring();
+        assertEquals(GameMode.SURVIVAL, harness.actor.gameMode);
+    }
+
+    @Test
+    void stoppingAnInFlightFollowCannotAttachAfterTheTeleportCompletes() {
+        var harness = new StaffToolSpectateFlowHarness();
+        harness.directFollow = true;
+        harness.actor.gameMode = GameMode.SURVIVAL;
+        harness.reachTeleportRequest();
+
+        assertTrue(harness.flow.stop(harness.actor.player));
+        harness.actor.teleport.complete(true);
+
+        assertEquals(GameMode.SURVIVAL, harness.actor.gameMode);
+        assertNull(harness.actor.lastSpectator);
+        assertTrue(harness.globalTasks.isEmpty());
+    }
+
+    @Test
+    void protectedFollowTargetNeverChangesTheActorsMode() {
+        var harness = new StaffToolSpectateFlowHarness();
+        harness.directFollow = true;
+        harness.actor.gameMode = GameMode.SURVIVAL;
+        harness.target.exempt.set(true);
+
+        harness.beginAndInspectTarget();
+
+        assertEquals(GameMode.SURVIVAL, harness.actor.gameMode);
+        assertEquals(0, harness.actor.teleports);
+        assertFalse(harness.flow.stop(harness.actor.player));
+    }
+
     @Test
     void visibleNonExemptTargetSucceeds() {
         StaffToolSpectateFlowHarness harness = new StaffToolSpectateFlowHarness();
@@ -390,6 +435,54 @@ class StaffToolDispatcherSpectateFlowTest {
 
         assertEquals(0, harness.actor.attachments);
         assertNull(harness.actor.lastSpectator);
+    }
+
+    @Test
+    void firstPersonFollowPersistsThePreviousModeUntilTheFollowEndsNormally() {
+        var harness = new StaffToolSpectateFlowHarness();
+        harness.directFollow = true;
+        harness.actor.gameMode = GameMode.SURVIVAL;
+
+        harness.finishSuccessfulFlow();
+
+        assertEquals(GameMode.SPECTATOR, harness.actor.gameMode);
+        assertEquals(1, harness.actor.persistentData.size());
+        assertTrue(harness.actor.persistentData.containsValue(GameMode.SURVIVAL.name()));
+
+        harness.actor.player.setSpectatorTarget(null);
+        harness.actor.runRecurring();
+
+        assertEquals(GameMode.SURVIVAL, harness.actor.gameMode);
+        assertTrue(harness.actor.persistentData.isEmpty());
+    }
+
+    @Test
+    void leftoverPersistedModeIsRestoredOnRejoinWhenNoFollowIsLive() {
+        var harness = new StaffToolSpectateFlowHarness();
+        harness.actor.gameMode = GameMode.SPECTATOR;
+        harness.actor.persistentData.put(
+                new org.bukkit.NamespacedKey("spectate-flow-test", "follow_previous_mode"),
+                GameMode.SURVIVAL.name());
+
+        harness.flow.restorePersistedPreviousMode(harness.actor.player);
+        harness.runOwned(harness.actor);
+
+        assertEquals(GameMode.SURVIVAL, harness.actor.gameMode);
+        assertTrue(harness.actor.persistentData.isEmpty());
+    }
+
+    @Test
+    void rejoinRestoreLeavesALiveFollowAlone() {
+        var harness = new StaffToolSpectateFlowHarness();
+        harness.directFollow = true;
+        harness.actor.gameMode = GameMode.SURVIVAL;
+        harness.finishSuccessfulFlow();
+
+        harness.flow.restorePersistedPreviousMode(harness.actor.player);
+        harness.runOwned(harness.actor);
+
+        assertEquals(GameMode.SPECTATOR, harness.actor.gameMode);
+        assertEquals(1, harness.actor.persistentData.size());
     }
 
     @Test

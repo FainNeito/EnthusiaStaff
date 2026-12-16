@@ -48,7 +48,7 @@ function hardenedNotesNode() {
 function hardenedNoteNode(note) {
   return element('article',{className:'timeline-item'},element('div',{className:'timeline-dot'}),
     element('div',{className:'card'},
-      element('div',{className:'section-heading'},element('strong',{text:`Staff ${note.actorId}`}),element('time',{text:formatExact(note.createdAt)})),
+      element('div',{className:'section-heading'},element('strong',{text:`${firstText(minecraftUsername(note.actorName), 'Unknown staff member')}`}),element('time',{text:formatExact(note.createdAt)})),
       element('p',{text:note.text}),
       element('div',{className:'record-meta inline-record-meta'},
         element('span',{text:'Status: private staff note'}), element('span',{text:'Evidence: no evidence link is provided for this note'}))));

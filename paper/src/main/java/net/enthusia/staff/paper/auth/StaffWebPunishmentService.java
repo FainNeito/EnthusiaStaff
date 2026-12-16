@@ -1,5 +1,6 @@
 package net.enthusia.staff.paper.auth;
 
+import net.enthusia.staff.domain.player.PlayerNames;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -135,7 +136,7 @@ public final class StaffWebPunishmentService {
         PunishmentDraftWorkflow workflow = requiredWorkflow();
         return switch (operation) {
             case PREPARE -> prepare(request, actor, workflow,
-                    target.currentUsername().orElse(request.targetId().toString()));
+                    PlayerNames.label(target));
             case CONFIRM, STATUS -> confirmOrStatus(operation, request, actor, workflow);
             default -> throw new IllegalArgumentException("unknown Minecraft punishment operation");
         };

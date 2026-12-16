@@ -64,7 +64,6 @@ final class PermissionPolicyConfigurationTest {
                 "enthusiastaff.punish.configured",
                 "enthusiastaff.reports.manage",
                 "enthusiastaff.freeze",
-                "enthusiastaff.staffmode",
                 "enthusiastaff.staffchat",
                 "enthusiastaff.inventory.view",
                 "enthusiastaff.inspect"
@@ -73,6 +72,7 @@ final class PermissionPolicyConfigurationTest {
                 effective.contains(permission),
                 permission
         ));
+        assertFalse(effective.contains("enthusiastaff.staffmode"));
         assertFalse(effective.contains("enthusiastaff.vanish"));
         assertFalse(effective.contains("enthusiastaff.reload"));
         assertFalse(effective.contains("enthusiastaff.diagnostics"));

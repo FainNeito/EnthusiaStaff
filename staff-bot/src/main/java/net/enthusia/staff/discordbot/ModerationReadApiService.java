@@ -18,7 +18,7 @@ final class ModerationReadApiService {
         }
         this.moderation = moderation;
         this.authorizer = new ModerationReadRequestAuthorizer(guildId, moderation, jda);
-        this.snapshots = new ModerationReadSnapshotMapper(jda, moderation.minecraftProfiles());
+        this.snapshots = new ModerationReadSnapshotMapper(jda, moderation.minecraftProfiles(), moderation::playerName);
         this.messages = new ModerationDiscordMessageReader();
         this.actions = new ModerationActionApiService(moderation, authorizer);
     }

@@ -54,13 +54,16 @@ final class StaffModeRecoveryFixture {
     final ItemStack ordinaryItem = new TaggedItem(false);
     final ItemStack[] contents = new ItemStack[41];
     ItemStack cursor = tool;
+    boolean storageAvailable = true;
     boolean invulnerable;
     boolean collidable = true;
     boolean canPickupItems = true;
+    boolean unrestricted;
+    boolean moderator;
     boolean allowFlight;
     boolean flying;
     GameMode gameMode = GameMode.SURVIVAL;
-    boolean storageAvailable = true;
+    Runnable rankTick;
     boolean failRead;
     boolean closeAccepted = true;
     boolean closed;
@@ -85,8 +88,12 @@ final class StaffModeRecoveryFixture {
         }
         throw new AssertionError(method);
     });
-    final Player player = proxy(Player.class, this::playerCall);
+    final Player player = proxy(PlayerWithHandle.class, this::playerCall);
     final GlobalRegionScheduler global = proxy(GlobalRegionScheduler.class, (method, args) -> {
+        if (method.getName().equals("runAtFixedRate")) {
+            rankTick = () -> ((Consumer<?>) args[1]).accept(null);
+            return null;
+        }
         globalTasks.addLast(asRunnable(args[1]));
         return null;
     });
@@ -153,10 +160,53 @@ final class StaffModeRecoveryFixture {
         };
     }
 
+    void clearInventory() {
+        java.util.Arrays.fill(contents, null);
+        entityTasks.addLast(() -> player.setItemOnCursor(null));
+        runEntityTasks();
+    }
+
     Object playerCall(Method method, Object[] args) {
         return switch (method.getName()) {
             case "getUniqueId" -> PLAYER_ID;
-            case "hasPermission" -> false;
+            case "hasPermission" -> (unrestricted && StaffModeManager.UNRESTRICTED_PERMISSION.equals(args[0]))
+                    || (moderator && ("enthusiastaff.identity.mod".equals(args[0])
+                            || StaffToolDefinition.SPECTATE.permission().equals(args[0])));
+            case "getGameMode" -> gameMode;
+            case "setGameMode" -> {
+                assertTrue(entityOwned);
+                gameMode = (GameMode) args[0];
+                yield null;
+            }
+            case "getAllowFlight" -> allowFlight;
+            case "isFlying" -> flying;
+            case "setAllowFlight" -> {
+                assertTrue(entityOwned);
+                allowFlight = (Boolean) args[0];
+                yield null;
+            }
+            case "setFlying" -> {
+                assertTrue(entityOwned);
+                flying = (Boolean) args[0];
+                yield null;
+            }
+            case "getHandle" -> new StoredPlayerFlag(invulnerable);
+            case "isInvulnerable" -> invulnerable;
+            case "isCollidable" -> collidable;
+            case "getCanPickupItems" -> canPickupItems;
+            case "setInvulnerable" -> {
+                assertTrue(entityOwned);
+                invulnerable = (Boolean) args[0];
+                yield null;
+            }
+            case "setCollidable" -> {
+                collidable = (Boolean) args[0];
+                yield null;
+            }
+            case "setCanPickupItems" -> {
+                canPickupItems = (Boolean) args[0];
+                yield null;
+            }
             case "getScheduler" -> entity;
             case "getInventory" -> inventory;
             case "getItemOnCursor" -> cursor;
@@ -166,35 +216,15 @@ final class StaffModeRecoveryFixture {
                 yield null;
             }
             case "updateInventory", "sendMessage" -> null;
-            case "isInvulnerable" -> invulnerable;
-            case "setInvulnerable" -> {
-                invulnerable = (boolean) args[0];
-                yield null;
-            }
-            case "isCollidable" -> collidable;
-            case "setCollidable" -> {
-                collidable = (boolean) args[0];
-                yield null;
-            }
-            case "getCanPickupItems" -> canPickupItems;
-            case "setCanPickupItems" -> {
-                canPickupItems = (boolean) args[0];
-                yield null;
-            }
-            case "getAllowFlight" -> allowFlight;
-            case "setAllowFlight" -> {
-                allowFlight = (boolean) args[0];
-                yield null;
-            }
-            case "isFlying" -> flying;
-            case "setFlying" -> {
-                flying = (boolean) args[0];
-                yield null;
-            }
-            case "getGameMode" -> gameMode;
             default -> throw new AssertionError(method);
         };
     }
+
+    public interface PlayerWithHandle extends Player {
+        StoredPlayerFlag getHandle();
+    }
+
+    public record StoredPlayerFlag(boolean isInvulnerable) {}
 
     void runEntityTasks() {
         while (!globalTasks.isEmpty() || !entityTasks.isEmpty()) {

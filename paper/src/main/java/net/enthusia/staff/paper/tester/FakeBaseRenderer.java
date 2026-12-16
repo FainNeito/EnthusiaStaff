@@ -16,14 +16,12 @@ import org.bukkit.plugin.java.JavaPlugin;
 @SuppressWarnings("PMD.AvoidInstantiatingObjectsInLoops")
 final class FakeBaseRenderer {
     private final JavaPlugin plugin;
-    private final FakeBaseTemplate template;
 
-    FakeBaseRenderer(JavaPlugin plugin, FakeBaseTemplate template) {
+    FakeBaseRenderer(JavaPlugin plugin) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
-        this.template = Objects.requireNonNull(template, "template");
     }
 
-    boolean show(Player viewer, UUID worldId, FakeBasePlacementPlanner.Anchor anchor) {
+    boolean show(Player viewer, UUID worldId, FakeBasePlacementPlanner.Anchor anchor, FakeBaseTemplate template) {
         if (!sameWorld(viewer, worldId)) {
             return false;
         }
@@ -31,10 +29,10 @@ final class FakeBaseRenderer {
             World world = viewer.getWorld();
             Map<Location, BlockData> changes = new HashMap<>(template.cells().size());
             for (FakeBaseTemplate.Cell cell : template.cells()) {
-                changes.put(
-                        new Location(world, anchor.x() + cell.x(), anchor.y() + cell.y(), anchor.z() + cell.z()),
-                        cell.material().createBlockData()
-                );
+                Location location = new Location(world, anchor.x() + cell.x(), anchor.y() + cell.y(), anchor.z() + cell.z());
+                BlockData appearance = template.ore() == null ? cell.blockData()
+                        : template.ore().forHost(location.getBlock().getType()).createBlockData();
+                changes.put(location, appearance);
             }
             viewer.sendMultiBlockChange(changes);
             return true;
@@ -44,7 +42,7 @@ final class FakeBaseRenderer {
         }
     }
 
-    boolean clear(Player viewer, UUID worldId, FakeBasePlacementPlanner.Anchor anchor) {
+    boolean clear(Player viewer, UUID worldId, FakeBasePlacementPlanner.Anchor anchor, FakeBaseTemplate template) {
         if (!sameWorld(viewer, worldId)) {
             return false;
         }
@@ -58,7 +56,7 @@ final class FakeBaseRenderer {
                     world,
                     anchor.chunkX(),
                     anchor.chunkZ(),
-                    () -> captureRealBlocks(viewer, worldId, world, anchor)
+                    () -> captureRealBlocks(viewer, worldId, world, anchor, template)
             );
             return true;
         } catch (RuntimeException exception) {
@@ -71,8 +69,12 @@ final class FakeBaseRenderer {
             Player viewer,
             UUID worldId,
             World world,
-            FakeBasePlacementPlanner.Anchor anchor
+            FakeBasePlacementPlanner.Anchor anchor,
+            FakeBaseTemplate template
     ) {
+        if (!world.isChunkLoaded(anchor.chunkX(), anchor.chunkZ())) {
+            return;
+        }
         try {
             Map<Location, BlockData> realBlocks = new HashMap<>(template.cells().size());
             for (FakeBaseTemplate.Cell cell : template.cells()) {

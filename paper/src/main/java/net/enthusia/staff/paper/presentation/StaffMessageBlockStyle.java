@@ -5,6 +5,7 @@ import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 
 /** Adds hierarchy to known multi-line Staff command responses without changing their semantic text. */
 public final class StaffMessageBlockStyle {
@@ -62,7 +63,7 @@ public final class StaffMessageBlockStyle {
         }
         if (text.startsWith("Actor:")) {
             return Component.text("  Actor  ", NamedTextColor.GRAY)
-                    .append(Component.text(text.substring("Actor:".length()).trim(), NamedTextColor.AQUA));
+                    .append(Component.text(text.substring("Actor:".length()).trim(), StaffMessageStyle.THEME_COPPER));
         }
         if (text.startsWith("Internal explanation:")) {
             return Component.text("  Internal  ", NamedTextColor.DARK_GRAY)
@@ -78,7 +79,7 @@ public final class StaffMessageBlockStyle {
         return StaffMessageStyle.style(text);
     }
 
-    private static Component accentPipes(String text, NamedTextColor color) {
+    private static Component accentPipes(String text, TextColor color) {
         String[] parts = text.split(" \\| ", -1);
         Component line = Component.text(parts[0], color);
         for (int index = 1; index < parts.length; index++) {

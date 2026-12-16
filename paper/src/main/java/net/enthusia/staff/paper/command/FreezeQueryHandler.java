@@ -10,11 +10,14 @@ import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 import net.enthusia.staff.domain.freeze.FreezeRecord;
 import net.enthusia.staff.domain.player.PlayerIdentity;
+import net.enthusia.staff.domain.player.PlayerNames;
 import net.enthusia.staff.domain.player.PlayerResolution;
 import net.enthusia.staff.domain.ports.FreezeStore;
 import net.enthusia.staff.domain.ports.PlayerDirectory;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 
 final class FreezeQueryHandler {
     private static final int MAX_LIST_RESULTS = 25;
@@ -47,11 +50,11 @@ final class FreezeQueryHandler {
         }
         PlayerResolution resolution = directory.resolve(targetInput);
         if (resolution instanceof PlayerResolution.Missing) {
-            respond(sender, "No known player matches '" + targetInput + "'.");
+            respond(sender, "No known player matches that input.");
             return;
         }
         if (resolution instanceof PlayerResolution.Ambiguous ambiguous) {
-            respond(sender, ambiguousPlayerLines(targetInput, ambiguous));
+            respond(sender, ambiguousPlayerLines(targetInput, ambiguous, sender instanceof Player));
             return;
         }
         PlayerIdentity target = ((PlayerResolution.Resolved) resolution).identity();
@@ -100,15 +103,19 @@ final class FreezeQueryHandler {
 
     private static List<Component> ambiguousPlayerLines(
             String input,
-            PlayerResolution.Ambiguous ambiguous
+            PlayerResolution.Ambiguous ambiguous,
+            boolean clickable
     ) {
         List<Component> lines = new ArrayList<>();
-        lines.add(Component.text("The name '" + input + "' matches more than one player. Use an exact UUID:"));
+        String guidance = clickable ? " Select a player:" : " Retry with a current username or an exact UUID.";
+        lines.add(Component.text("The name '" + input + "' matches more than one player." + guidance));
         for (PlayerIdentity match : ambiguous.matches()) {
-            lines.add(Component.text("- " + identityLabel(match)));
+            lines.add(Component.text("- " + identityLabel(match) + " | " + match.platform()
+                            + " | first seen " + match.firstSeenAt())
+                    .clickEvent(ClickEvent.runCommand("/freeze status " + match.playerId())));
         }
         if (ambiguous.truncated()) {
-            lines.add(Component.text("Additional matches exist; use an exact UUID."));
+            lines.add(Component.text("Additional matches exist. Search by a current username."));
         }
         return List.copyOf(lines);
     }
@@ -144,15 +151,11 @@ final class FreezeQueryHandler {
     }
 
     private static String knownIdentityLabel(PlayerDirectory directory, UUID playerId) {
-        return directory.find(playerId.toString())
-                .map(FreezeQueryHandler::identityLabel)
-                .orElse(playerId.toString());
+        return new PlayerNames(directory).apply(playerId);
     }
 
     private static String identityLabel(PlayerIdentity identity) {
-        return identity.currentUsername()
-                .map(name -> name + " (" + identity.playerId() + ')')
-                .orElse(identity.playerId().toString());
+        return PlayerNames.label(identity);
     }
 
     private void respond(CommandSender sender, String message) {

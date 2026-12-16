@@ -45,7 +45,7 @@ function applyBrowseTargetState(payload) {
 
 function setNoPlayerIdentity() {
   Object.assign(identity, {
-    displayName:'No player selected', username:'', discordId:'', minecraft:'', minecraftUuid:'', alts:[],
+    displayName:'No player selected', username:'', discordId:'', minecraft:'', alts:[],
     status:'Channel browse', statusDetail:'Select a player for moderation history and actions',
     avatarUrl:'', linkState:'No player selected', globalName:'', serverName:''
   });

@@ -4,6 +4,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import net.enthusia.staff.domain.auth.StaffRank;
 import net.enthusia.staff.domain.escalation.PunishmentStep;
 import net.enthusia.staff.domain.escalation.ReasonPolicy;
@@ -11,6 +12,10 @@ import net.enthusia.staff.domain.sanction.SanctionSpec;
 import net.enthusia.staff.domain.sanction.SanctionType;
 
 final class PunishmentApprovalRules {
+    private static final Set<SanctionType> HELPER_DIRECT = Set.of(
+            SanctionType.KICK, SanctionType.MUTE, SanctionType.PUBLIC_MUTE, SanctionType.REPUTATION_BLACKLIST
+    );
+
     private PunishmentApprovalRules() {
     }
 
@@ -22,7 +27,7 @@ final class PunishmentApprovalRules {
         Objects.requireNonNull(actorRank);
         Objects.requireNonNull(sanctions);
         Objects.requireNonNull(selectedStepSanctions);
-        return requiresApproval(actorRank, isCustomDuration(selectedStepSanctions, sanctions));
+        return requiresApproval(actorRank, sanctions, isCustomDuration(selectedStepSanctions, sanctions));
     }
 
     /**
@@ -30,13 +35,18 @@ final class PunishmentApprovalRules {
      */
     static boolean requiresApproval(StaffRank actorRank, List<SanctionSpec> configuredSanctions) {
         Objects.requireNonNull(configuredSanctions);
-        return requiresApproval(actorRank, false);
+        return requiresApproval(actorRank, configuredSanctions, false);
     }
 
-    static boolean requiresApproval(StaffRank actorRank, boolean customDuration) {
+    static boolean requiresApproval(StaffRank actorRank, List<SanctionSpec> sanctions, boolean customDuration) {
         Objects.requireNonNull(actorRank);
-        if (actorRank == StaffRank.DEVELOPER || actorRank == StaffRank.HELPER) {
+        if (actorRank == StaffRank.DEVELOPER) {
             return true;
+        }
+        if (actorRank == StaffRank.HELPER) {
+            return customDuration || sanctions.isEmpty()
+                    || sanctions.stream().anyMatch(sanction ->
+                            sanction.length().isPermanent() || !HELPER_DIRECT.contains(sanction.type()));
         }
         return actorRank == StaffRank.ADMIN && customDuration;
     }

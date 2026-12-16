@@ -9,7 +9,9 @@ public record ModerationFeatureSettings(
         boolean includeRequestEvents,
         boolean includeAppealEvents,
         ZoneId historyTimezone,
-        SanctionActionLimits sanctionActionLimits
+        SanctionActionLimits sanctionActionLimits,
+        boolean requireStaffModeForPunishments,
+        boolean requireStaffModeForReportChanges
 ) {
     public ModerationFeatureSettings {
         if (historyPageSize < 1 || historyPageSize > 100) {
@@ -25,7 +27,9 @@ public record ModerationFeatureSettings(
                 true,
                 true,
                 ZoneId.of("UTC"),
-                SanctionActionLimits.defaults()
+                SanctionActionLimits.defaults(),
+                true,
+                true
         );
     }
 }

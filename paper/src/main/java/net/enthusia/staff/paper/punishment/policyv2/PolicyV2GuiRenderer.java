@@ -5,8 +5,10 @@ import java.util.List;
 import net.enthusia.staff.domain.policyv2.IncidentAttributeDefinition;
 import net.enthusia.staff.domain.policyv2.IncidentAttributeValue;
 import net.enthusia.staff.domain.policyv2.OffensePolicy;
+import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -56,10 +58,10 @@ final class PolicyV2GuiRenderer {
                     category.title(),
                     category.color(),
                     List.of(
-                            Component.text(category.description(), NamedTextColor.GRAY),
+                            Component.text(category.description(), StaffMessageStyle.THEME_MUTED),
                             Component.text(
                                     category.reviewOnly() ? "Review-only safe fallback" : "Click to view exact conduct",
-                                    NamedTextColor.YELLOW
+                                    StaffMessageStyle.THEME_GOLD
                             )
                     )
             ));
@@ -74,10 +76,10 @@ final class PolicyV2GuiRenderer {
             inventory.setItem(CONTENT_START + index, item(
                     Material.PAPER,
                     offense.displayName(),
-                    NamedTextColor.WHITE,
+                    StaffMessageStyle.THEME_CREAM,
                     List.of(
-                            Component.text(questionCount(offense), NamedTextColor.GRAY),
-                            Component.text("Click to select this conduct", NamedTextColor.YELLOW)
+                            Component.text(questionCount(offense), StaffMessageStyle.THEME_MUTED),
+                            Component.text("Click to select this conduct", StaffMessageStyle.THEME_GOLD)
                     )
             ));
         }
@@ -85,8 +87,8 @@ final class PolicyV2GuiRenderer {
             inventory.setItem(22, item(
                     Material.GRAY_DYE,
                     "No configured conduct",
-                    NamedTextColor.GRAY,
-                    List.of(Component.text("Choose another category or use Policy Gap.", NamedTextColor.YELLOW))
+                    StaffMessageStyle.THEME_MUTED,
+                    List.of(Component.text("Choose another category or use Policy Gap.", StaffMessageStyle.THEME_GOLD))
             ));
         }
         pagination(inventory, state.page(), state.offenses().size());
@@ -110,7 +112,7 @@ final class PolicyV2GuiRenderer {
                 Material.LIME_CONCRETE,
                 "Review Incident",
                 NamedTextColor.GREEN,
-                List.of(Component.text("Continue after all required answers are confirmed.", NamedTextColor.GRAY))
+                List.of(Component.text("Continue after all required answers are confirmed.", StaffMessageStyle.THEME_MUTED))
         ));
         back(inventory, state.draft().isPolicyGap() ? "Back · Categories" : "Back · Exact Conduct");
         close(inventory);
@@ -127,7 +129,7 @@ final class PolicyV2GuiRenderer {
                     Material.LIME_DYE,
                     "No Additional Questions",
                     NamedTextColor.GREEN,
-                    List.of(Component.text("The selected conduct has no extra configured attributes.", NamedTextColor.GRAY))
+                    List.of(Component.text("The selected conduct has no extra configured attributes.", StaffMessageStyle.THEME_MUTED))
             ));
         }
     }
@@ -137,17 +139,17 @@ final class PolicyV2GuiRenderer {
             IncidentAttributeValue answer
     ) {
         List<Component> lore = new ArrayList<>();
-        lore.add(Component.text(definition.required() ? "Required" : "Optional", NamedTextColor.GRAY));
-        lore.add(Component.text(questionHint(definition), NamedTextColor.DARK_GRAY));
+        lore.add(Component.text(definition.required() ? "Required" : "Optional", StaffMessageStyle.THEME_MUTED));
+        lore.add(Component.text(questionHint(definition), StaffMessageStyle.THEME_MUTED));
         lore.add(Component.text(
                 answer == null ? "Not answered" : "Confirmed: " + displayValue(answer),
-                answer == null ? NamedTextColor.YELLOW : NamedTextColor.GREEN
+                answer == null ? StaffMessageStyle.THEME_GOLD : NamedTextColor.GREEN
         ));
-        lore.add(Component.text("Click to answer or edit", NamedTextColor.YELLOW));
+        lore.add(Component.text("Click to answer or edit", StaffMessageStyle.THEME_GOLD));
         return item(
                 answer == null ? Material.WRITABLE_BOOK : Material.KNOWLEDGE_BOOK,
                 PolicyV2ReviewPresentation.humanize(definition.id()),
-                NamedTextColor.AQUA,
+                StaffMessageStyle.THEME_COPPER,
                 lore
         );
     }
@@ -170,12 +172,12 @@ final class PolicyV2GuiRenderer {
         inventory.setItem(POLICY_GAP_QUESTION_SLOT, item(
                 Material.MAP,
                 "What happened?",
-                NamedTextColor.YELLOW,
+                StaffMessageStyle.THEME_GOLD,
                 List.of(
-                        Component.text(status, NamedTextColor.GRAY),
-                        Component.text("Ordinary staff cannot invent a punishment here.", NamedTextColor.RED),
-                        Component.text("This path always requires Admin/Founder review.", NamedTextColor.GOLD),
-                        Component.text("Click to enter or edit the description.", NamedTextColor.YELLOW)
+                        Component.text(status, StaffMessageStyle.THEME_MUTED),
+                        Component.text("Ordinary staff cannot invent a punishment here.", StaffMessageStyle.THEME_CRIMSON),
+                        Component.text("This path always requires Admin/Founder review.", StaffMessageStyle.THEME_GOLD),
+                        Component.text("Click to enter or edit the description.", StaffMessageStyle.THEME_GOLD)
                 )
         ));
     }
@@ -187,29 +189,29 @@ final class PolicyV2GuiRenderer {
         inventory.setItem(20, item(
                 Material.BOOK,
                 "What Happened",
-                NamedTextColor.AQUA,
-                List.of(Component.text(conduct, NamedTextColor.GRAY))
+                StaffMessageStyle.THEME_COPPER,
+                List.of(Component.text(conduct, StaffMessageStyle.THEME_MUTED))
         ));
         inventory.setItem(22, item(
                 Material.WRITABLE_BOOK,
                 "Confirmed Attributes",
-                NamedTextColor.AQUA,
+                StaffMessageStyle.THEME_COPPER,
                 draftAttributes(state.draft())
         ));
         inventory.setItem(24, item(
                 Material.CLOCK,
                 "Evaluate Current Policy",
-                NamedTextColor.GOLD,
+                StaffMessageStyle.THEME_GOLD,
                 List.of(
-                        Component.text("History and policy are recalculated now.", NamedTextColor.GRAY),
-                        Component.text("They are checked again before confirmation.", NamedTextColor.GRAY)
+                        Component.text("History and policy are recalculated now.", StaffMessageStyle.THEME_MUTED),
+                        Component.text("They are checked again before confirmation.", StaffMessageStyle.THEME_MUTED)
                 )
         ));
         inventory.setItem(PRIMARY_SLOT, item(
                 Material.LIME_CONCRETE,
                 "Calculate Policy Result",
                 NamedTextColor.GREEN,
-                List.of(Component.text("No live punishment is applied.", NamedTextColor.GRAY))
+                List.of(Component.text("No live punishment is applied.", StaffMessageStyle.THEME_MUTED))
         ));
         back(inventory, state.draft().isPolicyGap() ? "Back · Categories" : "Back · Questions");
         close(inventory);
@@ -217,13 +219,13 @@ final class PolicyV2GuiRenderer {
 
     private static List<Component> draftAttributes(PolicyV2ManualDraft draft) {
         if (draft.attributes().isEmpty()) {
-            return List.of(Component.text("No additional facts selected.", NamedTextColor.GRAY));
+            return List.of(Component.text("No additional facts selected.", StaffMessageStyle.THEME_MUTED));
         }
         return draft.attributes().entrySet().stream()
                 .sorted(java.util.Map.Entry.comparingByKey())
                 .map(entry -> (Component) Component.text(
                         PolicyV2ReviewPresentation.humanize(entry.getKey()) + ": " + displayValue(entry.getValue()),
-                        NamedTextColor.GRAY
+                        StaffMessageStyle.THEME_MUTED
                 ))
                 .toList();
     }
@@ -244,8 +246,8 @@ final class PolicyV2GuiRenderer {
                 confirmationLabel(state.review()),
                 NamedTextColor.GREEN,
                 List.of(
-                        Component.text(view.approvalRoute(), NamedTextColor.YELLOW),
-                        Component.text("Records a shadow evaluation only.", NamedTextColor.GRAY)
+                        Component.text(view.approvalRoute(), StaffMessageStyle.THEME_GOLD),
+                        Component.text("Records a shadow evaluation only.", StaffMessageStyle.THEME_MUTED)
                 )
         ));
         back(inventory, "Back · Edit Incident");
@@ -261,12 +263,12 @@ final class PolicyV2GuiRenderer {
     }
 
     private static ItemStack detail(Material material, String title, String detail) {
-        return item(material, title, NamedTextColor.AQUA, List.of(Component.text(detail, NamedTextColor.GRAY)));
+        return item(material, title, StaffMessageStyle.THEME_COPPER, List.of(Component.text(detail, StaffMessageStyle.THEME_MUTED)));
     }
 
     private static ItemStack lines(Material material, String title, List<String> values) {
-        return item(material, title, NamedTextColor.AQUA,
-                values.stream().map(value -> (Component) Component.text(value, NamedTextColor.GRAY)).toList());
+        return item(material, title, StaffMessageStyle.THEME_COPPER,
+                values.stream().map(value -> (Component) Component.text(value, StaffMessageStyle.THEME_MUTED)).toList());
     }
 
     private static void fill(Inventory inventory) {
@@ -280,17 +282,17 @@ final class PolicyV2GuiRenderer {
     }
 
     private static ItemStack pane(Material material) {
-        return item(material, " ", NamedTextColor.DARK_GRAY, List.of());
+        return item(material, " ", StaffMessageStyle.THEME_MUTED, List.of());
     }
 
     private static void header(Inventory inventory, PolicyV2GuiState state) {
         inventory.setItem(4, item(
                 Material.PLAYER_HEAD,
                 state.targetName(),
-                NamedTextColor.WHITE,
+                StaffMessageStyle.THEME_CREAM,
                 List.of(
-                        Component.text("Policy v2 manual workflow", NamedTextColor.AQUA),
-                        Component.text("SHADOW — Policy v1 remains authoritative", NamedTextColor.RED)
+                        Component.text("Policy v2 manual workflow", StaffMessageStyle.THEME_COPPER),
+                        Component.text("SHADOW — Policy v1 remains authoritative", StaffMessageStyle.THEME_CRIMSON)
                 )
         ));
     }
@@ -301,32 +303,32 @@ final class PolicyV2GuiRenderer {
                 : state instanceof PolicyV2GuiState.Questions ? "Relevant Questions"
                 : state instanceof PolicyV2GuiState.Review ? "Review"
                 : "Policy Result";
-        return Component.text("Punish v2 · " + screen, NamedTextColor.DARK_AQUA);
+        return Component.text("Punish v2 · " + screen, StaffMessageStyle.THEME_GOLD);
     }
 
     private static void pagination(Inventory inventory, int page, int total) {
         if (page > 0) {
             inventory.setItem(PREVIOUS_SLOT, item(
-                    Material.ARROW, "Previous", NamedTextColor.AQUA, List.of()
+                    Material.ARROW, "Previous", StaffMessageStyle.THEME_COPPER, List.of()
             ));
         }
         if ((page + 1) * PAGE_SIZE < total) {
-            inventory.setItem(NEXT_SLOT, item(Material.ARROW, "Next", NamedTextColor.AQUA, List.of()));
+            inventory.setItem(NEXT_SLOT, item(Material.ARROW, "Next", StaffMessageStyle.THEME_COPPER, List.of()));
         }
     }
 
     private static void back(Inventory inventory, String label) {
-        inventory.setItem(BACK_SLOT, item(Material.ARROW, label, NamedTextColor.AQUA, List.of()));
+        inventory.setItem(BACK_SLOT, item(Material.ARROW, label, StaffMessageStyle.THEME_COPPER, List.of()));
     }
 
     private static void close(Inventory inventory) {
-        inventory.setItem(CLOSE_SLOT, item(Material.BARRIER, "Close", NamedTextColor.RED, List.of()));
+        inventory.setItem(CLOSE_SLOT, item(Material.BARRIER, "Close", StaffMessageStyle.THEME_CRIMSON, List.of()));
     }
 
     private static ItemStack item(
             Material material,
             String name,
-            NamedTextColor color,
+            TextColor color,
             List<Component> lore
     ) {
         ItemStack stack = new ItemStack(material);

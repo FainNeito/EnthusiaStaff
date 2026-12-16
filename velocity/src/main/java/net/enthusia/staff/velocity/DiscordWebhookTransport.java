@@ -1,6 +1,7 @@
 package net.enthusia.staff.velocity;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.net.URI;
@@ -8,6 +9,9 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+import net.enthusia.staff.domain.report.ReportReasonLabel;
 
 @FunctionalInterface
 interface DiscordWebhookTransport {
@@ -92,6 +96,10 @@ interface DiscordWebhookTransport {
             this.alertRoleId = alertRoleId;
         }
 
+        private static final String FIELD_NAME = "name";
+
+        private static final String INLINE_FIELD = "inline";
+
         @Override
         public Delivery send(DiscordWebhookRoute route, String content) {
             return send(route, content, true);
@@ -131,18 +139,16 @@ interface DiscordWebhookTransport {
             appendConfiguredStaffRoleMention(body, mentions, route, allowRolePing);
             var embeds = body.putArray("embeds");
             ObjectNode embed = embeds.addObject();
+            if ("punishments".equals(route.destination())) {
+                buildPunishmentEmbed(embed, lines);
+                return body;
+            }
             boolean report = "reports".equals(route.destination());
-            boolean punishment = "punishments".equals(route.destination());
-            embed.put("title", report ? reportTitle(lines[0])
-                    : punishment ? punishmentTitle(lines[0]) : prettyTitle(lines[0]));
-            embed.put("color", report ? reportColor(lines[0])
-                    : punishment ? punishmentColor(lines[0]) : color(route.destination()));
+            embed.put("title", report ? reportTitle(lines[0]) : prettyTitle(lines[0]));
+            embed.put("color", report ? reportColor(lines[0]) : color(route.destination()));
             if (report) {
                 embed.put("description", "Private staff report • Treat the report as an investigation lead, not proof.");
                 embed.putObject("footer").put("text", "Enthusia • Staff reports");
-            }
-            if (punishment) {
-                embed.putObject("footer").put("text", "Enthusia • In-game punishments");
             }
             var fields = embed.putArray("fields");
             for (int index = 1; index < lines.length; index++) {
@@ -156,19 +162,91 @@ interface DiscordWebhookTransport {
                     continue;
                 }
                 ObjectNode field = fields.addObject();
-                field.put("name", report ? reportFieldLabel(name)
-                        : punishment ? punishmentFieldLabel(name) : prettyTitle(name));
-                if (punishment && "targetDiscordUserId".equals(name)
-                        && value.matches("[1-9][0-9]{15,19}")) {
-                    // Render the verified link as a mention so staff can click
-                    // through; allowed_mentions stays empty, so it never pings.
-                    value = "<@" + value + ">";
-                }
+                field.put(FIELD_NAME, report ? reportFieldLabel(name) : prettyTitle(name));
                 field.put("value", value.length() > 950 ? value.substring(0, 949) + "…" : value);
-                field.put("inline", report ? reportCompact(name)
-                        : punishment ? punishmentCompact(name) : isCompact(name));
+                field.put(INLINE_FIELD, report ? reportCompact(name) : isCompact(name));
             }
             return body;
+        }
+
+        private static void buildPunishmentEmbed(ObjectNode embed, String[] lines) {
+            String eventType = lines[0];
+            embed.put("title", punishmentTitle(eventType));
+            embed.put("color", punishmentColor(eventType));
+            embed.putObject("footer").put("text", "Enthusia • In-game punishments");
+            var fields = embed.putArray("fields");
+            for (int index = 1; index < lines.length; index++) {
+                int separator = lines[index].indexOf('=');
+                if (separator < 1 || separator == lines[index].length() - 1) {
+                    continue;
+                }
+                String value = lines[index].substring(separator + 1);
+                addPunishmentValue(embed, fields, lines[index].substring(0, separator), value, eventType);
+            }
+        }
+
+        private static void addPunishmentValue(ObjectNode embed, ArrayNode fields, String name, String value, String eventType) {
+            switch (name) {
+                case "player" -> embed.putObject("author").put(FIELD_NAME, value);
+                case "reason" -> embed.put("description", value);
+                case "outcome" -> fields.addObject()
+                        .put(FIELD_NAME, "Outcome").put("value", value).put(INLINE_FIELD, true);
+                case "actor" -> fields.addObject()
+                        .put(FIELD_NAME, punishmentStaffLabel(eventType)).put("value", value).put(INLINE_FIELD, true);
+                case "ends" -> addExpirationField(fields, value);
+                case "avatarId" -> addPlayerAvatar(embed, value);
+                case "when" -> addEventTimestamp(embed, value);
+                default -> { }
+            }
+        }
+
+        private static String punishmentStaffLabel(String eventType) {
+            return switch (eventType) {
+                case "PUNISHMENT_CREATED" -> "Issued by";
+                case "PUNISHMENT_REQUEST_SUBMITTED" -> "Submitted by";
+                default -> "Staff";
+            };
+        }
+
+        private static String punishmentTitle(String eventType) {
+            return switch (eventType) {
+                case "PUNISHMENT_CREATED" -> "Punishment issued";
+                case "PUNISHMENT_REQUEST_SUBMITTED" -> "Punishment request submitted";
+                case "PUNISHMENT_REQUEST_CLAIMED" -> "Punishment request claimed";
+                case "PUNISHMENT_REQUEST_APPROVED" -> "Punishment request approved";
+                case "PUNISHMENT_REQUEST_DENIED" -> "Punishment request denied";
+                case "PUNISHMENT_REQUEST_EXPIRED" -> "Punishment request expired";
+                case "PUNISHMENT_REQUEST_FULFILLED_EXTERNALLY" -> "Punishment request fulfilled externally";
+                case "PLAYER_FROZEN" -> "Player frozen";
+                case "PLAYER_UNFROZEN" -> "Player unfrozen";
+                case "SANCTION_CHANGED" -> "Punishment updated";
+                case "SANCTION_INHERITED" -> "Punishment inherited";
+                case "ALT_SANCTION_EXEMPTION" -> "Punishment exemption";
+                default -> ReportReasonLabel.display(eventType);
+            };
+        }
+
+        private static void addPlayerAvatar(ObjectNode embed, String id) {
+            if (id.matches("[0-9a-f]{32}")) {
+                embed.putObject("thumbnail").put("url", "https://mc-heads.net/avatar/" + id + "/64");
+            }
+        }
+
+        private static void addExpirationField(ArrayNode fields, String raw) {
+            try {
+                long epochSeconds = Instant.parse(raw).getEpochSecond();
+                fields.addObject().put(FIELD_NAME, "Ends").put("value", "<t:" + epochSeconds + ":f>").put(INLINE_FIELD, true);
+            } catch (DateTimeParseException invalid) {
+                return; // A malformed legacy expiration does not belong in the card.
+            }
+        }
+
+        private static void addEventTimestamp(ObjectNode embed, String raw) {
+            try {
+                embed.put("timestamp", Instant.parse(raw).toString());
+            } catch (DateTimeParseException invalid) {
+                return; // A malformed display timestamp is optional.
+            }
         }
 
         private void appendConfiguredStaffRoleMention(
@@ -220,20 +298,6 @@ interface DiscordWebhookTransport {
             };
         }
 
-        private static String punishmentTitle(String eventType) {
-            return switch (eventType) {
-                case "PUNISHMENT_CREATED" -> "Punishment Issued";
-                case "SANCTION_CHANGED" -> "Punishment Updated";
-                case "PUNISHMENT_APPROVAL_REQUIRED" -> "Punishment Approval Required";
-                case "ALT_SANCTION_EXEMPTION" -> "Alt Sanction Exemption";
-                case "SANCTION_INHERITED" -> "Sanction Inherited";
-                case "PLAYER_FROZEN" -> "Player Frozen";
-                case "PLAYER_UNFROZEN" -> "Player Unfrozen";
-                case "PLAYER_FREEZE_EXTENDED" -> "Player Freeze Extended";
-                default -> prettyTitle(eventType);
-            };
-        }
-
         private static int punishmentColor(String eventType) {
             return switch (eventType) {
                 case "PUNISHMENT_CREATED" -> 0xD64545;
@@ -242,40 +306,6 @@ interface DiscordWebhookTransport {
                 case "PLAYER_FROZEN", "PLAYER_FREEZE_EXTENDED" -> 0x4688D5;
                 case "PLAYER_UNFROZEN" -> 0x3F9C75;
                 default -> 0x7B8796;
-            };
-        }
-
-        private static String punishmentFieldLabel(String name) {
-            return switch (name) {
-                case "targetName" -> "Player";
-                case "targetDiscordUserId" -> "Discord";
-                case "targetId", "subjectId" -> "Player ID";
-                case "sanctionTypes", "sanctionType" -> "Action";
-                case "action" -> "Change";
-                case "publicReason", "reason" -> "Reason";
-                case "actorName" -> "Staff Member";
-                case "actorRank" -> "Rank";
-                case "status", "resultingStatus", "inheritedStatus", "state" -> "Status";
-                case "sanctionDetails" -> "Details";
-                case "resultingExpiration" -> "Expires";
-                case "previousExpiration" -> "Previous Expiry";
-                case "issuedAt" -> "Issued At";
-                case "caseId" -> "Case ID";
-                case "decision" -> "Decision";
-                case "outcome" -> "Outcome";
-                case "type" -> "Type";
-                case "inherited" -> "Inherited";
-                default -> prettyTitle(name);
-            };
-        }
-
-        private static boolean punishmentCompact(String name) {
-            return switch (name) {
-                case "targetName", "targetDiscordUserId", "sanctionTypes", "sanctionType",
-                        "action", "actorName", "actorRank", "status", "resultingStatus",
-                        "inheritedStatus", "inherited", "state", "resultingExpiration",
-                        "issuedAt", "caseId" -> true;
-                default -> false;
             };
         }
 

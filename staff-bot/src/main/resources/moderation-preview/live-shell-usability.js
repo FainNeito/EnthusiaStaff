@@ -25,7 +25,7 @@ function hardenedRenderTargetHeader() {
     statusBadge(identity.linkState || 'Link state not provided', 'neutral'));
   const technical = element('details', {className:'technical-meta'},
     element('summary', {text:'Technical IDs'}),
-    element('div', {text:`Discord ${identity.discordId} · Minecraft ${identity.minecraftUuid}`}));
+    element('div', {text:`Discord ${identity.discordId}`}));
   const targetIdentity = element('div', {className:'target-identity'},
     identityLine, element('div', {className:'target-subline', text:linkedIdentitySummary()}), technical);
   const actions = element('div', {className:'target-actions'},
@@ -51,7 +51,7 @@ function targetAvatarNode() {
 function linkedIdentitySummary() {
   const main = liveModeration.accounts.find((account) => account.main) || liveModeration.accounts[0];
   const parts = [`@${identity.username}`];
-  if (main) parts.push(`${main.username || main.playerId} · ${friendlyPlatform(main.platform)}`);
+  if (main) parts.push(`${linkedAccountName(main)} · ${friendlyPlatform(main.platform)}`);
   if (identity.alts.length) parts.push(`${identity.alts.length} alt${identity.alts.length === 1 ? '' : 's'}`);
   return parts.join(' • ');
 }
@@ -80,7 +80,7 @@ function hardenedContextAccountsSection() {
     content.push(element('div', {className:'muted small', text:'No linked Minecraft accounts were returned.'}));
   } else {
     liveModeration.accounts.forEach((account) => content.push(accountLine(
-      account.username || account.playerId, minecraftRelationshipText(account))));
+      linkedAccountName(account), minecraftRelationshipText(account))));
   }
   return element('div', {className:'context-section compact-context'}, content);
 }
@@ -95,7 +95,7 @@ function hardenedLatestNoteSection(note) {
   return element('div', {className:'context-section'},
     sectionHeading('Latest staff note', buttonNode('View', 'text-button', {contextView:'notes'})),
     element('p', {className:'compact-copy', text:note.text}),
-    element('div', {className:'muted small', text:`Staff ${note.actorId} · ${formatExact(note.createdAt)}`}));
+    element('div', {className:'muted small', text:`${firstText(minecraftUsername(note.actorName), 'Unknown staff member')} · ${formatExact(note.createdAt)}`}));
 }
 
 function contextReadinessSection() {

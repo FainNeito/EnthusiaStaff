@@ -45,7 +45,7 @@ class StaffTabPresenceTest {
         assertFalse(presence.canSee(viewer, StaffRank.MOD, target, StaffRank.FOUNDER));
         assertFalse(presence.canSee(viewer, StaffRank.MOD, target, null));
         assertTrue(presence.canSee(target, null, target, null));
-        assertEquals("<gold>[STAFF]</gold> <aqua>[V]</aqua> ", presence.marker(target));
+        assertEquals("<#ffcf1f>[SM]</#ffcf1f> <#f2b66d>[V]</#f2b66d> ", presence.marker(target));
     }
 
     @Test
@@ -53,5 +53,16 @@ class StaffTabPresenceTest {
         StaffTabPresence presence = new StaffTabPresence(Map.of(), Set.of());
         assertTrue(presence.canSee(viewer, null, target, null));
         assertEquals("", presence.marker(target));
+    }
+    @Test
+    void staffModeWithoutVanishUsesPrivateRankVisibility() {
+        StaffTabPresence presence = new StaffTabPresence(Map.of(), Set.of(target));
+        assertEquals(Set.of(target), presence.hiddenFromPublic());
+        assertTrue(presence.hiddenFromPublic(target));
+        assertFalse(presence.canSee(viewer, null, target, StaffRank.MOD));
+        assertFalse(presence.canSee(viewer, StaffRank.MOD, target, StaffRank.FOUNDER));
+        assertTrue(presence.canSee(viewer, StaffRank.FOUNDER, target, StaffRank.MOD));
+        assertFalse(presence.canSee(viewer, StaffRank.FOUNDER, target, null));
+        assertTrue(presence.canSee(target, null, target, null));
     }
 }

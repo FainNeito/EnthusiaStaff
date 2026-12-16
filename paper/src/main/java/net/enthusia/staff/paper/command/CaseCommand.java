@@ -11,6 +11,7 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Supplier;
+import java.util.function.Function;
 import java.util.logging.Level;
 import net.enthusia.staff.common.CaseId;
 import net.enthusia.staff.domain.auth.Actor;
@@ -21,7 +22,9 @@ import net.enthusia.staff.domain.casefile.SanctionReview;
 import net.enthusia.staff.domain.history.CaseHistoryDetail;
 import net.enthusia.staff.domain.history.HistoryQueryOptions;
 import net.enthusia.staff.domain.history.ModerationHistoryEntry;
+import net.enthusia.staff.domain.player.PlayerNames;
 import net.enthusia.staff.domain.ports.CaseLookup;
+import net.enthusia.staff.domain.ports.PlayerDirectory;
 import net.enthusia.staff.domain.ports.ModerationHistoryStore;
 import net.enthusia.staff.domain.sanction.SanctionLength;
 import net.enthusia.staff.domain.sanction.SanctionSpec;
@@ -44,6 +47,7 @@ public final class CaseCommand implements CommandExecutor {
 
     private final JavaPlugin plugin;
     private final Supplier<CaseLookup> cases;
+    private final Supplier<PlayerDirectory> players;
     private final Supplier<ConfiscationCoordinator> confiscation;
     private final Supplier<ModerationHistoryStore> histories;
     private final Supplier<ModerationFeatureSettings> settings;
@@ -58,7 +62,7 @@ public final class CaseCommand implements CommandExecutor {
             AuthorizationPolicy authorization,
             ExecutorService workers
     ) {
-        this(plugin, cases, confiscation, null, null, authorization, workers);
+        this(plugin, cases, confiscation, null, null, () -> null, authorization, workers);
     }
 
     public CaseCommand(
@@ -67,6 +71,7 @@ public final class CaseCommand implements CommandExecutor {
             Supplier<ConfiscationCoordinator> confiscation,
             Supplier<ModerationHistoryStore> histories,
             Supplier<ModerationFeatureSettings> settings,
+            Supplier<PlayerDirectory> players,
             AuthorizationPolicy authorization,
             ExecutorService workers
     ) {
@@ -75,6 +80,7 @@ public final class CaseCommand implements CommandExecutor {
         this.confiscation = java.util.Objects.requireNonNull(confiscation, "confiscation");
         this.histories = histories;
         this.settings = settings;
+        this.players = java.util.Objects.requireNonNull(players, "players");
         this.authorization = java.util.Objects.requireNonNull(authorization, "authorization");
         this.workers = java.util.Objects.requireNonNull(workers, "workers");
         this.responses = new CommandResponseDispatcher(plugin);
@@ -153,37 +159,51 @@ public final class CaseCommand implements CommandExecutor {
                 responses.send(sender, Component.text("That case does not exist."));
                 return;
             }
-            responses.send(sender, render(loaded.orElseThrow(), active, sensitive));
+            responses.send(sender, render(loaded.orElseThrow(), active, sensitive, casePlayerNames()));
         } catch (RuntimeException exception) {
             plugin.getLogger().log(Level.WARNING, "Sanitized case history query failed for " + caseId, exception);
             responses.send(sender, Component.text("Case history could not be loaded; see the server log."));
         }
     }
 
+    private Function<UUID, String> casePlayerNames() {
+        PlayerNames names = new PlayerNames(players.get());
+        return playerId -> {
+            try {
+                return names.apply(playerId);
+            } catch (RuntimeException failure) {
+                plugin.getLogger().log(Level.FINE, "Case player name lookup failed", failure);
+                return PlayerNames.UNKNOWN_PLAYER;
+            }
+        };
+    }
+
     private static List<Component> render(
             CaseHistoryDetail detail,
             ModerationFeatureSettings settings,
-            boolean sensitive
+            boolean sensitive,
+            Function<UUID, String> names
     ) {
         CaseReview review = detail.caseReview();
         DateTimeFormatter formatter = ModerationTimestampFormatter.inZone(settings.historyTimezone());
         List<Component> lines = new ArrayList<>();
-        appendHeader(lines, review, formatter);
+        appendHeader(lines, review, formatter, names);
         appendPolicy(lines, review);
-        appendSensitive(lines, review, sensitive);
+        appendSensitive(lines, review, sensitive, names);
         appendSanctions(lines, detail, review, formatter);
-        appendTimeline(lines, detail.timeline(), formatter, sensitive);
+        appendTimeline(lines, detail.timeline(), formatter, sensitive, names);
         return List.copyOf(lines);
     }
 
     private static void appendHeader(
             List<Component> lines,
             CaseReview review,
-            DateTimeFormatter formatter
+            DateTimeFormatter formatter,
+            Function<UUID, String> names
     ) {
         lines.add(Component.text(
                 "Case " + review.caseId().value() + " | subject "
-                        + review.minecraftTargetId().map(UUID::toString).orElse("Discord-only moderation subject")
+                        + review.minecraftTargetId().map(names).orElse("Discord-only moderation subject")
                         + ENTRY_SEPARATOR + human(review.sanctionFamily())
                         + ENTRY_SEPARATOR + human(review.state().name())
         ));
@@ -204,12 +224,14 @@ public final class CaseCommand implements CommandExecutor {
         )));
     }
 
-    private static void appendSensitive(List<Component> lines, CaseReview review, boolean sensitive) {
+    private static void appendSensitive(List<Component> lines, CaseReview review, boolean sensitive,
+                                        Function<UUID, String> names) {
         if (!sensitive) {
             return;
         }
         lines.add(Component.text(
-                "Actor: " + review.actorName() + " (" + review.actorRank() + ", " + review.actorId() + ")"
+                "Actor: " + actorName(Optional.of(review.actorName()), Optional.of(review.actorId()), names)
+                        + " (" + review.actorRank() + ")"
         ));
         if (!review.internalExplanation().isBlank()) {
             lines.add(Component.text("Internal explanation: " + review.internalExplanation()));
@@ -244,18 +266,20 @@ public final class CaseCommand implements CommandExecutor {
             List<Component> lines,
             List<ModerationHistoryEntry> timeline,
             DateTimeFormatter formatter,
-            boolean sensitive
+            boolean sensitive,
+            Function<UUID, String> names
     ) {
         lines.add(Component.text("Timeline:"));
         for (ModerationHistoryEntry entry : timeline) {
-            lines.add(Component.text(formatTimelineEntry(entry, formatter, sensitive)));
+            lines.add(Component.text(formatTimelineEntry(entry, formatter, sensitive, names)));
         }
     }
 
     private static String formatTimelineEntry(
             ModerationHistoryEntry entry,
             DateTimeFormatter formatter,
-            boolean sensitive
+            boolean sensitive,
+            Function<UUID, String> names
     ) {
         StringBuilder line = new StringBuilder(128)
                 .append("- ")
@@ -277,13 +301,17 @@ public final class CaseCommand implements CommandExecutor {
             line.append(" | reason: ").append(entry.publicReason());
         }
         if (sensitive) {
-            entry.actorName().ifPresentOrElse(
-                    value -> line.append(" | actor: ").append(value),
-                    () -> entry.actorId().ifPresent(value -> line.append(" | actor: ").append(value))
-            );
+            if (entry.actorName().isPresent() || entry.actorId().isPresent()) {
+                line.append(" | actor: ").append(actorName(entry.actorName(), entry.actorId(), names));
+            }
             entry.sensitiveReason().ifPresent(value -> line.append(" | internal: ").append(value));
         }
         return line.toString();
+    }
+
+    private static String actorName(Optional<String> recordedName, Optional<UUID> id, Function<UUID, String> names) {
+        return recordedName.map(PlayerNames::display).filter(name -> !PlayerNames.UNKNOWN_PLAYER.equals(name))
+                .orElseGet(() -> id.map(names).orElse(PlayerNames.UNKNOWN_PLAYER));
     }
 
     private static String recommendation(List<SanctionSpec> sanctions) {

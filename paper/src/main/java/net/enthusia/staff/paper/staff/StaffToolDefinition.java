@@ -16,7 +16,7 @@ enum StaffToolDefinition {
             false,
             false,
             CooldownClass.RANDOM,
-            "Right-click to teleport to a random online player."
+            "Right-click to patrol a player, preferring someone you have not visited recently."
     ),
     PLAYER_INSPECTOR(
             "player-inspector",
