@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiPredicate;
+import java.util.regex.Pattern;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -26,7 +27,9 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 /** Filters public player discovery and preserves the viewer policy for moderation commands. */
 public final class PrivateMessagePresenceListener implements Listener {
+    private static final int GUILD_INVITE_PARTS = 3;
     private static final int COMMAND_WITH_TARGET_PARTS = 2;
+    private static final Pattern COMMAND_SEPARATOR = Pattern.compile("\\s+");
     private static final Set<String> COMMANDS = Set.of("msg", "message", "m", "pm", "whisper", "w", "tell", "t");
     private static final Set<String> GUILD_COMMANDS = Set.of("g", "guild");
     private static final Set<String> PLAYER_LIST_COMMANDS = Set.of("/list", "/minecraft:list");
@@ -79,7 +82,7 @@ public final class PrivateMessagePresenceListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onOutgoingSuggestions(AsyncPlayerSendSuggestionsEvent event) {
         UUID viewer = event.getPlayer().getUniqueId();
-        String[] parts = event.getBuffer().split("\\s+", 2);
+        String[] parts = COMMAND_SEPARATOR.split(event.getBuffer(), 2);
         if (parts.length < 2 || !parts[0].startsWith("/")) {
             return;
         }
@@ -111,7 +114,7 @@ public final class PrivateMessagePresenceListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onCommand(PlayerCommandPreprocessEvent event) {
-        String[] command = event.getMessage().strip().split("\\s+");
+        String[] command = COMMAND_SEPARATOR.split(event.getMessage().strip());
         Player viewer = event.getPlayer();
         boolean withIds = command.length == 2 && command[1].equalsIgnoreCase("uuids");
         if (PLAYER_LIST_COMMANDS.contains(command[0].toLowerCase(Locale.ROOT))
@@ -151,7 +154,7 @@ public final class PrivateMessagePresenceListener implements Listener {
         String[] parts = messageParts(buffer);
         if (parts.length == 0) {
             String[] guild = guildInviteParts(buffer);
-            if (guild.length == 3) {
+            if (guild.length == GUILD_INVITE_PARTS) {
                 parts = new String[]{guild[0], guild[2]};
             }
         }
@@ -179,7 +182,7 @@ public final class PrivateMessagePresenceListener implements Listener {
         if (!buffer.startsWith("/")) {
             return new String[0];
         }
-        String[] parts = buffer.substring(1).split("\\s+", -1);
+        String[] parts = COMMAND_SEPARATOR.split(buffer.substring(1), -1);
         String command = parts[0].toLowerCase(Locale.ROOT);
         command = command.substring(command.lastIndexOf(':') + 1);
         return parts.length >= 3 && GUILD_COMMANDS.contains(command) && parts[1].equalsIgnoreCase("invite")
@@ -190,7 +193,7 @@ public final class PrivateMessagePresenceListener implements Listener {
         if (!buffer.startsWith("/")) {
             return new String[0];
         }
-        String[] parts = buffer.substring(1).split("\\s+", -1);
+        String[] parts = COMMAND_SEPARATOR.split(buffer.substring(1), -1);
         String command = parts[0].toLowerCase(Locale.ROOT);
         command = command.substring(command.lastIndexOf(':') + 1);
         return parts.length >= COMMAND_WITH_TARGET_PARTS && COMMANDS.contains(command) ? parts : new String[0];

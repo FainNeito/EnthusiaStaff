@@ -1,18 +1,18 @@
 # Punishment System
 
-This page explains the **staff procedure** for creating and correcting punishments. For current feature status, technical behavior and direct source links, use [[Moderation, Punishments, and Reports]].
+This page explains the **staff procedure** for creating and correcting punishments. For current feature status, technical behavior and direct source links, use [Moderation, Punishments, and Reports](https://github.com/wsg138/EnthusiaStaff/wiki/Moderation%2C-Punishments%2C-and-Reports).
 
 > **Current deployment:** Continue using the moderation workflow currently approved for the live server. A command or GUI existing in source does not mean the complete workflow is production-ready.
 
 ## Quick navigation
 
-- Ordinary staff workflow: [[Staff Quick Start|Moderator-Quick-Start]]
-- Helper authority and approval: [[Helper Guide]]
-- Reports and evidence: [[Reports and Evidence]]
-- Rank boundaries: [[Roles and Permissions|Rank-Authority]]
-- Commands and nodes: [[Commands and Permissions]]
-- Feature status and files: [[Moderation, Punishments, and Reports]]
-- Source trace: [[Developer Code Guide]]
+- Ordinary staff workflow: [Staff Quick Start](https://github.com/wsg138/EnthusiaStaff/wiki/Moderator-Quick-Start)
+- Helper authority and approval: [Helper Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Helper-Guide)
+- Reports and evidence: [Reports and Evidence](https://github.com/wsg138/EnthusiaStaff/wiki/Reports-and-Evidence)
+- Rank boundaries: [Roles and Permissions](https://github.com/wsg138/EnthusiaStaff/wiki/Rank-Authority)
+- Commands and nodes: [Commands and Permissions](https://github.com/wsg138/EnthusiaStaff/wiki/Commands-and-Permissions)
+- Feature status and files: [Moderation, Punishments, and Reports](https://github.com/wsg138/EnthusiaStaff/wiki/Moderation%2C-Punishments%2C-and-Reports)
+- Source trace: [Developer Code Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Code-Guide)
 
 ## Main commands
 
@@ -76,7 +76,7 @@ When review is required:
 4. Wait for the recorded decision.
 5. Do not use another command to work around approval.
 
-The request lifecycle, current limitations and source files are summarized in [[Moderation, Punishments, and Reports]].
+The request lifecycle, current limitations and source files are summarized in [Moderation, Punishments, and Reports](https://github.com/wsg138/EnthusiaStaff/wiki/Moderation%2C-Punishments%2C-and-Reports).
 
 ## Durable drafts
 
@@ -114,7 +114,7 @@ Players may receive the public reason and ordinary sanction details. They should
 - confiscated item/balance details;
 - sensitive client or automation metadata.
 
-See [[Privacy and Data Handling]].
+See [Privacy and Data Handling](https://github.com/wsg138/EnthusiaStaff/wiki/Privacy-and-Data-Handling).
 
 ## Correcting or ending a punishment
 
@@ -130,7 +130,7 @@ Use the approved mutation commands rather than deleting rows or editing the data
 
 Select the exact case/sanction when multiple actions exist. A change should preserve the original record and explain whether it is a reduction, early ending, revocation, correction, appeal result or full overturn.
 
-Use `/history <player|uuid> [page]` for the newest-first moderation timeline and `/case [view] <case-id>` for complete case, sanction, request, appeal and mutation detail. Exact sanction changes use `/estaff sanction reduce|end|revoke|overturn` and always preserve the original decision and append audit history. See [[Moderation, Punishments, and Reports]] for source files and remaining staging work.
+Use `/history <player|uuid> [page]` for the newest-first moderation timeline and `/case [view] <case-id>` for complete case, sanction, request, appeal and mutation detail. Exact sanction changes use `/estaff sanction reduce|end|revoke|overturn` and always preserve the original decision and append audit history. See [Moderation, Punishments, and Reports](https://github.com/wsg138/EnthusiaStaff/wiki/Moderation%2C-Punishments%2C-and-Reports) for source files and remaining staging work.
 
 ## Stop and ask for help when
 
@@ -147,11 +147,11 @@ Record the report/case, time, exact error and visible result. Do not delete stor
 
 ## Related pages
 
-- [[Staff Handbook]]
-- [[Staff Quick Start|Moderator-Quick-Start]]
-- [[Helper Guide]]
-- [[Reports and Evidence]]
-- [[Privacy and Data Handling]]
-- [[Incident Playbooks]]
-- [[Moderation, Punishments, and Reports]]
-- [[Commands and Permissions]]
+- [Staff Handbook](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Handbook)
+- [Staff Quick Start](https://github.com/wsg138/EnthusiaStaff/wiki/Moderator-Quick-Start)
+- [Helper Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Helper-Guide)
+- [Reports and Evidence](https://github.com/wsg138/EnthusiaStaff/wiki/Reports-and-Evidence)
+- [Privacy and Data Handling](https://github.com/wsg138/EnthusiaStaff/wiki/Privacy-and-Data-Handling)
+- [Incident Playbooks](https://github.com/wsg138/EnthusiaStaff/wiki/Incident-Playbooks)
+- [Moderation, Punishments, and Reports](https://github.com/wsg138/EnthusiaStaff/wiki/Moderation%2C-Punishments%2C-and-Reports)
+- [Commands and Permissions](https://github.com/wsg138/EnthusiaStaff/wiki/Commands-and-Permissions)
