@@ -18,8 +18,7 @@ class VanishRecoveryWiringTest {
         String method = method(source, "private void refreshDurableVanish(",
                 "private void applyDurableVanishRecovery(");
         assertTrue(method.contains("recoveryFence.begin(playerId)"));
-        assertTrue(method.contains("if (recoveryFence.current(read)) {\n"
-                + "                                    applyDurableVanishRecovery"));
+        assertTrue(method.contains("if (recoveryFence.current(read) && recoverySnapshotCurrent"));
         assertTrue(method.contains("finally {\n                                recoveryFence.finish(read)"));
         assertTrue(method.contains("() -> recoveryFence.finish(read)"));
         assertTrue(method.contains("if (loaded == null) {\n                    recoveryFence.finish(read)"));

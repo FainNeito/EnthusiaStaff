@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class FakeBaseSchematicLibraryTest {
+    private static final String CABIN = "cabin";
     private static final String STAIRS = "minecraft:oak_stairs[facing=east,half=bottom]";
     private static final CompoundBinaryTag PALETTE = CompoundBinaryTag.builder()
             .putInt("minecraft:air", 0)
@@ -31,7 +32,7 @@ class FakeBaseSchematicLibraryTest {
                 .put("Schematic", header(3, 2).put("Blocks", blocks).build()).build();
         BinaryTagIO.writer().write(root, uploads.resolve("cabin.schem"), BinaryTagIO.Compression.GZIP);
 
-        FakeBaseTemplate template = new FakeBaseSchematicLibrary(uploads).load("cabin");
+        FakeBaseTemplate template = new FakeBaseSchematicLibrary(uploads).load(CABIN);
         assertEquals("CREATE_SCHEM_cabin", template.auditCreateReason());
         assertEquals(1, template.cells().size());
         assertEquals(new FakeBaseTemplate.Cell(0, 1, -1, Material.OAK_STAIRS, STAIRS), template.cells().getFirst());
@@ -44,7 +45,7 @@ class FakeBaseSchematicLibraryTest {
                 .putByteArray("BlockData", new byte[]{0, 0, 0, (byte) 130, 1})
                 .build();
 
-        var template = FakeBaseSchematicLibrary.decode("cabin", root);
+        var template = FakeBaseSchematicLibrary.decode(CABIN, root);
         assertEquals(new FakeBaseTemplate.Cell(0, 1, 0, Material.OAK_STAIRS, STAIRS), template.cells().getFirst());
     }
 
@@ -54,7 +55,7 @@ class FakeBaseSchematicLibraryTest {
         assertThrows(IllegalArgumentException.class, () -> library.load("../cabin"));
         assertThrows(IllegalArgumentException.class, () -> library.load("C:\\cabin"));
         assertThrows(IllegalArgumentException.class, () ->
-                FakeBaseSchematicLibrary.decode("cabin", header(2, 15).build()));
+                FakeBaseSchematicLibrary.decode(CABIN, header(2, 15).build()));
     }
 
     @Test
@@ -66,7 +67,7 @@ class FakeBaseSchematicLibraryTest {
 
     private static void assertMalformed(byte[] data) {
         CompoundBinaryTag root = header(2, 2).put("Palette", PALETTE).putByteArray("BlockData", data).build();
-        assertThrows(IOException.class, () -> FakeBaseSchematicLibrary.decode("cabin", root));
+        assertThrows(IOException.class, () -> FakeBaseSchematicLibrary.decode(CABIN, root));
     }
 
     private static CompoundBinaryTag.Builder header(int version, int width) {

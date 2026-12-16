@@ -80,7 +80,7 @@ history:
 
 # Reloadable Staff Mode requirements for in-game moderation.
 moderation-duty:
-  require-staff-mode-for-punishments: false
+  require-staff-mode-for-punishments: true
   require-staff-mode-for-report-changes: true
 
 # Reloadable validation settings for sanction lifecycle changes.

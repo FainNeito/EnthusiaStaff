@@ -3,6 +3,8 @@ package net.enthusia.staff.paper.alert;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -104,6 +106,20 @@ class StaffAlertOwnerDispatchTest {
                 error -> failures.incrementAndGet());
         assertEquals(1, failures.get());
         assertEquals(1, messages.get());
+    }
+
+    @Test
+    void economyConfiscationAndAuthorityAlertsUseSharedOwnerFanout() throws Exception {
+        String root = "src/main/java/net/enthusia/staff/paper/";
+        for (String file : List.of("economy/EconomyCoordinator.java",
+                "inventory/ConfiscationCoordinator.java",
+                "inventory/InventoryCoordinator.java",
+                "auth/DiscordStaffAuthorityEndpoint.java")) {
+            String source = Files.readString(Path.of(root + file));
+            assertTrue(source.contains("StaffAlertOwnerDispatch.alert("), file);
+            assertFalse(source.contains(".filter(player -> player.hasPermission(\"enthusiastaff.alerts\"))"), file);
+            assertFalse(source.contains(".filter(player -> PaperStaffRankResolver.resolve(player::hasPermission)"), file);
+        }
     }
 
     private static Player player() {

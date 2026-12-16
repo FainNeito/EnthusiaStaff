@@ -98,7 +98,7 @@ import org.slf4j.Logger;
 @Plugin(
         id = "enthusiastaff",
         name = "EnthusiaStaff",
-        version = "0.1.0-SNAPSHOT",
+        version = "0.1.1",
         description = "Enthusia Network staff and moderation runtime for Velocity",
         authors = {"P2wn"},
         dependencies = {
@@ -2015,6 +2015,14 @@ public final class EnthusiaStaffVelocityPlugin {
     }
 
     private Optional<String> appealCode(ActiveSanction sanction) {
+        // The legacy code display is an explicit opt-in, gated on this login path only: the
+        // shared store also backs the staff website-administration command and the legacy claim
+        // flow. Skipping here also skips the lookup-or-issue side effect on a denied login;
+        // background issuance keeps eligible codes available if the opt-in is enabled later.
+        VelocityConfiguration loaded = configuration;
+        if (loaded == null || !loaded.legacyAppealCodeDisplayEnabled()) {
+            return Optional.empty();
+        }
         WebsiteModerationStore store = websiteModerationStore;
         if (store == null) {
             return Optional.empty();
@@ -2167,7 +2175,7 @@ public final class EnthusiaStaffVelocityPlugin {
         return active;
     }
 
-    private final class AltsCommand implements SimpleCommand {
+    final class AltsCommand implements SimpleCommand {
         @Override
         public CompletableFuture<List<String>> suggestAsync(Invocation invocation) {
             String[] args = invocation.arguments();
@@ -2218,6 +2226,7 @@ public final class EnthusiaStaffVelocityPlugin {
         }
     }
 
+    /** Resolves display names for alt-related accounts; unknown accounts stay absent so the presentation falls back to the UUID. */
     private Optional<List<CurrentLinkedMinecraftAccount>> currentLinkedAccounts(UUID playerId) {
         AccountLinkingStore links = accountLinkingStore;
         if (links == null) {

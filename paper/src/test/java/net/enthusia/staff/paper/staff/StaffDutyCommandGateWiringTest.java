@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import net.enthusia.staff.domain.auth.StaffRank;
 import org.junit.jupiter.api.Test;
 
 class StaffDutyCommandGateWiringTest {
@@ -26,6 +27,29 @@ class StaffDutyCommandGateWiringTest {
                 StaffDutyCommandGate.deniedCommandAuditDetail(null));
         assertEquals("/unknown (arguments withheld)",
                 StaffDutyCommandGate.deniedCommandAuditDetail("auth-with-token-in-command-root"));
+    }
+
+    @Test
+    void punishOffDutyExemptionRequiresTheDedicatedPermissionAndOnlyCoversPunish() {
+        java.util.function.Predicate<String> granted =
+                node -> node.equals(StaffDutyCommandGate.PUNISH_OFF_DUTY_PERMISSION);
+        java.util.function.Predicate<String> notGranted = node -> false;
+
+        assertTrue(StaffDutyCommandGate.punishExemptOffDuty("punish", granted));
+        assertFalse(StaffDutyCommandGate.punishExemptOffDuty("punish", notGranted));
+        // The typed sanction labels and other gated commands are never exempted.
+        assertFalse(StaffDutyCommandGate.punishExemptOffDuty("ban", granted));
+        assertFalse(StaffDutyCommandGate.punishExemptOffDuty("mute", granted));
+        assertFalse(StaffDutyCommandGate.punishExemptOffDuty("reports", granted));
+        assertFalse(StaffDutyCommandGate.punishExemptOffDuty(null, granted));
+    }
+
+    @Test
+    void registeredPunishGateHonorsTheForkConfigAndHelperPath() {
+        assertTrue(StaffDutyCommandGate.punishAllowedOffDuty("punish", StaffRank.HELPER, () -> true, node -> false));
+        assertTrue(StaffDutyCommandGate.punishAllowedOffDuty("punish", StaffRank.MOD, () -> false, node -> false));
+        assertFalse(StaffDutyCommandGate.punishAllowedOffDuty("punish", StaffRank.MOD, () -> true, node -> false));
+        assertFalse(StaffDutyCommandGate.punishAllowedOffDuty("ban", StaffRank.HELPER, () -> false, node -> true));
     }
 
     @Test

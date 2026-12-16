@@ -191,6 +191,12 @@ public final class MuteEnforcementListener implements Listener, AutoCloseable {
         }
         Entry entry = cache.get(player.getUniqueId());
         if (entry == null || entry.validUntil().isBefore(clock.instant())) {
+            if (player.hasPermission(VERIFICATION_OVERRIDE_PERMISSION)) {
+                // Explicit operator override applies only while verification is unavailable,
+                // not when an authoritative MUTE or PUBLIC_MUTE has been confirmed.
+                refresh(player);
+                return;
+            }
             cancellation.accept(true);
             notifyPlayer(player, "Your moderation status is still being verified. Please try again shortly.");
             refresh(player);
@@ -200,11 +206,14 @@ public final class MuteEnforcementListener implements Listener, AutoCloseable {
             cancellation.accept(true);
             ActiveSanction mute = preferredMute(entry.active());
             recordInheritedMuteAttempt(player.getUniqueId(), mute);
-            String expiration = mute.expiresAt().map(Instant::toString).orElse("permanent");
             String prefix = mute.type() == SanctionType.PUBLIC_MUTE
                     ? "You are muted from public chat"
                     : "You are muted";
-            notifyPlayer(player, prefix + " (case " + mute.caseId() + ", expires " + expiration + ").");
+            String detail = mute.expiresAt()
+                    .map(end -> "Time left: " + MuteTimeFormat.remaining(clock.instant(), end)
+                            + " (ends " + MuteTimeFormat.endTime(end) + ")")
+                    .orElse("This mute is permanent");
+            notifyPlayer(player, prefix + " (case " + mute.caseId() + "). " + detail + ".");
         } else {
             recordSuspectedChat(player.getUniqueId());
         }
