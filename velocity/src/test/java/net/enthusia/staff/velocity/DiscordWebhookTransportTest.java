@@ -43,8 +43,7 @@ final class DiscordWebhookTransportTest {
         JsonNode payload = new ObjectMapper().readTree(body.get());
         assertTrue(payload.path("content").isMissingNode());
         assertEquals("New Player Report", payload.path("embeds").get(0).path("title").asText());
-        assertEquals("Report ID", payload.path("embeds").get(0).path("fields").get(0).path("name").asText());
-        assertEquals("r-1", payload.path("embeds").get(0).path("fields").get(0).path("value").asText());
+        assertTrue(payload.path("embeds").get(0).path("footer").path("text").asText().contains("Report r-1"));
         assertTrue(payload.path("allowed_mentions").path("parse").isArray());
         assertEquals(0, payload.path("allowed_mentions").path("parse").size());
     }
@@ -57,31 +56,38 @@ final class DiscordWebhookTransportTest {
         DiscordWebhookRoute route = stagingRoute();
         assertTrue(transport.send(route,
                 "REPORT_CREATED\nreportId=report-1\ntargetName=Steve\nreporterName=Alex"
-                        + "\nreason=Combat Cheating\nserverId=SMP").success());
+                        + "\nreason=Combat Cheating\nserverId=SMP"
+                        + "\navatarId=8667ba71b85a4004af54457a9734eed7\nwhen=2026-08-10T00:00:00Z").success());
         JsonNode payload = new ObjectMapper().readTree(sent.get());
         JsonNode embed = payload.path("embeds").get(0);
         assertEquals("New Player Report", embed.path("title").asText());
         assertEquals(0xD69C42, embed.path("color").asInt());
-        assertTrue(embed.path("description").asText().contains("investigation lead"));
-        assertEquals("Enthusia • Staff reports", embed.path("footer").path("text").asText());
-        assertEquals("Report ID", embed.path("fields").get(0).path("name").asText());
-        assertEquals("Reported Player", embed.path("fields").get(1).path("name").asText());
-        assertEquals("Steve", embed.path("fields").get(1).path("value").asText());
-        assertTrue(embed.path("fields").get(1).path("inline").asBoolean());
-        assertEquals("Reported By", embed.path("fields").get(2).path("name").asText());
-        assertEquals("Alex", embed.path("fields").get(2).path("value").asText());
-        assertEquals("Reason", embed.path("fields").get(3).path("name").asText());
-        assertEquals("Combat Cheating", embed.path("fields").get(3).path("value").asText());
-        assertEquals("Server", embed.path("fields").get(4).path("name").asText());
+        assertEquals("Steve", embed.path("author").path("name").asText());
+        assertEquals("Combat Cheating", embed.path("description").asText());
+        assertEquals("https://mc-heads.net/avatar/8667ba71b85a4004af54457a9734eed7/64",
+                embed.path("thumbnail").path("url").asText());
+        assertEquals("2026-08-10T00:00:00Z", embed.path("timestamp").asText());
+        assertTrue(embed.path("footer").path("text").asText().contains("Investigation lead"));
+        assertTrue(embed.path("footer").path("text").asText().contains("Report report-1"));
+        assertEquals(2, embed.path("fields").size());
+        assertEquals("Reported by", embed.path("fields").get(0).path("name").asText());
+        assertEquals("Alex", embed.path("fields").get(0).path("value").asText());
+        assertTrue(embed.path("fields").get(0).path("inline").asBoolean());
+        assertEquals("Server", embed.path("fields").get(1).path("name").asText());
         assertTrue(payload.path("content").isMissingNode());
         assertEquals(0, payload.path("allowed_mentions").path("parse").size());
         assertEquals(1, payload.path("embeds").size());
 
-        assertTrue(transport.send(route, "REPORT_CLAIMED\nstate=CLAIMED").success());
+        assertTrue(transport.send(route, "REPORT_CLAIMED\nstate=CLAIMED\nactor=Moderator"
+                + "\navatarId=https://untrusted.example/player.png\nwhen=invalid").success());
         embed = new ObjectMapper().readTree(sent.get()).path("embeds").get(0);
         assertEquals("Player Report Claimed", embed.path("title").asText());
         assertEquals(0x4688D5, embed.path("color").asInt());
-        assertEquals("Status", embed.path("fields").get(0).path("name").asText());
+        assertEquals(1, embed.path("fields").size());
+        assertEquals("Claimed by", embed.path("fields").get(0).path("name").asText());
+        assertEquals("Moderator", embed.path("fields").get(0).path("value").asText());
+        assertTrue(embed.path("thumbnail").isMissingNode());
+        assertTrue(embed.path("timestamp").isMissingNode());
         assertTrue(transport.send(route, "REPORT_CLOSED\nstate=CLOSED").success());
         embed = new ObjectMapper().readTree(sent.get()).path("embeds").get(0);
         assertEquals(0x3F9C75, embed.path("color").asInt());
