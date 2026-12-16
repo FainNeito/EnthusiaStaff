@@ -416,7 +416,11 @@ final class StaffToolSpectateFlowHarness {
             if (targetPlayer != null && (!ownsTarget || !target.tracked || location.getWorld() != target.location.getWorld())) {
                 throw new AssertionError("Camera issued before same-region, same-world client tracking");
             }
-            simulateCamera(acceptCamera ? targetPlayer : null);
+            if (acceptCamera) {
+                simulateCamera(targetPlayer);
+            } else {
+                simulateCamera(null);
+            }
             if (targetPlayer == null) {
                 detachments++;
                 return null;

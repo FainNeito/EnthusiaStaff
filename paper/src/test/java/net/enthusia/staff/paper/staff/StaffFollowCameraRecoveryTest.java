@@ -277,26 +277,25 @@ class StaffFollowCameraRecoveryTest {
         assertTrue(harness.actor.recurring.isEmpty());
     }
 
-    @Test
-    void remoteProbeCannotFollowAReconnectedOrVanishedTarget() {
-        for (boolean reconnect : new boolean[]{false, true}) {
-            var harness = follow();
-            harness.finishSuccessfulFlow();
-            harness.ownsTarget = false;
-            harness.target.location = new Location(harness.world(), 48, 70, 30);
-            tick(harness, 10);
-            harness.runOwned(harness.target);
-            if (reconnect) {
-                harness.reconnectTarget();
-            } else {
-                harness.vanished.add(harness.targetId);
-            }
-            tick(harness, 8);
-            assertEquals(1, harness.actor.teleports);
-            assertEquals(1, harness.actor.attachments);
-            assertEquals(GameMode.SURVIVAL, harness.actor.gameMode);
-            assertFalse(harness.flow.stop(harness.actor.player));
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void remoteProbeCannotFollowAReconnectedOrVanishedTarget(boolean reconnect) {
+        var harness = follow();
+        harness.finishSuccessfulFlow();
+        harness.ownsTarget = false;
+        harness.target.location = new Location(harness.world(), 48, 70, 30);
+        tick(harness, 10);
+        harness.runOwned(harness.target);
+        if (reconnect) {
+            harness.reconnectTarget();
+        } else {
+            harness.vanished.add(harness.targetId);
         }
+        tick(harness, 8);
+        assertEquals(1, harness.actor.teleports);
+        assertEquals(1, harness.actor.attachments);
+        assertEquals(GameMode.SURVIVAL, harness.actor.gameMode);
+        assertFalse(harness.flow.stop(harness.actor.player));
     }
 
     @Test
