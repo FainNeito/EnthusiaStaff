@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 class StaffToolDispatcherSpectateFlowTest {
     @Test
-    void followEntersSpectatorAndRestoresSurvivalWhenTheCameraDetaches() {
+    void followEntersSpectatorAndRestoresSurvivalWhenTheActorSneaks() {
         var harness = new StaffToolSpectateFlowHarness();
         harness.directFollow = true;
         harness.actor.gameMode = GameMode.SURVIVAL;
@@ -21,6 +21,7 @@ class StaffToolDispatcherSpectateFlowTest {
         assertEquals(GameMode.SPECTATOR, harness.actor.gameMode);
         assertSame(harness.target.player, harness.actor.lastSpectator);
         harness.actor.player.setSpectatorTarget(null);
+        harness.actor.sneaking = true;
         harness.actor.runRecurring();
         assertEquals(GameMode.SURVIVAL, harness.actor.gameMode);
     }
@@ -450,6 +451,7 @@ class StaffToolDispatcherSpectateFlowTest {
         assertTrue(harness.actor.persistentData.containsValue(GameMode.SURVIVAL.name()));
 
         harness.actor.player.setSpectatorTarget(null);
+        harness.actor.sneaking = true;
         harness.actor.runRecurring();
 
         assertEquals(GameMode.SURVIVAL, harness.actor.gameMode);
