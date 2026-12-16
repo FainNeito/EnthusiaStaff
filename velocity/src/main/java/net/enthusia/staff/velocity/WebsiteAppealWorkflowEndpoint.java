@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.Headers;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -13,11 +14,15 @@ import net.enthusia.staff.domain.auth.Actor;
 import net.enthusia.staff.domain.auth.AuthorizationPolicy;
 import net.enthusia.staff.domain.auth.ModerationAction;
 import net.enthusia.staff.domain.auth.StaffRank;
+import net.enthusia.staff.domain.moderation.DiscordUserId;
 import net.enthusia.staff.domain.ports.WebsiteModerationStore;
+import net.enthusia.staff.domain.website.LinkedAppealScope;
 import net.enthusia.staff.domain.website.WebsiteAppealDecisionPreparation;
 import net.enthusia.staff.domain.website.WebsiteAppealMutation;
 import net.enthusia.staff.domain.website.WebsiteAppealPage;
 import net.enthusia.staff.domain.website.WebsiteAppealSubmission;
+import net.enthusia.staff.domain.website.WebsiteLinkedPunishment;
+import net.enthusia.staff.domain.website.WebsiteLinkedPunishmentPage;
 
 final class WebsiteAppealWorkflowEndpoint {
     private static final int MIN_APPEAL_REASON_LENGTH = 10;
@@ -104,6 +109,63 @@ final class WebsiteAppealWorkflowEndpoint {
                 WebsiteApiResponses.appeal(submission.appeal())
         );
         response.put("replayed", submission.replayed());
+        return response;
+    }
+
+    Object linked(ObjectNode input) {
+        DiscordUserId discordUserId = discordUserId(input);
+        LinkedAppealScope scope;
+        try {
+            scope = LinkedAppealScope.valueOf(decoder.text(input, "scope", 7));
+        } catch (IllegalArgumentException exception) {
+            throw badRequest("INVALID_APPEAL_SCOPE", "The punishment scope is invalid");
+        }
+        Optional<UUID> minecraftUuid = input.has("minecraftUuid") && !input.get("minecraftUuid").isNull()
+                ? Optional.of(decoder.uuid(input, "minecraftUuid")) : Optional.empty();
+        WebsiteLinkedPunishmentPage page = store.linkedPunishments(
+                discordUserId, scope, minecraftUuid,
+                Optional.ofNullable(optionalText(input, "cursor", 256)), 100, clock.instant()
+        );
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("punishments", page.items().stream().map(WebsiteAppealWorkflowEndpoint::linkedPunishment).toList());
+        response.put("nextCursor", page.nextCursor().orElse(null));
+        return response;
+    }
+
+    Object submitLinked(ObjectNode input) {
+        WebsiteAppealSubmission submission = store.submitLinkedAppeal(
+                decoder.uuid(input, "punishmentId"),
+                decoder.uuidText(input, "accountId"),
+                discordUserId(input),
+                decoder.uuid(input, "minecraftUuid"),
+                appealReason(input),
+                decoder.text(input, IDEMPOTENCY_KEY, 128),
+                clock.instant()
+        );
+        Map<String, Object> response = new LinkedHashMap<>(WebsiteApiResponses.appeal(submission.appeal()));
+        response.put("replayed", submission.replayed());
+        return response;
+    }
+
+    private DiscordUserId discordUserId(ObjectNode input) {
+        String value = decoder.text(input, "discordUserId", 20);
+        if (!value.matches("[1-9][0-9]{15,19}")) {
+            throw badRequest("INVALID_DISCORD_ID", "Discord identity is invalid");
+        }
+        try {
+            return new DiscordUserId(value);
+        } catch (IllegalArgumentException exception) {
+            throw badRequest("INVALID_DISCORD_ID", "Discord identity is invalid");
+        }
+    }
+
+    private static Map<String, Object> linkedPunishment(WebsiteLinkedPunishment punishment) {
+        Map<String, Object> response = new LinkedHashMap<>(WebsiteApiResponses.appealCandidate(punishment.candidate()));
+        response.put("minecraftUuid", punishment.minecraftUuid().toString());
+        response.put("active", punishment.active());
+        response.put("appealable", punishment.appealable());
+        response.put("expiresAt", punishment.expiresAt().map(Instant::toString).orElse(null));
+        response.put("nextAppealAt", punishment.nextAppealAt().map(Instant::toString).orElse(null));
         return response;
     }
 

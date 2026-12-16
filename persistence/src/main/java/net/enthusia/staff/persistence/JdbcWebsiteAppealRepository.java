@@ -26,19 +26,37 @@ final class JdbcWebsiteAppealRepository {
                 SELECT appeal_id, punishment_id, case_id, player_account_token,
                        idempotency_key, state, outcome_code
                 FROM website_appeal_requests
-                WHERE appeal_id = ? OR punishment_id = ? OR idempotency_key = ?
+                WHERE appeal_id = ? OR idempotency_key = ?
                 """ + lockClause(lock);
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setBytes(1, UuidBytes.toBytes(appealId));
-            statement.setBytes(2, UuidBytes.toBytes(punishmentId));
-            statement.setString(3, idempotencyKey);
-            try (ResultSet result = statement.executeQuery()) {
-                List<AppealRow> candidates = new ArrayList<>();
-                while (result.next()) {
-                    candidates.add(readAppeal(result));
-                }
-                return candidates;
+            statement.setString(2, idempotencyKey);
+            List<AppealRow> exact = readCandidates(statement);
+            if (!exact.isEmpty()) {
+                return exact;
             }
+        }
+        // Old acceptance-only callers cannot manufacture a fresh appeal for an already appealed punishment.
+        String fallback = """
+                SELECT appeal_id, punishment_id, case_id, player_account_token,
+                       idempotency_key, state, outcome_code
+                FROM website_appeal_requests
+                WHERE punishment_id = ?
+                ORDER BY created_at DESC, appeal_id DESC LIMIT 2
+                """ + lockClause(lock);
+        try (PreparedStatement statement = connection.prepareStatement(fallback)) {
+            statement.setBytes(1, UuidBytes.toBytes(punishmentId));
+            return readCandidates(statement);
+        }
+    }
+
+    private static List<AppealRow> readCandidates(PreparedStatement statement) throws SQLException {
+        try (ResultSet result = statement.executeQuery()) {
+            List<AppealRow> candidates = new ArrayList<>();
+            while (result.next()) {
+                candidates.add(readAppeal(result));
+            }
+            return candidates;
         }
     }
 

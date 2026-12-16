@@ -55,7 +55,13 @@ class StaffRanklessHandoffJoinTest {
         fixture.storageAvailable = false;
 
         fixture.manager.onJoin(new PlayerJoinEvent(fixture.player, (Component) null));
-        drainRecovery(fixture);
+        runRecoverySteps(fixture);
+        // A begun attempt is not retryable until it fails, and the last
+        // scheduled retry has begun an attempt whose body is still queued;
+        // run that body so the gate settles back into its retryable state.
+        if (!fixture.workers.queued.isEmpty()) {
+            fixture.workers.runNext();
+        }
 
         assertFalse(fixture.closed);
         assertTrue(fixture.recoveryGate().retryable(StaffModeRecoveryFixture.PLAYER_ID));
@@ -65,6 +71,20 @@ class StaffRanklessHandoffJoinTest {
         drainRecovery(fixture);
         assertTrue(fixture.closed);
         assertSame(fixture.ordinaryItem, fixture.contents[1]);
+    }
+
+    @Test
+    void queuedStorageRetryCannotReopenAnAlreadySettledRecovery() throws Exception {
+        StaffModeRecoveryFixture fixture = joiningFixture(StaffSessionState.ACTIVE);
+        fixture.storageAvailable = false;
+        fixture.manager.onJoin(new PlayerJoinEvent(fixture.player, (Component) null));
+        fixture.workers.runNext();
+        assertTrue(fixture.recoveryGate().retryable(StaffModeRecoveryFixture.PLAYER_ID));
+
+        fixture.recoveryGate().clear(StaffModeRecoveryFixture.PLAYER_ID);
+        fixture.runEntityTasks();
+
+        assertTrue(fixture.workers.queued.isEmpty(), "a stale timer must not start another recovery");
     }
 
     @Test
@@ -95,12 +115,20 @@ class StaffRanklessHandoffJoinTest {
     }
 
     private static void drainRecovery(StaffModeRecoveryFixture fixture) {
+        runRecoverySteps(fixture);
+        assertTrue(fixture.workers.queued.isEmpty(), "recovery must finish within the bounded fixture");
+    }
+
+    // While storage is unavailable the scheduled recovery retry keeps
+    // re-queueing work for as long as the player stays online, so the queues
+    // intentionally do not quiesce; run the same steps without expecting
+    // them to empty.
+    private static void runRecoverySteps(StaffModeRecoveryFixture fixture) {
         for (int step = 0; step < 5; step++) {
             if (!fixture.workers.queued.isEmpty()) {
                 fixture.workers.runNext();
             }
             fixture.runEntityTasks();
         }
-        assertTrue(fixture.workers.queued.isEmpty(), "recovery must finish within the bounded fixture");
     }
 }

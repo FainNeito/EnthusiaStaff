@@ -30,7 +30,7 @@ class PunishmentTypedFailureNoticeSafetyTest {
     void requestApprovalAndDenialWorkerExceptionsDoNotClaimNoDecision() throws Exception {
         String requests = source("PunishmentRequestCommandHandler.java");
         String handler = requests.substring(requests.indexOf("private void runOperation("),
-                requests.indexOf("private void onMain("));
+                requests.indexOf("private void onSender("));
         assertFalse(handler.contains("no decision was made"),
                 "Acquired request may already be approved/denied when storage acknowledgement fails");
         assertTrue(handler.contains("PunishmentOutcomeUnknownNotice.requestDecision()"));

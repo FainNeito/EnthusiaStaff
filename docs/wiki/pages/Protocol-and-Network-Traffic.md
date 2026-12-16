@@ -2,7 +2,7 @@
 
 This page explains the persistent Paper–Velocity protocol, replay/acknowledgement model, and the external network boundaries reviewers should inspect.
 
-For the overall architecture use [[Architecture]]. For webhook-specific behavior use [[Discord Delivery]]. For review discipline use [[Code Review Guide]].
+For the overall architecture use [Architecture](https://github.com/wsg138/EnthusiaStaff/wiki/Architecture). For webhook-specific behavior use [Discord Delivery](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Delivery). For review discipline use [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide).
 
 ## Why the protocol exists
 
@@ -101,9 +101,9 @@ A socket write alone is not proof of durable enforcement.
 
 The website bridge is inbound from EnthusiaStaff's perspective. It should not be documented as an outbound site client.
 
-The current repository's direct webhook HTTP boundary is owned by `DiscordOutboxWorker`; redirects are disabled and request/route policy is bounded. See [[Discord Delivery]].
+The current repository's direct webhook HTTP boundary is owned by `DiscordOutboxWorker`; redirects are disabled and request/route policy is bounded. See [Discord Delivery](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Delivery).
 
-Future interactive Discord staff-bot work is a separate runtime boundary. The merged Discord identity/persistence/authorization foundations described in [[Discord Moderation Platform]] do not currently create another live outbound Discord client on `main`.
+StaffBot is a separate merged JDA runtime with Discord effects, private web read/action APIs, signed authority requests and an authenticated auxiliary STAFFBOT peer for ephemeral chat. The latter is not a durable moderation backend or outbox quorum member. See [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform) and the [chat transport contract](https://github.com/wsg138/EnthusiaStaff/blob/main/docs/discord-chat-transport.md).
 
 ## Discord notification privacy
 
@@ -118,7 +118,7 @@ This means privacy has two layers:
 
 Private-message evidence, reporter identity, coordinates, raw/protected network identity, secrets, full staff snapshots, confiscated contents and private appeal material do not belong in Discord notification output.
 
-Adding a new producer/event requires a deliberate renderer/privacy review. See [[Discord Delivery]] and [[Privacy and Data Handling]].
+Adding a new producer/event requires a deliberate renderer/privacy review. See [Discord Delivery](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Delivery) and [Privacy and Data Handling](https://github.com/wsg138/EnthusiaStaff/wiki/Privacy-and-Data-Handling).
 
 ## What stays in-process
 
@@ -157,15 +157,15 @@ For protocol/network changes verify:
 - firewall/private-network assumptions;
 - test evidence versus real topology/staging evidence.
 
-Important tests include protocol authenticator/replay/transport tests and network/Discord outbox integration tests. Passing those tests is not automatically proof of distributed staging; see [[Build and Testing]].
+Important tests include protocol authenticator/replay/transport tests and network/Discord outbox integration tests. Passing those tests is not automatically proof of distributed staging; see [Build and Testing](https://github.com/wsg138/EnthusiaStaff/wiki/Build-and-Testing).
 
 ## Go deeper
 
-- [[Architecture]] — module and runtime topology.
-- [[Discord Delivery]] — current webhook outbox/renderer/retry behavior.
-- [[Discord Moderation Platform]] — merged Discord foundations versus future bot runtime.
-- [[Privacy and Data Handling]] — data exposure boundaries.
-- [[Recovery and Troubleshooting]] — network/outbox failure procedure.
-- [[Developer Code Guide]] — exact source traces.
-- [[Code Review Guide]] — distributed/security review.
-- [[Build and Testing]] — evidence interpretation.
+- [Architecture](https://github.com/wsg138/EnthusiaStaff/wiki/Architecture) — module and runtime topology.
+- [Discord Delivery](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Delivery) — current webhook outbox/renderer/retry behavior.
+- [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform) — Discord gateway, action, chat, console and role boundaries.
+- [Privacy and Data Handling](https://github.com/wsg138/EnthusiaStaff/wiki/Privacy-and-Data-Handling) — data exposure boundaries.
+- [Recovery and Troubleshooting](https://github.com/wsg138/EnthusiaStaff/wiki/Recovery-and-Troubleshooting) — network/outbox failure procedure.
+- [Developer Code Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Code-Guide) — exact source traces.
+- [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide) — distributed/security review.
+- [Build and Testing](https://github.com/wsg138/EnthusiaStaff/wiki/Build-and-Testing) — evidence interpretation.

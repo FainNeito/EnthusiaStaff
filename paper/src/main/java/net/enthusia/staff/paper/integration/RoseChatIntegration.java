@@ -416,7 +416,14 @@ public final class RoseChatIntegration implements AutoCloseable {
             if (enforcement == null) {
                 return unverifiedDecision(context);
             }
-            return muteDecision(context, enforcement.cachedStatus(context.senderId()));
+            return switch (enforcement.cachedStatus(context.senderId())) {
+                case CLEAR -> ModerationDecision.allow();
+                case PUBLIC_MUTED -> isPublicTransmission(channels, context)
+                        ? ModerationDecision.block("You are muted from public chat.")
+                        : ModerationDecision.allow();
+                case MUTED -> ModerationDecision.block("You are muted.");
+                case UNVERIFIED -> unverifiedDecision(context);
+            };
         }
 
         @Override
@@ -436,7 +443,9 @@ public final class RoseChatIntegration implements AutoCloseable {
         private ModerationDecision muteDecision(
                 TransmissionContext context, MuteEnforcementListener.CachedMuteStatus status
         ) {
-            return discordMuteDecision(channels, context, status);
+            return status == MuteEnforcementListener.CachedMuteStatus.UNVERIFIED
+                    ? unverifiedDecision(context)
+                    : discordMuteDecision(channels, context, status);
         }
 
         @Override

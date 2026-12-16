@@ -20,8 +20,8 @@ Use progressive disclosure:
 1. answer the reader's immediate question first;
 2. keep staff/index pages short enough to scan;
 3. link to a focused page for procedures or internals;
-4. use [[Developer Code Guide]] for detailed source maps;
-5. use [[Code Review Guide]] for cross-cutting review discipline;
+4. use [Developer Code Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Code-Guide) for detailed source maps;
+5. use [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide) for cross-cutting review discipline;
 6. use authoritative repository evidence for exact implementation/proof claims.
 
 One primary owner per information type reduces drift:
@@ -70,7 +70,7 @@ When sources disagree:
 
 Do not describe unmerged code as available. If active development is useful context, label it explicitly as development/in progress and keep it out of the merged-main status table.
 
-Do not call a feature staging-verified merely because unit, integration or Testcontainers tests exist. See [[Build and Testing]].
+Do not call a feature staging-verified merely because unit, integration or Testcontainers tests exist. See [Build and Testing](https://github.com/wsg138/EnthusiaStaff/wiki/Build-and-Testing).
 
 ## Editing process
 
@@ -79,8 +79,8 @@ For a normal product change:
 1. Determine the authoritative behavior and current merged implementation.
 2. Update the focused Wiki page that owns the changed human-facing behavior.
 3. Update the matching feature hub if state, limitation, source ownership, or navigation changed.
-4. Update [[Developer Code Guide]] only when important source ownership/traces changed.
-5. Update [[Code Review Guide]] only when a new cross-cutting invariant/review class is genuinely introduced.
+4. Update [Developer Code Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Code-Guide) only when important source ownership/traces changed.
+5. Update [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide) only when a new cross-cutting invariant/review class is genuinely introduced.
 6. Update Home/sidebar only when navigation should change.
 7. Run `python scripts/wiki/validate_wiki.py`.
 8. Manually inspect changed internal/source links, privacy, status wording, and duplication.
@@ -96,8 +96,8 @@ Package/workspace state has separate ownership. A Wiki worker or ordinary docume
 - Distinguish merged repository behavior, staging evidence and production acceptance.
 - Prefer meaningful states/limitations over invented exact percentages.
 - Explain a feature before listing source files.
-- Put exhaustive source maps on [[Developer Code Guide]], not staff quick-start pages.
-- Put review invariants on [[Code Review Guide]], not every feature page.
+- Put exhaustive source maps on [Developer Code Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Code-Guide), not staff quick-start pages.
+- Put review invariants on [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide), not every feature page.
 - For destructive workflows, give explicit stop/escalation/recovery conditions.
 - Keep examples sanitized; never use real punishment/case records, raw addresses, credentials, private-message evidence or private server details.
 - Do not claim a check, provider, staging environment or production gate passed without exact evidence.

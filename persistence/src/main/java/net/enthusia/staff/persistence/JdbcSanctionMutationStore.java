@@ -212,14 +212,18 @@ public final class JdbcSanctionMutationStore implements SanctionMutationStore {
         String base = "derived-change:" + UUID.nameUUIDFromBytes(
                 (request.idempotencyKey().value() + ':' + change.sanctionId())
                         .getBytes(StandardCharsets.UTF_8));
-        String payload = json.writeValueAsString(Map.of(
-                "caseId", request.caseId().value(),
-                "targetId", change.targetId().toString(),
-                "sanctionId", change.sanctionId().toString(),
-                "action", request.action().name(),
-                "inheritedStatus", change.status(),
-                "inherited", true
-        ));
+        Map<String, Object> payloadFields = new LinkedHashMap<>();
+        payloadFields.put("caseId", request.caseId().value());
+        payloadFields.put("targetId", change.targetId().toString());
+        payloadFields.put("sanctionId", change.sanctionId().toString());
+        payloadFields.put("action", request.action().name());
+        payloadFields.put("inheritedStatus", change.status());
+        payloadFields.put("inherited", true);
+        String payload = json.writeValueAsString(payloadFields);
+        Map<String, Object> discordPayloadFields = new LinkedHashMap<>(payloadFields);
+        JdbcPunishmentDiscordIdentity.appendVerifiedCurrentIdentity(
+                connection, change.targetId(), discordPayloadFields);
+        String discordPayload = json.writeValueAsString(discordPayloadFields);
         try (PreparedStatement network = connection.prepareStatement("""
                 INSERT INTO network_outbox(message_id, idempotency_key, destination, message_type,
                     protocol_version, payload_json, available_at, created_at)
@@ -240,7 +244,7 @@ public final class JdbcSanctionMutationStore implements SanctionMutationStore {
 
             discord.setBytes(1, UuidBytes.toBytes(UUID.randomUUID()));
             discord.setString(2, base + ":discord");
-            discord.setString(3, payload);
+            discord.setString(3, discordPayload);
             discord.setTimestamp(4, Timestamp.from(now));
             discord.setTimestamp(5, Timestamp.from(now));
             discord.executeUpdate();
@@ -684,11 +688,15 @@ public final class JdbcSanctionMutationStore implements SanctionMutationStore {
             UUID targetId,
             Instant now
     ) throws SQLException, JsonProcessingException {
-        String payload = json.writeValueAsString(Map.of(
-                "caseId", request.caseId().value(),
-                "targetId", targetId.toString(),
-                "action", request.action().name()
-        ));
+        Map<String, Object> payloadFields = new LinkedHashMap<>();
+        payloadFields.put("caseId", request.caseId().value());
+        payloadFields.put("targetId", targetId.toString());
+        payloadFields.put("action", request.action().name());
+        String payload = json.writeValueAsString(payloadFields);
+        Map<String, Object> discordPayloadFields = new LinkedHashMap<>(payloadFields);
+        JdbcPunishmentDiscordIdentity.appendVerifiedCurrentIdentity(
+                connection, targetId, discordPayloadFields);
+        String discordPayload = json.writeValueAsString(discordPayloadFields);
         try (PreparedStatement network = connection.prepareStatement("""
                 INSERT INTO network_outbox(message_id, idempotency_key, destination, message_type,
                     protocol_version, payload_json, available_at, created_at)
@@ -709,7 +717,7 @@ public final class JdbcSanctionMutationStore implements SanctionMutationStore {
 
             discord.setBytes(1, UuidBytes.toBytes(UUID.randomUUID()));
             discord.setString(2, request.idempotencyKey().value() + ":discord");
-            discord.setString(3, payload);
+            discord.setString(3, discordPayload);
             discord.setTimestamp(4, Timestamp.from(now));
             discord.setTimestamp(5, Timestamp.from(now));
             discord.executeUpdate();

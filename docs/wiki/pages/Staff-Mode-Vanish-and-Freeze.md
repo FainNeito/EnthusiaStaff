@@ -6,7 +6,7 @@ Use this page for the staff-facing procedure. The three systems are related but 
 - **Vanish** controls who can see staff during an investigation.
 - **Freeze** temporarily restricts a player while staff investigate.
 
-For implementation status and source files, use [[Staff Tools, Investigations, and Player-State Safety]]. For packet/visibility internals, use [[Vanish Internals]]. For the advanced tester tool, use [[Cheat Tester]].
+For implementation status and source files, use [Staff Tools, Investigations, and Player State Safety](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Tools%2C-Investigations%2C-and-Player-State-Safety). For packet/visibility internals, use [Vanish Internals](https://github.com/wsg138/EnthusiaStaff/wiki/Vanish-Internals). For the advanced tester tool, use [Cheat Tester](https://github.com/wsg138/EnthusiaStaff/wiki/Cheat-Tester).
 
 > **Deployment boundary:** merged code and automated validation are not production acceptance. Use only the staff workflows approved for the live server, and do not infer Java/Bedrock/Folia/distributed acceptance from a command existing in source.
 
@@ -29,7 +29,7 @@ For implementation status and source files, use [[Staff Tools, Investigations, a
 /cheattester ...
 ```
 
-If a staff-state, storage, provider, scheduler, or recovery error appears, stop repeating the action and use [[Recovery and Troubleshooting]].
+If a staff-state, storage, provider, scheduler, or recovery error appears, stop repeating the action and use [Recovery and Troubleshooting](https://github.com/wsg138/EnthusiaStaff/wiki/Recovery-and-Troubleshooting).
 
 ## Staff mode
 
@@ -121,7 +121,7 @@ The operational hotbar routes into existing commands/services; possessing the it
 | 8 | Staff Chat | Toggle configured staff channel | `/staffchat` |
 | 9 | Staff Tools Menu | Show available actions | `/stafftools` |
 
-Cheat Tester is merged behavior, not a reserved future slot. It remains an advanced evidence-only tool with its own permissions, recovery rules, fake-entity/provider behavior and fake-base controls. Read [[Cheat Tester]] before using or reviewing it.
+Cheat Tester is merged behavior, not a reserved future slot. It remains an advanced evidence-only tool with its own permissions, recovery rules, fake-entity/provider behavior and fake-base controls. Read [Cheat Tester](https://github.com/wsg138/EnthusiaStaff/wiki/Cheat-Tester) before using or reviewing it.
 
 Every tool interaction rechecks the active session, owner UUID/session token, current explicit rank, canonical slot/material and action permission. Command-backed actions then continue through their normal policy/provider/operational-mode boundary.
 
@@ -159,7 +159,7 @@ Cheat Tester performs short, bounded evidence probes such as totem refill, no-fa
 
 It never issues a punishment automatically. State-changing testers journal recovery state before temporary mutations and must restore/verify owned state before becoming terminal.
 
-Commands, limits, permissions, fake-base behavior, ProtocolLib degradation and privacy rules are documented in [[Cheat Tester]].
+Commands, limits, permissions, fake-base behavior, ProtocolLib degradation and privacy rules are documented in [Cheat Tester](https://github.com/wsg138/EnthusiaStaff/wiki/Cheat-Tester).
 
 ## Vanish
 
@@ -173,7 +173,7 @@ Use vanish only when visible staff presence would interfere with a legitimate in
 
 Important limitation: hiding an entity through Paper does not automatically prove invisibility from every plugin, command suggestion, tab implementation, voice/chat provider, sound/particle effect, analytics surface or external API. Those are separate integration surfaces.
 
-For exact session fencing, rank reconciliation, Paper visibility, ProtocolLib player-info behavior and uncovered surfaces, read [[Vanish Internals]].
+For exact session fencing, rank reconciliation, Paper visibility, ProtocolLib player-info behavior and uncovered surfaces, read [Vanish Internals](https://github.com/wsg138/EnthusiaStaff/wiki/Vanish-Internals).
 
 ## Freeze
 
@@ -199,7 +199,7 @@ A fail-closed temporary restriction while durable freeze status is unavailable i
 
 Run `/staff` again. Safe exit marks the durable session as exiting, removes temporary staff tools, restores the original snapshot, verifies the restored state, and only then closes the session.
 
-Do not rebuild a failed restoration manually from memory, screenshots, or a new snapshot. Preserve the original durable recovery record and follow [[Recovery and Troubleshooting]].
+Do not rebuild a failed restoration manually from memory, screenshots, or a new snapshot. Preserve the original durable recovery record and follow [Recovery and Troubleshooting](https://github.com/wsg138/EnthusiaStaff/wiki/Recovery-and-Troubleshooting).
 
 ## When to stop
 
@@ -227,24 +227,16 @@ Restoration first verifies the original snapshot's SHA-256 integrity. It then co
 
 The invulnerability value is the stored entity flag paired with Bukkit's setter. Paper's computed damage-immunity getter also treats removed entities as immune, which can produce a false restoration mismatch during teleport processing. The reader is isolated to the verified Mojang-mapped Paper runtime methods and fails closed if those methods are unavailable. A failed restore remains available for a subsequent `/staff recover` attempt.
 
-Staff Mode now cancels damage for protected ranks through its active session listener, so it does not write persistent invulnerability on entry. Recovery can clear a stored legacy flag on an inactive or restored protected profile. A protected staff rank, old staff tools, or paired collision and pickup flags can identify a legacy profile after reconnect. Unrestricted identities are exempt. Recovery verifies stored snapshots before repairing any leaked protection after exit.
-
-The relevant command/tool permissions are listed in [[Commands and Permissions]]. Rank semantics are explained in [[Roles and Permissions|Rank-Authority]].
+The relevant command/tool permissions are listed in [Commands and Permissions](https://github.com/wsg138/EnthusiaStaff/wiki/Commands-and-Permissions). Rank semantics are explained in [Roles and Permissions](https://github.com/wsg138/EnthusiaStaff/wiki/Rank-Authority).
 
 A permission node is an entry gate, not a replacement for central rank/action policy. Staff-mode items and Discord/GUI surfaces must not become alternate authority implementations.
 
 ## Go deeper
 
-- [[Cheat Tester]] — tester controls, fake entities/bases, journaling and evidence interpretation.
-- [[Vanish Internals]] — visibility, scheduler and packet details.
-- [[Inventory and Confiscation Safety]] — player asset mutation/recovery.
-- [[Staff Tools, Investigations, and Player-State Safety]] — merged-main status and source map.
-- [[Commands and Permissions]] — command and node reference.
-- [[Recovery and Troubleshooting]] — failure handling.
-- [[Code Review Guide]] — developer/reviewer invariants.
-
-## Owner fork staff privacy and restoration
-
-Active staff mode uses the staff visibility matrix even with its separate vanish toggle off. Ordinary players cannot see on-duty staff through the Staff visibility service or Velocity tab bridge. Public player counts, samples, deaths, and advancements exclude these sessions. Staff tools use the EnthusiaStaff command namespace to prevent command collisions.
-
-Explicit staff exit disables its vanish state for every rank and preserves the restored game mode. Delayed durable vanish reads cannot reapply Creative during restoration. Guild invite commands reject hidden and unavailable targets identically; GUI and provider integration require client acceptance.
+- [Cheat Tester](https://github.com/wsg138/EnthusiaStaff/wiki/Cheat-Tester) — tester controls, fake entities/bases, journaling and evidence interpretation.
+- [Vanish Internals](https://github.com/wsg138/EnthusiaStaff/wiki/Vanish-Internals) — visibility, scheduler and packet details.
+- [Inventory and Confiscation Safety](https://github.com/wsg138/EnthusiaStaff/wiki/Inventory-and-Confiscation-Safety) — player asset mutation/recovery.
+- [Staff Tools, Investigations, and Player State Safety](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Tools%2C-Investigations%2C-and-Player-State-Safety) — merged-main status and source map.
+- [Commands and Permissions](https://github.com/wsg138/EnthusiaStaff/wiki/Commands-and-Permissions) — command and node reference.
+- [Recovery and Troubleshooting](https://github.com/wsg138/EnthusiaStaff/wiki/Recovery-and-Troubleshooting) — failure handling.
+- [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide) — developer/reviewer invariants.

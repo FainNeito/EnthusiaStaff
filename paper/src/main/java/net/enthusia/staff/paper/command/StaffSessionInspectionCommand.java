@@ -39,10 +39,7 @@ public final class StaffSessionInspectionCommand implements CommandExecutor {
         this.workers = Objects.requireNonNull(workers, "workers");
         this.replies = Objects.requireNonNull(replies, "replies");
         this.clock = Objects.requireNonNull(clock, "clock");
-        if (backend == null || !backend.matches("[A-Za-z0-9_-]{1,64}")) {
-            throw new IllegalArgumentException("runtime backend must be a safe identifier");
-        }
-        this.backend = backend;
+        this.backend = backend != null && backend.matches("[A-Za-z0-9_-]{1,64}") ? backend : "UNKNOWN";
     }
 
     @Override
@@ -57,14 +54,14 @@ public final class StaffSessionInspectionCommand implements CommandExecutor {
             return true;
         }
         if (!busy.compareAndSet(false, true)) {
-            sender.sendMessage(Component.text(PREFIX + "status=BUSY recovery=NOT_AUTHORIZED"));
+            sender.sendMessage(Component.text(response(target, "status=BUSY recovery=NOT_AUTHORIZED")));
             return true;
         }
         try {
             workers.execute(() -> inspectAndReply(sender, target));
         } catch (RuntimeException exception) {
             busy.set(false);
-            sender.sendMessage(Component.text(PREFIX + "status=UNAVAILABLE recovery=NOT_AUTHORIZED"));
+            sender.sendMessage(Component.text(response(target, "status=UNAVAILABLE recovery=NOT_AUTHORIZED")));
         }
         return true;
     }
@@ -95,9 +92,13 @@ public final class StaffSessionInspectionCommand implements CommandExecutor {
         } finally {
             busy.set(false);
         }
-        String output = PREFIX + "player_uuid=" + target + " runtime_backend=" + backend
-                + " observed_at=" + clock.instant() + ' ' + result;
+        String output = response(target, result);
         replies.accept(() -> sender.sendMessage(Component.text(output)));
+    }
+
+    private String response(UUID target, String result) {
+        return PREFIX + "player_uuid=" + target + " runtime_backend=" + backend
+                + " observed_at=" + clock.instant() + ' ' + result;
     }
 
     private String verified(StaffSessionInspection snapshot, UUID target) {
