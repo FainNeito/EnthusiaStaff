@@ -76,7 +76,10 @@ final class FakeBaseSiteTest {
         assertEquals(Status.BLOCK_CONFLICT, check(site, BASE));
         terrain.solid = new Anchor(-8, -25, 8);
         assertEquals(Status.INTERIOR_BLOCKED, check(site, BASE));
-        terrain.solid = null;
+    }
+
+    @Test
+    void unsafeFloorRejectsAnOtherwiseClearSite() {
         terrain.safeFloor = false;
         assertEquals(Status.UNSAFE_FLOOR, check(site, BASE));
     }

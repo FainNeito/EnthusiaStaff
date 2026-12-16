@@ -10,6 +10,8 @@ import java.util.concurrent.CompletableFuture;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class StaffFollowCameraRecoveryTest {
     private static StaffToolSpectateFlowHarness follow() {
@@ -67,15 +69,19 @@ class StaffFollowCameraRecoveryTest {
         assertEquals(1, harness.actor.attachments);
     }
 
+    private static void changeDimension(StaffToolSpectateFlowHarness harness) {
+        harness.actor.simulateCamera(null);
+        harness.target.location = new Location(harness.world(), 42, 72, -14);
+        harness.target.tracked = false;
+        harness.actor.teleport = new CompletableFuture<>();
+    }
+
     @Test
     void changingDimensionsWhileAttachedRejoinsTheSamePlayerAndKeepsOriginalMode() {
         var harness = follow();
         harness.finishSuccessfulFlow();
         for (int i = 0; i < 2; i++) {
-            harness.actor.lastSpectator = null;
-            harness.target.location = new Location(harness.world(), 42, 72, -14);
-            harness.target.tracked = false;
-            harness.actor.teleport = new CompletableFuture<>();
+            changeDimension(harness);
             tick(harness, 10);
             assertSame(harness.target.location.getWorld(), harness.actor.lastDestination.getWorld());
             assertEquals(2 + i, harness.actor.teleports);
@@ -114,7 +120,7 @@ class StaffFollowCameraRecoveryTest {
         harness.actor.acceptCamera = true;
         tick(harness, 7);
         assertSame(harness.target.player, harness.actor.lastSpectator);
-        harness.actor.lastSpectator = null;
+        harness.actor.simulateCamera(null);
         tick(harness, 7);
         assertSame(harness.target.player, harness.actor.lastSpectator);
         assertEquals(1, harness.actor.messages.size());
@@ -149,7 +155,7 @@ class StaffFollowCameraRecoveryTest {
 
         harness = follow();
         harness.finishSuccessfulFlow();
-        harness.actor.lastSpectator = null;
+        harness.actor.simulateCamera(null);
         harness.actor.gameMode = GameMode.CREATIVE;
         tick(harness, 8);
         assertEquals(GameMode.CREATIVE, harness.actor.gameMode);
@@ -179,7 +185,7 @@ class StaffFollowCameraRecoveryTest {
     void crossRegionRecoveryUsesOneTargetProbeAndRejectsStaleAuthority() {
         var harness = follow();
         harness.finishSuccessfulFlow();
-        harness.actor.lastSpectator = null;
+        harness.actor.simulateCamera(null);
         harness.ownsTarget = false;
         harness.target.location = new Location(harness.world(), 4, 70, 30);
         tick(harness, 10);
@@ -198,7 +204,7 @@ class StaffFollowCameraRecoveryTest {
     void crossRegionProbeCannotOverrideNewerOwnedPosition() {
         var harness = follow();
         harness.finishSuccessfulFlow();
-        harness.actor.lastSpectator = null;
+        harness.actor.simulateCamera(null);
         harness.ownsTarget = false;
         harness.target.location = new Location(harness.world(), 48, 70, 30);
         tick(harness, 8);
@@ -251,25 +257,24 @@ class StaffFollowCameraRecoveryTest {
         assertTrue(harness.actor.recurring.isEmpty());
     }
 
-    @Test
-    void teleportFailureAndStalledFutureBothRestoreTheOriginalModeWithoutRetrying() {
-        for (boolean stalled : new boolean[]{false, true}) {
-            var harness = follow();
-            harness.finishSuccessfulFlow();
-            harness.actor.teleport = new CompletableFuture<>();
-            harness.target.location = new Location(harness.world(), 48, 70, 30);
-            tick(harness, 10);
-            assertEquals(2, harness.actor.teleports);
-            if (!stalled) {
-                harness.actor.teleport.complete(false);
-            }
-            tick(harness, 130);
-            assertEquals(2, harness.actor.teleports);
-            assertNull(harness.actor.lastSpectator);
-            assertEquals(GameMode.SURVIVAL, harness.actor.gameMode);
-            assertFalse(harness.flow.stop(harness.actor.player));
-            assertTrue(harness.actor.recurring.isEmpty());
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void teleportFailureAndStalledFutureBothRestoreTheOriginalModeWithoutRetrying(boolean stalled) {
+        var harness = follow();
+        harness.finishSuccessfulFlow();
+        harness.actor.teleport = new CompletableFuture<>();
+        harness.target.location = new Location(harness.world(), 48, 70, 30);
+        tick(harness, 10);
+        assertEquals(2, harness.actor.teleports);
+        if (!stalled) {
+            harness.actor.teleport.complete(false);
         }
+        tick(harness, 130);
+        assertEquals(2, harness.actor.teleports);
+        assertNull(harness.actor.lastSpectator);
+        assertEquals(GameMode.SURVIVAL, harness.actor.gameMode);
+        assertFalse(harness.flow.stop(harness.actor.player));
+        assertTrue(harness.actor.recurring.isEmpty());
     }
 
     @Test
@@ -301,7 +306,7 @@ class StaffFollowCameraRecoveryTest {
             harness.target.tracked = tracked;
             harness.finishSuccessfulFlow();
             for (int i = 0; i < 200 && !harness.actor.recurring.isEmpty(); i++) {
-                harness.actor.lastSpectator = null;
+                harness.actor.simulateCamera(null);
                 harness.actor.runRecurring();
             }
             assertTrue(harness.actor.recurring.isEmpty());

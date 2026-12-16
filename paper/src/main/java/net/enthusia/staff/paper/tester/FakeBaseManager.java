@@ -358,6 +358,10 @@ public final class FakeBaseManager implements Listener, AutoCloseable {
         if (!renderTarget(target, operation) || !startLifecycle(target, operation) || !current(operation)) {
             return;
         }
+        announceDisplay(target, operation);
+    }
+
+    private void announceDisplay(Player target, FakeBaseOperation operation) {
         operation.markDisplayed();
         outlineForStaff(operation);
         message(operation.staffId, FakeBasePresentation.controls(

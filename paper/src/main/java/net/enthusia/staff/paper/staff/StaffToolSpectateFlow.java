@@ -418,6 +418,10 @@ final class StaffToolSpectateFlow {
             clearPersistedPreviousMode(actor);
             return false;
         }
+        return recoverCamera(actor, camera, snapshot);
+    }
+
+    private boolean recoverCamera(Player actor, FollowAttempt camera, TargetSnapshot snapshot) {
         try {
             if (!targetStillAvailable(snapshot)) {
                 return endWithMessage(actor, "Follow ended: the target left or became protected.");

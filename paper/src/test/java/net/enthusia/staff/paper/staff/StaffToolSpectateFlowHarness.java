@@ -405,6 +405,10 @@ final class StaffToolSpectateFlowHarness {
             });
         }
 
+        void simulateCamera(Player selected) {
+            lastSpectator = selected;
+        }
+
         private Object setSpectatorTarget(Player targetPlayer) {
             if (!actorHandle) {
                 throw new AssertionError("Only the actor may attach a spectator target");
@@ -412,7 +416,7 @@ final class StaffToolSpectateFlowHarness {
             if (targetPlayer != null && (!ownsTarget || !target.tracked || location.getWorld() != target.location.getWorld())) {
                 throw new AssertionError("Camera issued before same-region, same-world client tracking");
             }
-            lastSpectator = acceptCamera ? targetPlayer : null;
+            simulateCamera(acceptCamera ? targetPlayer : null);
             if (targetPlayer == null) {
                 detachments++;
                 return null;
