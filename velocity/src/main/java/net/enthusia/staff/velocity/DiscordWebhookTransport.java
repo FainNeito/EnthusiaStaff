@@ -180,19 +180,28 @@ interface DiscordWebhookTransport {
                     continue;
                 }
                 String value = lines[index].substring(separator + 1);
-                switch (lines[index].substring(0, separator)) {
-                    case "targetName" -> embed.putObject("author").put("name", value);
-                    case "reason" -> embed.put("description", value);
-                    case "reporterName" -> addReportField(fields, "Reported by", value);
-                    case "serverId" -> addReportField(fields, "Server", value);
-                    case "actor" -> addReportField(fields, reportStaffLabel(eventType), value);
-                    case "reportId" -> footer += " • Report " + value;
-                    case "avatarId" -> addPlayerAvatar(embed, value);
-                    case "when" -> addEventTimestamp(embed, value);
-                    default -> { }
+                String key = lines[index].substring(0, separator);
+                if ("reportId".equals(key)) {
+                    footer += " • Report " + value;
+                } else {
+                    applyReportValue(embed, fields, eventType, key, value);
                 }
             }
             embed.putObject("footer").put("text", footer);
+        }
+
+        private static void applyReportValue(ObjectNode embed, ArrayNode fields, String eventType,
+                                             String key, String value) {
+            switch (key) {
+                case "targetName" -> embed.putObject("author").put("name", value);
+                case "reason" -> embed.put("description", value);
+                case "reporterName" -> addReportField(fields, "Reported by", value);
+                case "serverId" -> addReportField(fields, "Server", value);
+                case "actor" -> addReportField(fields, reportStaffLabel(eventType), value);
+                case "avatarId" -> addPlayerAvatar(embed, value);
+                case "when" -> addEventTimestamp(embed, value);
+                default -> { }
+            }
         }
 
         private static void addReportField(ArrayNode fields, String label, String value) {

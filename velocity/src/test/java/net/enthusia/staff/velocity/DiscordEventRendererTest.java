@@ -13,6 +13,8 @@ import net.enthusia.staff.domain.player.PlayerPlatform;
 import org.junit.jupiter.api.Test;
 
 final class DiscordEventRendererTest {
+    private static final String TARGET_PREFIX = "{\"targetId\":\"";
+
     private static final String JSON_STRING_OBJECT_END = "\"}";
     private static final String JAVA_PLAYER_ID = "8667ba71-b85a-4004-af54-457a9734eed7";
     private static final String REPORTS = "reports";
@@ -59,7 +61,7 @@ final class DiscordEventRendererTest {
             return key.equals(actor.toString())
                     ? Optional.of(identity(actor, "Moderator", PlayerPlatform.JAVA)) : Optional.empty();
         });
-        String payload = "{\"targetId\":\"" + target + "\",\"targetName\":\"" + target
+        String payload = TARGET_PREFIX + target + "\",\"targetName\":\"" + target
                 + "\",\"reporterId\":\"" + reporter + "\",\"reasonId\":\"reputation.false\"}";
         String created = resolved.render(message(REPORTS, REPORT_CREATED, payload));
         assertTrue(created.contains("targetName=CurrentTarget"));
@@ -71,7 +73,7 @@ final class DiscordEventRendererTest {
         assertFalse(created.contains(reporter.toString()));
 
         String updated = resolved.render(message(REPORTS, "REPORT_CLOSED",
-                "{\"targetId\":\"" + reporter + "\",\"targetName\":\"RecordedTarget\",\"actorId\":\""
+                TARGET_PREFIX + reporter + "\",\"targetName\":\"RecordedTarget\",\"actorId\":\""
                         + actor + "\",\"state\":\"CLOSED\",\"note\":\"private note\"}"));
         assertTrue(updated.contains("targetName=RecordedTarget"));
         assertTrue(updated.contains("actor=Moderator"));
@@ -166,7 +168,7 @@ final class DiscordEventRendererTest {
         DiscordEventRenderer resolved = new DiscordEventRenderer(key -> key.equals(id.toString())
                 ? Optional.of(identity(id, "Alex", PlayerPlatform.JAVA))
                 : Optional.empty());
-        String payload = "{\"targetId\":\"" + id + "\",\"reasonId\":\"identity.inappropriate-profile\","
+        String payload = TARGET_PREFIX + id + "\",\"reasonId\":\"identity.inappropriate-profile\","
                 + "\"requestId\":\"private-request\",\"actorName\":\"Moderator\",\"actorRank\":\"ADMIN\"}";
 
         String rendered = resolved.render(message(PUNISHMENTS, "PUNISHMENT_REQUEST_EXPIRED", payload));
@@ -235,7 +237,7 @@ final class DiscordEventRendererTest {
         UUID id = UUID.fromString(JAVA_PLAYER_ID);
         DiscordEventRenderer resolved = new DiscordEventRenderer(key -> Optional.of(
                 identity(id, "Alex", PlayerPlatform.JAVA)));
-        String payload = "{\"targetId\":\"" + id + "\",\"staffId\":\"" + id + "\","
+        String payload = TARGET_PREFIX + id + "\",\"staffId\":\"" + id + "\","
                 + "\"actorId\":\"" + id + JSON_STRING_OBJECT_END;
 
         for (String destination : new String[]{ALERTS, STAFF_LOGS}) {
