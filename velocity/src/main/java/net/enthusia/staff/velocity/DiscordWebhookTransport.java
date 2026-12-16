@@ -173,7 +173,7 @@ interface DiscordWebhookTransport {
             embed.put("title", reportTitle(eventType));
             embed.put("color", reportColor(eventType));
             var fields = embed.putArray("fields");
-            String footer = "Private staff report • Investigation lead, not proof";
+            StringBuilder footer = new StringBuilder("Private staff report • Investigation lead, not proof");
             for (int index = 1; index < lines.length; index++) {
                 int separator = lines[index].indexOf('=');
                 if (separator < 1 || separator == lines[index].length() - 1) {
@@ -182,14 +182,14 @@ interface DiscordWebhookTransport {
                 String name = lines[index].substring(0, separator);
                 String value = lines[index].substring(separator + 1);
                 if ("reportId".equals(name)) {
-                    footer += " • Report " + value;
+                    footer.append(" • Report ").append(value);
                 } else if ("targetName".equals(name)) {
                     embed.putObject("author").put(FIELD_NAME, value);
                 } else {
                     addReportDetail(embed, fields, name, value, eventType);
                 }
             }
-            embed.putObject("footer").put("text", footer);
+            embed.putObject("footer").put("text", footer.toString());
         }
 
         private static void addReportDetail(ObjectNode embed, ArrayNode fields, String name, String value,
