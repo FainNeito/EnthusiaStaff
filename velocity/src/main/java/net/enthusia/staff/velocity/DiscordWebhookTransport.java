@@ -143,13 +143,12 @@ interface DiscordWebhookTransport {
                 buildPunishmentEmbed(embed, lines);
                 return body;
             }
-            boolean report = "reports".equals(route.destination());
-            embed.put("title", report ? reportTitle(lines[0]) : prettyTitle(lines[0]));
-            embed.put("color", report ? reportColor(lines[0]) : color(route.destination()));
-            if (report) {
-                embed.put("description", "Private staff report • Treat the report as an investigation lead, not proof.");
-                embed.putObject("footer").put("text", "Enthusia • Staff reports");
+            if ("reports".equals(route.destination())) {
+                buildReportEmbed(embed, lines);
+                return body;
             }
+            embed.put("title", prettyTitle(lines[0]));
+            embed.put("color", color(route.destination()));
             var fields = embed.putArray("fields");
             for (int index = 1; index < lines.length; index++) {
                 int separator = lines[index].indexOf('=');
@@ -162,11 +161,61 @@ interface DiscordWebhookTransport {
                     continue;
                 }
                 ObjectNode field = fields.addObject();
-                field.put(FIELD_NAME, report ? reportFieldLabel(name) : prettyTitle(name));
+                field.put(FIELD_NAME, prettyTitle(name));
                 field.put("value", value.length() > 950 ? value.substring(0, 949) + "…" : value);
-                field.put(INLINE_FIELD, report ? reportCompact(name) : isCompact(name));
+                field.put(INLINE_FIELD, isCompact(name));
             }
             return body;
+        }
+
+        private static void buildReportEmbed(ObjectNode embed, String[] lines) {
+            String eventType = lines[0];
+            embed.put("title", reportTitle(eventType));
+            embed.put("color", reportColor(eventType));
+            var fields = embed.putArray("fields");
+            StringBuilder footer = new StringBuilder("Private staff report • Investigation lead, not proof");
+            for (int index = 1; index < lines.length; index++) {
+                int separator = lines[index].indexOf('=');
+                if (separator < 1 || separator == lines[index].length() - 1) {
+                    continue;
+                }
+                String name = lines[index].substring(0, separator);
+                String value = lines[index].substring(separator + 1);
+                if ("reportId".equals(name)) {
+                    footer.append(" • Report ").append(value);
+                } else if ("targetName".equals(name)) {
+                    embed.putObject("author").put(FIELD_NAME, value);
+                } else {
+                    addReportDetail(embed, fields, name, value, eventType);
+                }
+            }
+            embed.putObject("footer").put("text", footer.toString());
+        }
+
+        private static void addReportDetail(ObjectNode embed, ArrayNode fields, String name, String value,
+                String eventType) {
+            switch (name) {
+                case "reason" -> embed.put("description", value);
+                case "reporterName" -> addReportField(fields, "Reported by", value);
+                case "serverId" -> addReportField(fields, "Server", value);
+                case "actor" -> addReportField(fields, reportStaffLabel(eventType), value);
+                case "avatarId" -> addPlayerAvatar(embed, value);
+                case "when" -> addEventTimestamp(embed, value);
+                default -> { }
+            }
+        }
+
+        private static void addReportField(ArrayNode fields, String label, String value) {
+            fields.addObject().put("name", label).put("value", value).put("inline", true);
+        }
+
+        private static String reportStaffLabel(String eventType) {
+            return switch (eventType) {
+                case "REPORT_CLAIMED" -> "Claimed by";
+                case "REPORT_AWAITING_REVIEW" -> "Sent for review by";
+                case "REPORT_CLOSED", "REPORT_NO_VIOLATION" -> "Closed by";
+                default -> "Updated by";
+            };
         }
 
         private static void buildPunishmentEmbed(ObjectNode embed, String[] lines) {
@@ -261,6 +310,7 @@ interface DiscordWebhookTransport {
         private static String reportTitle(String eventType) {
             return switch (eventType) {
                 case "REPORT_CREATED" -> "New Player Report";
+                case "REPORT_OPEN" -> "Player Report Open";
                 case "REPORT_CLAIMED" -> "Player Report Claimed";
                 case "REPORT_AWAITING_REVIEW" -> "Player Report Awaiting Review";
                 case "REPORT_CLOSED" -> "Player Report Closed";
@@ -276,25 +326,6 @@ interface DiscordWebhookTransport {
                 case "REPORT_CLOSED" -> 0x3F9C75;
                 case "REPORT_NO_VIOLATION" -> 0x7B8796;
                 default -> 0xD69C42;
-            };
-        }
-
-        private static String reportFieldLabel(String name) {
-            return switch (name) {
-                case "targetName" -> "Reported Player";
-                case "reporterName" -> "Reported By";
-                case "reason" -> "Reason";
-                case "reportId" -> "Report ID";
-                case "serverId" -> "Server";
-                case "status", "state" -> "Status";
-                default -> prettyTitle(name);
-            };
-        }
-
-        private static boolean reportCompact(String name) {
-            return switch (name) {
-                case "targetName", "reporterName", "serverId", "status", "state" -> true;
-                default -> false;
             };
         }
 
@@ -334,7 +365,6 @@ interface DiscordWebhookTransport {
             return switch (destination) {
                 case "punishments" -> 0xCD4A4A;
                 case "logs-staffmode" -> 0x5382B4;
-                case "reports" -> 0xD69C42;
                 case ALERTS_DESTINATION -> 0xC87A39;
                 default -> 0x697586;
             };

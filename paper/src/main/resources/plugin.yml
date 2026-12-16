@@ -5,6 +5,9 @@ api-version: '1.21'
 author: P2wn
 description: Enthusia Network staff and moderation runtime for Paper
 load: POSTWORLD
+# Prefer Staff for the shared report roots without requiring the legacy plugin.
+loadbefore:
+  - TigerReports
 softdepend:
   - UnlimitedNameTags
   - voicechat
@@ -166,6 +169,9 @@ commands:
   unlink:
     description: Remove this Minecraft account's current Discord link after confirmation
     usage: /unlink CONFIRM
+  linkedaccounts:
+    description: Open your private Minecraft account list after Discord sign-in
+    usage: /linkedaccounts
 permissions:
   enthusiastaff.punish.offduty:
     description: Use /punish without an active Staff Mode session (grant deliberately, e.g. Mod and above)

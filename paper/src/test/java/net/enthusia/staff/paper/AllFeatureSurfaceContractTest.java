@@ -72,6 +72,7 @@ final class AllFeatureSurfaceContractTest {
             "inspect",
             "case",
             "link",
+            "linkedaccounts",
             "unlink"
     );
 
@@ -81,6 +82,7 @@ final class AllFeatureSurfaceContractTest {
             "report",
             "case",
             "link",
+            "linkedaccounts",
             "unlink",
             "staffchat",
             "staffapi",
@@ -253,6 +255,7 @@ final class AllFeatureSurfaceContractTest {
         markers.put("inspection/confiscation", List.of("inspect", "confiscation"));
         markers.put("case/recovery", List.of("case", "recovery"));
         markers.put("account linking", List.of("accountlink", "linking"));
+        markers.put("private linked account discovery", List.of("linkedaccountscommandtest"));
         markers.put("AI review", List.of("aireview"));
         markers.put("Discord moderation", List.of("discord"));
         markers.put("network identity/alts", List.of("alt", "identity"));

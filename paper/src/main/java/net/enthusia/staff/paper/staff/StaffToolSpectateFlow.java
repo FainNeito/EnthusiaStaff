@@ -4,6 +4,7 @@ import net.enthusia.staff.paper.presentation.StaffMessageStyle;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -191,6 +192,11 @@ final class StaffToolSpectateFlow {
         }
     }
 
+    boolean stopCamera(Player actor) {
+        FollowAttempt attempt = followAttempts.get(actor.getUniqueId());
+        return attempt != null && attempt.firstPerson && sameConnection(attempt.actor, actor) && stop(actor);
+    }
+
     boolean stop(Player actor) {
         UUID actorId = actor.getUniqueId();
         FollowAttempt attempt = followAttempts.remove(actorId);
@@ -343,9 +349,12 @@ final class StaffToolSpectateFlow {
             if (!monitorAttachment(actor, attempt, snapshot)) {
                 return;
             }
-            String hint = attempt.firstPerson ? ". Sneak to stop following." : ".";
+            if (attempt.firstPerson) {
+                updateCamera(actor, attempt, snapshot);
+                return;
+            }
             actor.sendMessage(StaffMessageStyle.style(Component.text(
-                    "Now spectating " + snapshot.name() + hint, NamedTextColor.GREEN)));
+                    "Now spectating " + snapshot.name() + ".", NamedTextColor.GREEN)));
         } catch (IllegalArgumentException | IllegalStateException exception) {
             stop(actor);
             actor.sendMessage(StaffMessageStyle.style(Component.text(
@@ -378,11 +387,81 @@ final class StaffToolSpectateFlow {
                 clearPersistedPreviousMode(actor);
                 throw new IllegalStateException("Spectator transition was denied");
             }
+            return;
         }
         actor.setSpectatorTarget(target);
-        if (attempt.firstPerson && !sameConnection(target, actor.getSpectatorTarget())) {
-            throw new IllegalStateException("Spectator camera attachment was denied");
+    }
+
+    private boolean targetStillAvailable(TargetSnapshot snapshot) {
+        Player target = plugin.getServer().getPlayer(snapshot.playerId());
+        return !connectionChanged(snapshot, target)
+                && !vanished.test(snapshot.playerId())
+                && (!plugin.getServer().isOwnedByCurrentRegion(target) || targetEligible(target));
+    }
+
+    private boolean updateCamera(Player actor, FollowAttempt camera, TargetSnapshot snapshot) {
+        if (!canUpdateCamera(actor, camera, snapshot)) {
+            return false;
         }
+        try {
+            if (!targetStillAvailable(snapshot)) {
+                return endWithMessage(actor, "Follow ended: the target left or became protected.");
+            }
+            return recoverCamera(actor, camera, snapshot);
+        } catch (RuntimeException failed) {
+            return endWithMessage(actor, "Follow ended: the camera could not reconnect safely.");
+        }
+    }
+
+    private boolean canUpdateCamera(Player actor, FollowAttempt camera, TargetSnapshot snapshot) {
+        if (!currentAttempt(actor.getUniqueId(), camera)) {
+            return false;
+        }
+        if (actor.isSneaking() || !canContinue(actor) || actor.getGameMode() != GameMode.SPECTATOR) {
+            stop(actor);
+            return false;
+        }
+        Entity current = actor.getSpectatorTarget();
+        if (current != null && !sameConnection(snapshot.connection(), current)) {
+            // Do not steal the camera back from a manually selected entity.
+            retireAttachment(actor.getUniqueId(), camera, snapshot.connection());
+            clearPersistedPreviousMode(actor);
+            return false;
+        }
+        return true;
+    }
+
+    private boolean recoverCamera(Player actor, FollowAttempt camera, TargetSnapshot snapshot) {
+        boolean owned = plugin.getServer().isOwnedByCurrentRegion(snapshot.connection());
+        var result = camera.recovery.tick(actor, snapshot.connection(), owned, () -> locateRemoteTarget(snapshot));
+        return switch (result) {
+            case FIRST_ATTACHMENT -> {
+                actor.sendMessage(StaffMessageStyle.style(Component.text(
+                        "Now spectating " + snapshot.name() + ". Sneak to stop following.", NamedTextColor.GREEN)));
+                yield true;
+            }
+            case ACTIVE -> true;
+            case TIMED_OUT -> endWithMessage(actor, "Follow ended: the camera could not reconnect in time.");
+            case UNAVAILABLE -> endWithMessage(actor, "Follow ended: the target or teleport is unavailable.");
+        };
+    }
+
+    private boolean endWithMessage(Player actor, String text) {
+        stop(actor);
+        actor.sendMessage(StaffMessageStyle.style(Component.text(text, StaffMessageStyle.THEME_GOLD)));
+        return false;
+    }
+
+    private CompletableFuture<Location> locateRemoteTarget(TargetSnapshot snapshot) {
+        CompletableFuture<Location> result = new CompletableFuture<>();
+        onEntity(snapshot.playerId(), live -> {
+            if (connectionChanged(snapshot, live) || !targetEligible(live)) {
+                result.complete(null);
+                return;
+            }
+            result.complete(live.getLocation().clone());
+        }, () -> result.complete(null));
+        return result;
     }
 
     private boolean monitorAttachment(Player actor, FollowAttempt attempt, TargetSnapshot snapshot) {
@@ -416,6 +495,12 @@ final class StaffToolSpectateFlow {
     private void monitorAttachmentTick(Player actor, FollowAttempt attempt, TargetSnapshot snapshot,
                                        Runnable cancelTask, AtomicInteger ticks,
                                        AtomicBoolean targetCheckInFlight) {
+        if (attempt.firstPerson) {
+            if (!updateCamera(actor, attempt, snapshot)) {
+                cancelTask.run();
+            }
+            return;
+        }
         if (cancelInactiveAttachment(actor, attempt, snapshot, cancelTask)) {
             return;
         }
@@ -562,6 +647,7 @@ final class StaffToolSpectateFlow {
     private static final class FollowAttempt {
         private final Player actor;
         private final boolean firstPerson;
+        private final StaffFollowCameraRecovery recovery = new StaffFollowCameraRecovery();
         private GameMode previousMode;
 
         private FollowAttempt(Player actor, boolean firstPerson) {

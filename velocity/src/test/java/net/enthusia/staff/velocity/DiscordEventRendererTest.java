@@ -13,6 +13,7 @@ import net.enthusia.staff.domain.player.PlayerPlatform;
 import org.junit.jupiter.api.Test;
 
 final class DiscordEventRendererTest {
+    private static final String TARGET_ID_JSON_PREFIX = "{\"targetId\":\"";
     private static final String JSON_STRING_OBJECT_END = "\"}";
     private static final String JAVA_PLAYER_ID = "8667ba71-b85a-4004-af54-457a9734eed7";
     private static final String REPORTS = "reports";
@@ -42,6 +43,42 @@ final class DiscordEventRendererTest {
         assertFalse(rendered.contains("private-reporter"));
         assertFalse(rendered.contains("secret evidence"));
         assertFalse(rendered.contains("sensitive"));
+    }
+
+    @Test
+    void reportCardsResolveLegacyNamesAndIncludeOnlyTheSupportedPlayerAvatar() {
+        UUID target = UUID.fromString("8667ba71-b85a-4004-af54-457a9734eed7");
+        UUID reporter = UUID.fromString("95f5036b-623a-4000-91bd-e4e134a330d1");
+        UUID actor = UUID.fromString("9e43008e-e8bd-4516-8400-91d7247abccd");
+        DiscordEventRenderer resolved = new DiscordEventRenderer(key -> {
+            if (key.equals(target.toString())) {
+                return Optional.of(identity(target, "CurrentTarget", PlayerPlatform.JAVA));
+            }
+            if (key.equals(reporter.toString())) {
+                return Optional.of(identity(reporter, "Reporter", PlayerPlatform.BEDROCK));
+            }
+            return key.equals(actor.toString())
+                    ? Optional.of(identity(actor, "Moderator", PlayerPlatform.JAVA)) : Optional.empty();
+        });
+        String payload = TARGET_ID_JSON_PREFIX + target + "\",\"targetName\":\"" + target
+                + "\",\"reporterId\":\"" + reporter + "\",\"reasonId\":\"reputation.false\"}";
+        String created = resolved.render(message(REPORTS, REPORT_CREATED, payload));
+        assertTrue(created.contains("targetName=CurrentTarget"));
+        assertTrue(created.contains("reporterName=Reporter"));
+        assertTrue(created.contains("reason=False or unjustified reputation"));
+        assertTrue(created.contains("avatarId=8667ba71b85a4004af54457a9734eed7"));
+        assertTrue(created.contains("when=2026-08-10T00:00:00Z"));
+        assertFalse(created.contains(target.toString()));
+        assertFalse(created.contains(reporter.toString()));
+
+        String updated = resolved.render(message(REPORTS, "REPORT_CLOSED",
+                TARGET_ID_JSON_PREFIX + reporter + "\",\"targetName\":\"RecordedTarget\",\"actorId\":\""
+                        + actor + "\",\"state\":\"CLOSED\",\"note\":\"private note\"}"));
+        assertTrue(updated.contains("targetName=RecordedTarget"));
+        assertTrue(updated.contains("actor=Moderator"));
+        assertFalse(updated.contains(actor.toString()));
+        assertFalse(updated.contains("avatarId="));
+        assertFalse(updated.contains("private note"));
     }
 
     @Test
@@ -130,7 +167,7 @@ final class DiscordEventRendererTest {
         DiscordEventRenderer resolved = new DiscordEventRenderer(key -> key.equals(id.toString())
                 ? Optional.of(identity(id, "Alex", PlayerPlatform.JAVA))
                 : Optional.empty());
-        String payload = "{\"targetId\":\"" + id + "\",\"reasonId\":\"identity.inappropriate-profile\","
+        String payload = TARGET_ID_JSON_PREFIX + id + "\",\"reasonId\":\"identity.inappropriate-profile\","
                 + "\"requestId\":\"private-request\",\"actorName\":\"Moderator\",\"actorRank\":\"ADMIN\"}";
 
         String rendered = resolved.render(message(PUNISHMENTS, "PUNISHMENT_REQUEST_EXPIRED", payload));
@@ -199,7 +236,7 @@ final class DiscordEventRendererTest {
         UUID id = UUID.fromString(JAVA_PLAYER_ID);
         DiscordEventRenderer resolved = new DiscordEventRenderer(key -> Optional.of(
                 identity(id, "Alex", PlayerPlatform.JAVA)));
-        String payload = "{\"targetId\":\"" + id + "\",\"staffId\":\"" + id + "\","
+        String payload = TARGET_ID_JSON_PREFIX + id + "\",\"staffId\":\"" + id + "\","
                 + "\"actorId\":\"" + id + JSON_STRING_OBJECT_END;
 
         for (String destination : new String[]{ALERTS, STAFF_LOGS}) {

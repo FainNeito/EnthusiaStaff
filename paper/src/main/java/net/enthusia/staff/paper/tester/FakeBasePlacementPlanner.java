@@ -3,6 +3,7 @@ package net.enthusia.staff.paper.tester;
 import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.Set;
+import net.enthusia.staff.paper.tester.FakeBaseSite.Status;
 import org.bukkit.Material;
 
 /** Finds a conflict-free placement without loading chunks or mutating real blocks. */
@@ -30,16 +31,38 @@ final class FakeBasePlacementPlanner {
     }
 
     boolean safe(Anchor anchor, BlockView blocks, FakeBaseTemplate template) {
-        if (!blocks.isChunkLoaded(anchor.chunkX(), anchor.chunkZ())
-                || !insideWorldHeight(anchor, blocks, template)) {
+        if (!blocks.isChunkLoaded(anchor.chunkX(), anchor.chunkZ())) {
             return false;
         }
         if (template.ore() != null) {
-            return oreCellsAreBuried(anchor, blocks, template);
+            return insideWorldHeight(anchor, blocks, template) && oreCellsAreBuried(anchor, blocks, template);
         }
-        return templateCellsAreClear(anchor, blocks, template)
-                && interiorIsClear(anchor, blocks)
-                && interiorFloorIsSafe(anchor, blocks);
+        return checkBase(anchor, blocks, template) == Status.READY;
+    }
+
+    /** The caller owns an already loaded anchor chunk. Check *all* bounds before reading blocks.
+     * A small or asymmetric schematic may have no visible cells along the interior perimeter. */
+    static Status checkBase(Anchor anchor, BlockView blocks, FakeBaseTemplate template) {
+        if (!insideWorldHeight(anchor, blocks, template)) {
+            return Status.WORLD_HEIGHT;
+        }
+        if (!insideSingleChunk(anchor, template)) {
+            return Status.CHUNK_EDGE;
+        }
+        if (!templateCellsAreClear(anchor, blocks, template)) {
+            return Status.BLOCK_CONFLICT;
+        }
+        if (!interiorIsClear(anchor, blocks)) {
+            return Status.INTERIOR_BLOCKED;
+        }
+        return interiorFloorIsSafe(anchor, blocks) ? Status.READY : Status.UNSAFE_FLOOR;
+    }
+
+    private static boolean insideSingleChunk(Anchor anchor, FakeBaseTemplate template) {
+        return inAnchorChunk(anchor, anchor.x() - INTERIOR_FLOOR_RADIUS, anchor.z() - INTERIOR_FLOOR_RADIUS)
+                && inAnchorChunk(anchor, anchor.x() + INTERIOR_FLOOR_RADIUS, anchor.z() + INTERIOR_FLOOR_RADIUS)
+                && template.cells().stream().allMatch(cell ->
+                        inAnchorChunk(anchor, anchor.x() + cell.x(), anchor.z() + cell.z()));
     }
 
     static boolean avoidsPlayer(Anchor anchor, FakeBaseTemplate template, int targetX, int targetY, int targetZ) {
@@ -87,7 +110,7 @@ final class FakeBasePlacementPlanner {
             int x = anchor.x() + cell.x();
             int y = anchor.y() + cell.y();
             int z = anchor.z() + cell.z();
-            if (!inAnchorChunk(anchor, x, z) || !blocks.isAir(x, y, z)) {
+            if (!blocks.isAir(x, y, z)) {
                 return false;
             }
         }
