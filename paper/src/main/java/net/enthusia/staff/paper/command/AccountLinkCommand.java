@@ -57,7 +57,8 @@ public final class AccountLinkCommand implements CommandExecutor {
                 player.sendMessage(StaffMessageStyle.style(Component.text(linkCodeFailureMessage(AccountLinkCodeException.Reason.INVALID))));
                 return true;
             }
-            submit(player, () -> complete(player, playerId, code), "Account-link completion");
+            String playerName = player.getName();
+            submit(player, () -> complete(player, playerId, playerName, code), "Account-link completion");
             return true;
         }
         player.sendMessage(StaffMessageStyle.style(Component.text("Usage: /link [code]")));
@@ -95,11 +96,11 @@ public final class AccountLinkCommand implements CommandExecutor {
                 .append(StaffMessageStyle.info("."));
     }
 
-    private void complete(Player player, UUID playerId, String code) {
+    private void complete(Player player, UUID playerId, String playerName, String code) {
         PaperAccountLinkRuntime current = requireRuntime();
         try {
             var result = current.completeFromMinecraft(code, playerId);
-            send(player, "Discord account linked." + mirrorSuffix(result.mirrorResult()));
+            sendComponent(player, linkSuccessMessage(playerName, result.mirrorResult()));
         } catch (AccountLinkCodeException exception) {
             send(player, linkCodeFailureMessage(exception.reason()));
         }
@@ -134,6 +135,22 @@ public final class AccountLinkCommand implements CommandExecutor {
         };
     }
 
+    static Component linkSuccessMessage(String playerName, MirrorResult mirrorResult) {
+        Component message = Component.empty()
+                .append(StaffMessageStyle.header("Enthusia Account"))
+                .append(Component.newline())
+                .append(StaffMessageStyle.success("Successfully linked "))
+                .append(StaffMessageStyle.player(playerName))
+                .append(StaffMessageStyle.success(" to Discord."))
+                .append(Component.newline())
+                .append(LinkedAccountsCommand.accountPage())
+                .append(StaffMessageStyle.info(" or use "))
+                .append(StaffMessageStyle.command("/linkedaccounts"));
+        String notice = mirrorSuffix(mirrorResult);
+        return notice.isEmpty() ? message : message.append(Component.newline())
+                .append(StaffMessageStyle.warning(notice.stripLeading()));
+    }
+
     private static String mirrorSuffix(MirrorResult result) {
         return switch (result) {
             case UPDATED, UNCHANGED -> "";
@@ -148,7 +165,8 @@ public final class AccountLinkCommand implements CommandExecutor {
                 try {
                     operation.run();
                 } catch (RuntimeException exception) {
-                    plugin.getLogger().log(Level.WARNING, name + " failed", exception);
+                    plugin.getLogger().log(Level.WARNING, "{0} failed ({1})",
+                            new Object[]{name, exception.getClass().getSimpleName()});
                     send(player, name + " failed; no unverified success is assumed.");
                 }
             });
@@ -158,9 +176,13 @@ public final class AccountLinkCommand implements CommandExecutor {
     }
 
     private void send(Player player, String message) {
+        sendComponent(player, StaffMessageStyle.style(Component.text(message)));
+    }
+
+    private void sendComponent(Player player, Component message) {
         player.getScheduler().execute(
                 plugin,
-                () -> player.sendMessage(StaffMessageStyle.style(Component.text(message))),
+                () -> player.sendMessage(message),
                 null,
                 1L
         );

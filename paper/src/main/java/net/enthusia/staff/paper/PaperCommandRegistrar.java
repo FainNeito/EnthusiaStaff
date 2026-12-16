@@ -26,6 +26,7 @@ import net.enthusia.staff.paper.account.PaperOnlinePlayerVerifier;
 import net.enthusia.staff.paper.auth.ActiveDutyAuthorizationPolicy;
 import net.enthusia.staff.paper.client.ClientEvidenceCollector;
 import net.enthusia.staff.paper.command.AccountLinkCommand;
+import net.enthusia.staff.paper.command.LinkedAccountsCommand;
 import net.enthusia.staff.paper.command.CaseCommand;
 import net.enthusia.staff.paper.command.CaseRecoveryCommand;
 import net.enthusia.staff.paper.command.ClientCommand;
@@ -180,6 +181,8 @@ final class PaperCommandRegistrar {
         );
         bind("link", command);
         bind("unlink", command);
+        LinkedAccountsCommand view = new LinkedAccountsCommand();
+        bindCompleting("linkedaccounts", view, view);
     }
 
     private void registerPunishmentCommands() {
