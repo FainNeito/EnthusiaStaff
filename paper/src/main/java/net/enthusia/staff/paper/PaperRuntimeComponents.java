@@ -40,6 +40,7 @@ import net.enthusia.staff.paper.staff.StaffModeDeathListener;
 import net.enthusia.staff.paper.staff.StaffCombatProtectionListener;
 import net.enthusia.staff.paper.staff.StaffDoubleCrouchListener;
 import net.enthusia.staff.paper.staff.StaffModeManager;
+import net.enthusia.staff.paper.staff.StaffModeHungerProtection;
 import net.enthusia.staff.paper.staff.StaffModeWorldInteractionListener;
 import net.enthusia.staff.paper.staff.StaffModeArmadilloProtection;
 import net.enthusia.staff.paper.staff.StaffStatePresentation;
@@ -249,6 +250,7 @@ record PaperRuntimeComponents(
         registerListener(plugin, new HelperObserverProtectionListener(staffMode));
         registerListener(plugin, new StaffModeDeathListener(staffMode));
         registerListener(plugin, new StaffModeWorldInteractionListener(staffMode));
+        registerListener(plugin, new StaffModeHungerProtection(staffMode));
         registerListener(plugin, staffMode);
         return staffMode;
     }
