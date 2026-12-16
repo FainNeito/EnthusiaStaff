@@ -96,6 +96,10 @@ interface DiscordWebhookTransport {
             this.alertRoleId = alertRoleId;
         }
 
+        private static final String FIELD_NAME = "name";
+
+        private static final String INLINE_FIELD = "inline";
+
         @Override
         public Delivery send(DiscordWebhookRoute route, String content) {
             return send(route, content, true);
@@ -157,9 +161,9 @@ interface DiscordWebhookTransport {
                     continue;
                 }
                 ObjectNode field = fields.addObject();
-                field.put("name", prettyTitle(name));
+                field.put(FIELD_NAME, prettyTitle(name));
                 field.put("value", value.length() > 950 ? value.substring(0, 949) + "…" : value);
-                field.put("inline", isCompact(name));
+                field.put(INLINE_FIELD, isCompact(name));
             }
             return body;
         }
@@ -207,7 +211,8 @@ interface DiscordWebhookTransport {
         private static void buildPunishmentEmbed(ObjectNode embed, String[] lines) {
             String eventType = lines[0];
             embed.put("title", punishmentTitle(eventType));
-            embed.put("color", color("punishments"));
+            embed.put("color", punishmentColor(eventType));
+            embed.putObject("footer").put("text", "Enthusia • In-game punishments");
             var fields = embed.putArray("fields");
             for (int index = 1; index < lines.length; index++) {
                 int separator = lines[index].indexOf('=');
@@ -215,18 +220,22 @@ interface DiscordWebhookTransport {
                     continue;
                 }
                 String value = lines[index].substring(separator + 1);
-                switch (lines[index].substring(0, separator)) {
-                    case "player" -> embed.putObject("author").put("name", value);
-                    case "reason" -> embed.put("description", value);
-                    case "outcome" -> fields.addObject()
-                            .put("name", "Outcome").put("value", value).put("inline", true);
-                    case "actor" -> fields.addObject()
-                            .put("name", punishmentStaffLabel(eventType)).put("value", value).put("inline", true);
-                    case "ends" -> addExpirationField(fields, value);
-                    case "avatarId" -> addPlayerAvatar(embed, value);
-                    case "when" -> addEventTimestamp(embed, value);
-                    default -> { }
-                }
+                addPunishmentValue(embed, fields, lines[index].substring(0, separator), value, eventType);
+            }
+        }
+
+        private static void addPunishmentValue(ObjectNode embed, ArrayNode fields, String name, String value, String eventType) {
+            switch (name) {
+                case "player" -> embed.putObject("author").put(FIELD_NAME, value);
+                case "reason" -> embed.put("description", value);
+                case "outcome" -> fields.addObject()
+                        .put(FIELD_NAME, "Outcome").put("value", value).put(INLINE_FIELD, true);
+                case "actor" -> fields.addObject()
+                        .put(FIELD_NAME, punishmentStaffLabel(eventType)).put("value", value).put(INLINE_FIELD, true);
+                case "ends" -> addExpirationField(fields, value);
+                case "avatarId" -> addPlayerAvatar(embed, value);
+                case "when" -> addEventTimestamp(embed, value);
+                default -> { }
             }
         }
 
@@ -265,9 +274,9 @@ interface DiscordWebhookTransport {
         private static void addExpirationField(ArrayNode fields, String raw) {
             try {
                 long epochSeconds = Instant.parse(raw).getEpochSecond();
-                fields.addObject().put("name", "Ends").put("value", "<t:" + epochSeconds + ":f>").put("inline", true);
+                fields.addObject().put(FIELD_NAME, "Ends").put("value", "<t:" + epochSeconds + ":f>").put(INLINE_FIELD, true);
             } catch (DateTimeParseException invalid) {
-                // A malformed legacy expiration does not belong in the card.
+                return; // A malformed legacy expiration does not belong in the card.
             }
         }
 
@@ -275,7 +284,7 @@ interface DiscordWebhookTransport {
             try {
                 embed.put("timestamp", Instant.parse(raw).toString());
             } catch (DateTimeParseException invalid) {
-                // A display timestamp is optional.
+                return; // A malformed display timestamp is optional.
             }
         }
 
@@ -307,6 +316,17 @@ interface DiscordWebhookTransport {
                 case "REPORT_CLOSED" -> 0x3F9C75;
                 case "REPORT_NO_VIOLATION" -> 0x7B8796;
                 default -> 0xD69C42;
+            };
+        }
+
+        private static int punishmentColor(String eventType) {
+            return switch (eventType) {
+                case "PUNISHMENT_CREATED" -> 0xD64545;
+                case "SANCTION_CHANGED" -> 0x27AE60;
+                case "PUNISHMENT_APPROVAL_REQUIRED" -> 0x8968C6;
+                case "PLAYER_FROZEN", "PLAYER_FREEZE_EXTENDED" -> 0x4688D5;
+                case "PLAYER_UNFROZEN" -> 0x3F9C75;
+                default -> 0x7B8796;
             };
         }
 

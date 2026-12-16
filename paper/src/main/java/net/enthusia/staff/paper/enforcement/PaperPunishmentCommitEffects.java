@@ -63,7 +63,16 @@ public final class PaperPunishmentCommitEffects implements AutoCloseable {
         if (effect == CommitEffect.NONE) {
             return;
         }
-        dispatchToPlayer(plan.targetId(), player -> applyOnlineEffect(player, plan.caseId(), plan.publicReason(), effect));
+        Optional<java.time.Instant> muteExpiresAt = plan.sanctions().stream()
+                .filter(spec -> spec.type() == SanctionType.MUTE || spec.type() == SanctionType.PUBLIC_MUTE)
+                .findFirst()
+                .flatMap(spec -> spec.length().expirationFrom(plan.issuedAt()));
+        boolean mutePermanent = plan.sanctions().stream()
+                .anyMatch(spec -> (spec.type() == SanctionType.MUTE || spec.type() == SanctionType.PUBLIC_MUTE)
+                        && spec.length().isPermanent());
+        dispatchToPlayer(plan.targetId(), player -> applyOnlineEffect(
+                player, plan.caseId(), plan.publicReason(), effect,
+                muteExpiresAt, mutePermanent, plan.issuedAt()));
     }
 
     public void onNetworkPunishmentCommitted(net.enthusia.staff.domain.network.PunishmentCommitNotification notification) {
@@ -80,7 +89,8 @@ public final class PaperPunishmentCommitEffects implements AutoCloseable {
                     .noneMatch(sanction -> sanction.caseId().equals(notification.caseId()))) return;
         }
         dispatchToPlayer(notification.targetId(), player -> applyOnlineEffect(player,
-                notification.caseId(), notification.publicReason(), effect));
+                notification.caseId(), notification.publicReason(), effect,
+                Optional.empty(), false, notification.issuedAt()));
     }
 
     static boolean recent(java.time.Instant issuedAt, java.time.Instant now) {
@@ -101,6 +111,9 @@ public final class PaperPunishmentCommitEffects implements AutoCloseable {
         if (types.contains(SanctionType.WARNING)) {
             return CommitEffect.WARNING;
         }
+        if (types.contains(SanctionType.MUTE) || types.contains(SanctionType.PUBLIC_MUTE)) {
+            return CommitEffect.MUTE;
+        }
         return CommitEffect.NONE;
     }
 
@@ -115,7 +128,15 @@ public final class PaperPunishmentCommitEffects implements AutoCloseable {
         }
     }
 
-    private void applyOnlineEffect(Player player, net.enthusia.staff.common.CaseId caseId, String reason, CommitEffect effect) {
+    private void applyOnlineEffect(
+            Player player,
+            net.enthusia.staff.common.CaseId caseId,
+            String reason,
+            CommitEffect effect,
+            Optional<java.time.Instant> muteExpiresAt,
+            boolean mutePermanent,
+            java.time.Instant issuedAt
+    ) {
         if (!delivered.claim(caseId, player.getUniqueId(), java.time.Instant.now())) return;
         switch (effect) {
             case BAN -> player.kick(Component.text(
@@ -125,6 +146,7 @@ public final class PaperPunishmentCommitEffects implements AutoCloseable {
                     "You were kicked. " + reason + " (case " + caseId + ')'
             ));
             case WARNING -> StaffWarningPresentation.show(player, reason, caseId);
+            case MUTE -> StaffMutePresentation.show(player, reason, caseId, muteExpiresAt, mutePermanent, issuedAt);
             case NONE -> {
             }
             default -> throw new IllegalStateException("Unhandled punishment commit effect");
@@ -168,13 +190,40 @@ public final class PaperPunishmentCommitEffects implements AutoCloseable {
     }
 
     private void dispatchToPlayer(UUID playerId, java.util.function.Consumer<Player> action) {
-        plugin.getServer().getGlobalRegionScheduler().execute(plugin, () -> {
-            Player player = plugin.getServer().getPlayer(playerId);
-            if (player == null || !player.isOnline()) {
-                return;
-            }
-            player.getScheduler().execute(plugin, () -> action.accept(player), null, 1L);
-        });
+        try {
+            routeToPlayer(
+                    playerId,
+                    callback -> plugin.getServer().getGlobalRegionScheduler().execute(plugin, callback),
+                    plugin.getServer()::getPlayer,
+                    (player, callback) -> player.getScheduler().execute(plugin, callback, null, 1L),
+                    player -> !closed && player.isOnline(),
+                    action,
+                    failure -> plugin.getLogger().log(Level.WARNING,
+                            "Online punishment effect could not be delivered safely to " + playerId,
+                            failure)
+            );
+        } catch (RuntimeException failure) {
+            plugin.getLogger().log(Level.WARNING,
+                    "Online punishment effect could not be queued for " + playerId, failure);
+        }
+    }
+
+    /**
+     * Testable production routing boundary: lookup runs after global dispatch,
+     * while player identity, eligibility and effects run on the entity owner.
+     */
+    static void routeToPlayer(
+            UUID playerId,
+            java.util.function.Consumer<Runnable> globalDispatcher,
+            java.util.function.Function<UUID, Player> lookup,
+            PunishmentCommitOwnerDispatch.OwnerScheduler ownerScheduler,
+            java.util.function.Predicate<Player> eligible,
+            java.util.function.Consumer<Player> action,
+            java.util.function.Consumer<RuntimeException> onFailure
+    ) {
+        globalDispatcher.accept(() ->
+                PunishmentCommitOwnerDispatch.forward(
+                        playerId, lookup, ownerScheduler, eligible, action, onFailure));
     }
 
     @Override
@@ -194,6 +243,7 @@ public final class PaperPunishmentCommitEffects implements AutoCloseable {
     enum CommitEffect {
         NONE,
         WARNING,
+        MUTE,
         KICK,
         BAN
     }

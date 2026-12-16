@@ -13,6 +13,8 @@ import net.enthusia.staff.domain.player.PlayerPlatform;
 import org.junit.jupiter.api.Test;
 
 final class DiscordEventRendererTest {
+    private static final String JSON_STRING_OBJECT_END = "\"}";
+    private static final String JAVA_PLAYER_ID = "8667ba71-b85a-4004-af54-457a9734eed7";
     private static final String REPORTS = "reports";
     private static final String PUNISHMENTS = "punishments";
     private static final String ALERTS = "alerts";
@@ -120,7 +122,7 @@ final class DiscordEventRendererTest {
 
     @Test
     void punishmentIdentifiesAnUnresolvedStaffActorWhenRankIsPresent() {
-        String actorId = "8667ba71-b85a-4004-af54-457a9734eed7";
+        String actorId = JAVA_PLAYER_ID;
         String rendered = renderer.render(message(PUNISHMENTS, "PUNISHMENT_CREATED",
                 "{\"actorName\":\"" + actorId + "\",\"actorRank\":\"ADMIN\"}"));
         assertTrue(rendered.contains("actor=Unknown player (Admin)"));
@@ -160,7 +162,7 @@ final class DiscordEventRendererTest {
 
     @Test
     void requestRendersDirectoryNameAndReadableReasonFromLegacyPayload() {
-        UUID id = UUID.fromString("8667ba71-b85a-4004-af54-457a9734eed7");
+        UUID id = UUID.fromString(JAVA_PLAYER_ID);
         DiscordEventRenderer resolved = new DiscordEventRenderer(key -> key.equals(id.toString())
                 ? Optional.of(identity(id, "Alex", PlayerPlatform.JAVA))
                 : Optional.empty());
@@ -179,7 +181,7 @@ final class DiscordEventRendererTest {
 
     @Test
     void unavailableOrNonJavaProfilesStillRenderWithoutGuessedAvatars() {
-        UUID id = UUID.fromString("8667ba71-b85a-4004-af54-457a9734eed7");
+        UUID id = UUID.fromString(JAVA_PLAYER_ID);
         String payload = "{\"subjectId\":\"" + id + "\",\"publicReason\":\"Readable policy label\"}";
         DiscordOutboxMessage event = message(PUNISHMENTS, "SANCTION_CHANGED", payload);
         DiscordEventRenderer bedrock = new DiscordEventRenderer(
@@ -230,11 +232,11 @@ final class DiscordEventRendererTest {
 
     @Test
     void alertAndStaffLogShowNamesWithoutPlayerIdentifiers() {
-        UUID id = UUID.fromString("8667ba71-b85a-4004-af54-457a9734eed7");
+        UUID id = UUID.fromString(JAVA_PLAYER_ID);
         DiscordEventRenderer resolved = new DiscordEventRenderer(key -> Optional.of(
                 identity(id, "Alex", PlayerPlatform.JAVA)));
         String payload = "{\"targetId\":\"" + id + "\",\"staffId\":\"" + id + "\","
-                + "\"actorId\":\"" + id + "\"}";
+                + "\"actorId\":\"" + id + JSON_STRING_OBJECT_END;
 
         for (String destination : new String[]{ALERTS, STAFF_LOGS}) {
             String rendered = resolved.render(message(destination, "ALT_EVASION_REVIEW", payload));
@@ -282,7 +284,7 @@ final class DiscordEventRendererTest {
         String rendered = renderer.render(message(
                 PUNISHMENTS,
                 "PLAYER_FROZEN",
-                "{\"reason\":\"" + reason + "\"}"
+                "{\"reason\":\"" + reason + JSON_STRING_OBJECT_END
         ));
 
         String reasonField = rendered.lines().filter(line -> line.startsWith("reason=")).findFirst().orElseThrow();
@@ -297,7 +299,7 @@ final class DiscordEventRendererTest {
         String rendered = renderer.render(message(
                 STAFF_LOGS,
                 "PLAYER_FROZEN",
-                "{\"reason\":\"" + reason + "\"}"
+                "{\"reason\":\"" + reason + JSON_STRING_OBJECT_END
         ));
 
         assertTrue(rendered.endsWith("reason=" + normalizedTail));
@@ -335,7 +337,7 @@ final class DiscordEventRendererTest {
                 IllegalArgumentException.class,
                 () -> renderer.render(message(REPORTS, REPORT_CREATED, "[1,2,3]"))
         );
-        String oversized = "{\"reportId\":\"" + "x".repeat(16_500) + "\"}";
+        String oversized = "{\"reportId\":\"" + "x".repeat(16_500) + JSON_STRING_OBJECT_END;
         assertThrows(
                 IllegalArgumentException.class,
                 () -> renderer.render(message(REPORTS, REPORT_CREATED, oversized))

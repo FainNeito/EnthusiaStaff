@@ -1,0 +1,5 @@
+# Early upgrade manifest (recovery / pre-release era)
+
+The [original manifest](ORIGINAL-MANIFEST.md) is preserved byte-for-byte from the former root path at [source snapshot d3ec39f8](https://github.com/wsg138/EnthusiaStaff/blob/d3ec39f86d00eb03ae99df1be420f7b6a655d23e/UPGRADE-MANIFEST.md). It describes PRs #1/#2, earlier provider availability, and a proposed migration from LiteBans. Its statements and installation/removal steps are not current deployment instructions. The historical original's relative rollback link was written for the repository root.
+
+For current navigation use the [documentation guide](../../../README.md), [feature roadmap](../../../current-roadmap.md), [cleanup status](../../../repository-cleanup/STATUS.md), [external component catalog](../../../repository-cleanup/EXTERNAL-COMPONENT-CATALOG.md) and [rollback document](../../../rollback.md). Confirm exact deployed artifacts and relevant current acceptance gates before any separately authorized operational work. This archive does not assert current installed hashes or a new release.

@@ -2,7 +2,7 @@
 
 This hub covers the foundation every other EnthusiaStaff feature depends on: runtime artifacts, module boundaries, lifecycle, MariaDB/Flyway, authenticated Paper–Velocity communication, authority bridges, configuration, identity, health and validation.
 
-For Discord runtime/product behavior use [[Discord Moderation Platform]] and [[Staff Bot Runtime and Operations]]. For the public site and web APIs use [[Website and Web API]].
+For Discord runtime/product behavior use [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform) and [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations). For the public site and web APIs use [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API).
 
 ## Quick status
 
@@ -14,7 +14,7 @@ For Discord runtime/product behavior use [[Discord Moderation Platform]] and [[S
 | Authority bridge runtime | **Implemented transition runtime** | Narrow migration/authority role; must not become a second full moderation implementation. |
 | Velocity lifecycle | **Implemented foundations with remaining acceptance** | Distributed reload/outage/provider acceptance remains. |
 | StaffBot lifecycle | **Implemented** | Production destructive authority remains separately gated/default-off. |
-| MariaDB/Flyway | **Implemented through V20** | Production-like load/process-kill/multi-runtime acceptance remains. |
+| MariaDB/Flyway | **Implemented through V31** | Production-like load/process-kill/multi-runtime acceptance remains. |
 | Safe-write/recovery controls | **Partial by workflow** | High-risk external/player-state workflows still need complete interruption/recovery evidence. |
 | Paper–Velocity protocol | **Implemented, not fully staging-verified** | Multi-backend reconnect/backpressure/certificate/outage acceptance remains. |
 | Configuration/reload | **Partial platform-wide** | Paper, Velocity, StaffBot and web components have separate lifecycle/config boundaries. |
@@ -37,7 +37,7 @@ Paper and Velocity are Minecraft runtimes. StaffBot is a standalone Java/JDA app
 Web components are deployed separately:
 
 - `components/enthusia-site/` — public site + Cloudflare Pages Functions;
-- `moderation-web/` — staging-only Cloudflare moderation workspace.
+- `moderation-web/` — private production Cloudflare moderation workspace and staging preview.
 
 Primary paths:
 
@@ -64,7 +64,7 @@ integration-tests      validation only; never deployed
 
 `integration-contracts` and `discord-platform-api` are contract boundaries, not second homes for moderation policy. The owning domain/application service remains authoritative.
 
-See [[Architecture]] for the full dependency model.
+See [Architecture](https://github.com/wsg138/EnthusiaStaff/wiki/Architecture) for the full dependency model.
 
 ## Paper lifecycle
 
@@ -110,14 +110,14 @@ Important paths:
 
 The runtime uses bounded workers, explicit environment/application/guild fences and safe shutdown/reconnect behavior. Destructive Discord enforcement is explicitly gated and defaults off.
 
-See [[Staff Bot Runtime and Operations]].
+See [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations).
 
 ## MariaDB and Flyway
 
 MariaDB is durable authority for moderation/recovery state. Current merged Flyway history reaches:
 
 ```text
-V20__discord_account_linking.sql
+V31__discord_investigation_state.sql
 ```
 
 Recent schema milestones:
@@ -125,7 +125,10 @@ Recent schema milestones:
 - V17 — website appeal workflow;
 - V18 — Cheat Tester session journal;
 - V19 — Discord moderation persistence/reconciliation foundations;
-- V20 — Discord/Minecraft account linking.
+- V20 — Discord/Minecraft account linking;
+- V21, V24–V27 — vanish game mode, investigation flags, custom-duration drafts, vanish preference and Staff preferences;
+- V28–V30 — Policy v2 persistence, remedy and full-overturn foundations;
+- V31 — Discord investigation state.
 
 Applied migration history is forward-only/immutable. Later versions visible on open branches are not current `main`.
 
@@ -146,7 +149,7 @@ Discord native effects need special care: an ambiguous remote result may not be 
 
 The protocol provides persistent authenticated communication without requiring an online player. It is at-least-once; effect-level safety comes from replay protection, durable inbox/outbox, idempotent handlers, ACK semantics and bounded reconnect/retry.
 
-See [[Protocol and Network Traffic]].
+See [Protocol and Network Traffic](https://github.com/wsg138/EnthusiaStaff/wiki/Protocol-and-Network-Traffic).
 
 ## Configuration and authority modes
 
@@ -154,13 +157,13 @@ Paper, Velocity, StaffBot and web components have different configuration/lifecy
 
 Authority/enforcement modes are safety boundaries, not convenience toggles. A broken dependency must not be bypassed by enabling a destructive mode simply to make a feature respond.
 
-See [[Configuration]].
+See [Configuration](https://github.com/wsg138/EnthusiaStaff/wiki/Configuration).
 
 ## Identity and player directory
 
 UUID remains authoritative. Verified Floodgate evidence may establish Java/Bedrock platform; unavailable/incompatible evidence remains `UNKNOWN`; unverified proxy observations cannot downgrade verified platform identity. `*` aliases remain lookup compatibility, not platform proof.
 
-Discord/Minecraft ownership/link history is now separately persisted under V20. Public projections must not leak private link/alt history.
+Discord/Minecraft ownership/link history is now separately persisted under V20. Public projections must not leak private link/alt history. Current identity enforcement also contains verified-account inherited-sanction safeguards; do not interpret an unverified network association as the same authority.
 
 ## Runtime health
 
@@ -172,17 +175,17 @@ Relevant surfaces include Paper/Velocity runtime health, `/estaff status`/verifi
 
 The repository combines Java tests, MariaDB Testcontainers, runtime-JAR verification, coverage/static analysis, StaffBot smoke/runtime checks, Wiki validation, protected staging, and web/component validation. These are different evidence classes.
 
-Use [[Build and Testing]] for exact commands and interpretation.
+Use [Build and Testing](https://github.com/wsg138/EnthusiaStaff/wiki/Build-and-Testing) for exact commands and interpretation.
 
 ## Go deeper
 
-- [[Architecture]]
-- [[Developer Code Guide]]
-- [[Code Review Guide]]
-- [[Discord Moderation Platform]]
-- [[Staff Bot Runtime and Operations]]
-- [[Website and Web API]]
-- [[Protocol and Network Traffic]]
-- [[Configuration]]
-- [[Recovery and Troubleshooting]]
-- [[Implementation Status]]
+- [Architecture](https://github.com/wsg138/EnthusiaStaff/wiki/Architecture)
+- [Developer Code Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Code-Guide)
+- [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide)
+- [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform)
+- [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations)
+- [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API)
+- [Protocol and Network Traffic](https://github.com/wsg138/EnthusiaStaff/wiki/Protocol-and-Network-Traffic)
+- [Configuration](https://github.com/wsg138/EnthusiaStaff/wiki/Configuration)
+- [Recovery and Troubleshooting](https://github.com/wsg138/EnthusiaStaff/wiki/Recovery-and-Troubleshooting)
+- [Implementation Status](https://github.com/wsg138/EnthusiaStaff/wiki/Implementation-Status)

@@ -28,8 +28,8 @@ import net.enthusia.staff.domain.ports.StaffSessionStore;
 import net.enthusia.staff.domain.staff.StaffSessionSnapshot;
 import net.enthusia.staff.domain.staff.StaffSessionState;
 import net.enthusia.staff.domain.staff.StaffSessionOwnership;
-import org.bukkit.NamespacedKey;
 import org.bukkit.GameMode;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Material;
 import org.bukkit.Server;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -94,7 +94,7 @@ final class StaffModeRecoveryFixture {
             rankTick = () -> ((Consumer<?>) args[1]).accept(null);
             return null;
         }
-        globalTasks.addLast((Runnable) args[1]);
+        globalTasks.addLast(asRunnable(args[1]));
         return null;
     });
     final PluginManager plugins = proxy(PluginManager.class, (method, args) -> null);
@@ -160,6 +160,12 @@ final class StaffModeRecoveryFixture {
         };
     }
 
+    void clearInventory() {
+        java.util.Arrays.fill(contents, null);
+        entityTasks.addLast(() -> player.setItemOnCursor(null));
+        runEntityTasks();
+    }
+
     Object playerCall(Method method, Object[] args) {
         return switch (method.getName()) {
             case "getUniqueId" -> PLAYER_ID;
@@ -185,6 +191,7 @@ final class StaffModeRecoveryFixture {
                 yield null;
             }
             case "getHandle" -> new StoredPlayerFlag(invulnerable);
+            case "isInvulnerable" -> invulnerable;
             case "isCollidable" -> collidable;
             case "getCanPickupItems" -> canPickupItems;
             case "setInvulnerable" -> {
@@ -318,6 +325,24 @@ static final class QueuedWorkers extends AbstractExecutorService {
 
 // Paper/JUnit is not J2EE; the interface's defining loader guarantees proxy visibility.
 @SuppressWarnings("PMD.UseProperClassLoader")
+// Paper's GlobalRegionScheduler takes a Runnable for execute() but a
+// Consumer<ScheduledTask> for runDelayed()/runAtFixedRate(); the production
+// lambdas ignore the ScheduledTask, so adapt consumers to queue as Runnables.
+private static Runnable asRunnable(Object task) {
+    if (task instanceof Runnable runnable) {
+        return runnable;
+    }
+    if (task instanceof Consumer<?> consumer) {
+        return () -> acceptUnchecked(consumer);
+    }
+    throw new AssertionError("unexpected scheduler task: " + task);
+}
+
+@SuppressWarnings("unchecked")
+private static <T> void acceptUnchecked(Consumer<T> consumer) {
+    consumer.accept(null);
+}
+
 private static <T> T proxy(Class<T> type, BiFunction<Method, Object[], Object> call) {
     return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type},
             (instance, method, args) -> call.apply(method, args)));

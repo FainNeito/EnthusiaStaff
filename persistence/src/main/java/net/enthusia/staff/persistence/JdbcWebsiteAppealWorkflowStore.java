@@ -17,11 +17,14 @@ import java.util.UUID;
 import javax.sql.DataSource;
 import net.enthusia.staff.common.CaseId;
 import net.enthusia.staff.common.security.PunishmentCodeProtector;
+import net.enthusia.staff.domain.moderation.DiscordUserId;
+import net.enthusia.staff.domain.website.LinkedAppealScope;
 import net.enthusia.staff.domain.website.WebsiteAppealCandidate;
 import net.enthusia.staff.domain.website.WebsiteAppealDecisionPreparation;
 import net.enthusia.staff.domain.website.WebsiteAppealPage;
 import net.enthusia.staff.domain.website.WebsiteAppealSubmission;
 import net.enthusia.staff.domain.website.WebsiteAppealView;
+import net.enthusia.staff.domain.website.WebsiteLinkedPunishmentPage;
 import net.enthusia.staff.domain.website.WebsiteModerationException;
 
 // SQL binding and transaction steps intentionally remain together so row locks, replay checks,
@@ -103,7 +106,14 @@ final class JdbcWebsiteAppealWorkflowStore {
                            'BAN', 'NETWORK_BAN', 'NETWORK_IDENTITY_BAN', 'MUTE', 'PUBLIC_MUTE'
                        )
                        AND c.state <> 'FULLY_OVERTURNED'
-                       AND (a.appeal_id IS NULL OR a.state = 'INFORMATION_REQUESTED')
+                       AND (a.appeal_id IS NULL OR (
+                           a.state = 'INFORMATION_REQUESTED'
+                           AND a.player_account_token = pc.claimed_account_token
+                           AND NOT EXISTS (
+                               SELECT 1 FROM website_appeal_requests other
+                               WHERE other.punishment_id = pc.sanction_id AND other.appeal_id <> a.appeal_id
+                           )
+                       ))
                      ORDER BY s.issued_at DESC, pc.sanction_id DESC
                      LIMIT ?
                      """)) {
@@ -177,7 +187,7 @@ final class JdbcWebsiteAppealWorkflowStore {
                 );
                 requireEligibleBinding(code, accountToken, now);
                 rateLimiter.enforce(connection, accountId, punishmentId, idempotencyKey, now);
-                AppealRow existing = selectByPunishment(connection, punishmentId, true);
+                AppealRow existing = selectLegacySubmission(connection, accountToken, request);
                 WebsiteAppealSubmission result = writeSubmission(
                         connection, code, existing, accountToken, request
                 );
@@ -205,8 +215,46 @@ final class JdbcWebsiteAppealWorkflowStore {
             SubmissionRequest request
     ) throws SQLException {
         return existing == null
-                ? insertSubmission(connection, code, accountToken, request)
+                ? insertSubmission(connection, code.caseId(), accountToken, request)
                 : resubmit(connection, existing, accountToken, request);
+    }
+
+    WebsiteLinkedPunishmentPage linked(
+            DiscordUserId discordUserId, LinkedAppealScope scope, Optional<UUID> minecraftUuid,
+            Optional<String> cursor, int limit, Instant now
+    ) {
+        return JdbcLinkedAppealQueries.list(dataSource, discordUserId, scope, minecraftUuid, cursor, limit, now);
+    }
+
+    WebsiteAppealSubmission submitLinked(
+            UUID punishmentId, String accountId, DiscordUserId discordUserId, UUID minecraftUuid,
+            String reason, String idempotencyKey, Instant now
+    ) {
+        JdbcLinkedAppealQueries.requireAccount(discordUserId, accountId);
+        requireValidSubmission(punishmentId != null && minecraftUuid != null && now != null);
+        requireValidSubmission(validLength(reason, 10, 1_000) && !reason.isBlank());
+        requireValidSubmission(validIdempotencyKey(idempotencyKey));
+        byte[] accountToken = accountToken(accountId);
+        return JdbcTransactionSupport.execute(dataSource, "Unable to submit the linked website appeal", connection -> {
+            // Lock the same authoritative sanction row used by the code-based path before any history lookup.
+            JdbcLinkedAppealQueries.OwnedSanction sanction = JdbcLinkedAppealQueries.lockSanction(
+                    connection, punishmentId, discordUserId, minecraftUuid);
+            Optional<UUID> replay = JdbcLinkedAppealQueries.replay(
+                    connection, punishmentId, accountId, accountToken, idempotencyKey, reason);
+            if (replay.isPresent()) {
+                return new WebsiteAppealSubmission(view(selectById(connection, replay.orElseThrow(), true)), true);
+            }
+            JdbcLinkedAppealQueries.requireAppealable(sanction);
+            JdbcLinkedAppealQueries.requireCooldown(connection, punishmentId, now);
+            String username = sanction.username();
+            if (!WebsiteAppealView.validPlayerUsername(username)) {
+                throw conflict("INVALID_LINKED_PLAYER_NAME", "The linked player name is unavailable");
+            }
+            rateLimiter.enforce(connection, accountId, punishmentId, idempotencyKey, now);
+            SubmissionRequest request = new SubmissionRequest(punishmentId, accountId, username,
+                    reason, idempotencyKey, now);
+            return insertSubmission(connection, sanction.caseId(), accountToken, request);
+        });
     }
 
     WebsiteAppealPage list(
@@ -411,7 +459,7 @@ final class JdbcWebsiteAppealWorkflowStore {
 
     private WebsiteAppealSubmission insertSubmission(
             Connection connection,
-            JdbcPunishmentCodeRepository.CodeRow code,
+            CaseId caseId,
             byte[] accountToken,
             SubmissionRequest request
     ) throws SQLException {
@@ -424,8 +472,8 @@ final class JdbcWebsiteAppealWorkflowStore {
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', 1, ?, ?)
                 """)) {
             statement.setBytes(1, UuidBytes.toBytes(appealId));
-            statement.setBytes(2, UuidBytes.toBytes(code.sanctionId()));
-            statement.setString(3, code.caseId().value());
+            statement.setBytes(2, UuidBytes.toBytes(request.punishmentId()));
+            statement.setString(3, caseId.value());
             statement.setBytes(4, accountToken);
             statement.setString(5, request.accountId());
             statement.setString(6, request.username());
@@ -540,13 +588,42 @@ final class JdbcWebsiteAppealWorkflowStore {
         return Optional.of(preparation(existing, true, requiresAcceptance));
     }
 
-    private AppealRow selectByPunishment(Connection connection, UUID punishmentId, boolean lock)
-            throws SQLException {
-        String sql = APPEAL_SELECT + " WHERE a.punishment_id = ?" + lockClause(lock);
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setBytes(1, UuidBytes.toBytes(punishmentId));
+    private AppealRow selectLegacySubmission(
+            Connection connection, byte[] accountToken, SubmissionRequest request
+    ) throws SQLException {
+        String exactSql = APPEAL_SELECT + """
+                 WHERE a.punishment_id = ? AND a.player_account_token = ?
+                   AND a.submission_idempotency_key = ? FOR UPDATE
+                """;
+        try (PreparedStatement statement = connection.prepareStatement(exactSql)) {
+            statement.setBytes(1, UuidBytes.toBytes(request.punishmentId()));
+            statement.setBytes(2, accountToken);
+            statement.setString(3, request.idempotencyKey());
             try (ResultSet result = statement.executeQuery()) {
-                return result.next() ? readAppeal(result) : null;
+                if (result.next()) {
+                    AppealRow exact = readAppeal(result);
+                    if (!request.idempotencyKey().equals(exact.submissionIdempotencyKey())) {
+                        throw conflict("APPEAL_IDEMPOTENCY_CONFLICT", "The appeal key conflicts with prior state");
+                    }
+                    return exact;
+                }
+            }
+        }
+        // The old route can resubmit an information request only when there is one unambiguous appeal.
+        String sql = APPEAL_SELECT + """
+                 WHERE a.punishment_id = ? ORDER BY a.created_at DESC, a.appeal_id DESC LIMIT 2 FOR UPDATE
+                """;
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setBytes(1, UuidBytes.toBytes(request.punishmentId()));
+            try (ResultSet result = statement.executeQuery()) {
+                if (!result.next()) {
+                    return null;
+                }
+                AppealRow existing = readAppeal(result);
+                if (result.next()) {
+                    throw conflict("APPEAL_ALREADY_EXISTS", "That punishment already has an appeal");
+                }
+                return existing;
             }
         }
     }

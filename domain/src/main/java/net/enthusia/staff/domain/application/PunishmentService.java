@@ -120,27 +120,6 @@ public final class PunishmentService {
         return createEvaluated(request, assessment);
     }
 
-    /**
-     * Compatibility overload for callers that have not yet adopted complete recommendation snapshots.
-     */
-    @Deprecated(forRemoval = false)
-    public PunishmentResult createConfirmed(
-            CreatePunishmentRequest request,
-            OperationalMode mode,
-            String expectedStepLabel
-    ) {
-        PunishmentEvaluation evaluation = evaluate(request, mode);
-        if (evaluation instanceof PunishmentEvaluation.Rejected rejected) {
-            return new PunishmentResult.Rejected(rejected.code(), rejected.message());
-        }
-        PunishmentAssessment assessment = ((PunishmentEvaluation.Allowed) evaluation).assessment();
-        if (expectedStepLabel != null
-                && !assessment.escalation().selectedStep().label().equals(expectedStepLabel)) {
-            return recommendationChanged();
-        }
-        return createEvaluated(request, assessment);
-    }
-
     private static PunishmentResult.Rejected recommendationChanged() {
         return new PunishmentResult.Rejected(
                 "RECOMMENDATION_CHANGED",

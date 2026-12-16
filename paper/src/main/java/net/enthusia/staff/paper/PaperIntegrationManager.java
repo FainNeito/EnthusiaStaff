@@ -90,7 +90,8 @@ final class PaperIntegrationManager implements Listener {
     private EconomyCoordinator economy;
     private ConfiscationCoordinator confiscation;
     private RoseChatIntegration roseChat;
-    private DiscordSrvPresenceIntegration discordSrvPresence;
+    private final java.util.concurrent.atomic.AtomicReference<DiscordSrvPresenceIntegration> discordSrvPresence =
+            new java.util.concurrent.atomic.AtomicReference<>();
     private RoseChatOutboundBridgeIntegration roseChatOutbound;
     private RoseChatOutboundRenderBridgeIntegration roseChatOutboundRender;
     private RoseChatInboundBridgeIntegration roseChatInbound;
@@ -375,17 +376,17 @@ final class PaperIntegrationManager implements Listener {
         } catch (com.fasterxml.jackson.core.JsonProcessingException failure) {
             return false;
         }
-        if (notice == null) {
-            return false;
-        }
-        String backend = dependencies.environment().serverId();
-        if ((notice.inGame() && !notice.concernsBackend(backend))
-                || (notice.discord() && !StaffPresenceNotice.DISCORD_BACKEND.equalsIgnoreCase(backend))) {
+        if (notice == null || !noticeAppliesToBackend(notice, dependencies.environment().serverId())) {
             return false;
         }
         JavaPlugin owner = plugin();
         owner.getServer().getGlobalRegionScheduler().execute(owner, () -> deliverStaffPresence(notice));
         return true;
+    }
+
+    private static boolean noticeAppliesToBackend(StaffPresenceNotice notice, String backend) {
+        return (!notice.inGame() || notice.concernsBackend(backend))
+                && (!notice.discord() || StaffPresenceNotice.DISCORD_BACKEND.equalsIgnoreCase(backend));
     }
 
     private void deliverStaffPresence(StaffPresenceNotice notice) {
@@ -399,7 +400,7 @@ final class PaperIntegrationManager implements Listener {
                 }
             }, null));
         }
-        DiscordSrvPresenceIntegration discord = discordSrvPresence;
+        DiscordSrvPresenceIntegration discord = discordSrvPresence.get();
         if (notice.discord() && discord != null) {
             discord.announceStaffPresence(notice.message());
         }
@@ -449,17 +450,16 @@ final class PaperIntegrationManager implements Listener {
     private void initializeDiscordSrvPresence() {
         closeDiscordSrvPresence();
         VanishManager vanish = dependencies.players().vanish();
-        discordSrvPresence = DiscordSrvPresenceIntegration.discover(plugin(),
-                vanish::hiddenFromPublic).orElse(null);
-        if (discordSrvPresence != null) {
-            vanish.setPublicDepartureSink(discordSrvPresence::announceDeparture);
-        }
+        DiscordSrvPresenceIntegration.discover(plugin(), vanish::hiddenFromPublic)
+                .ifPresent(integration -> {
+                    discordSrvPresence.set(integration);
+                    vanish.setPublicDepartureSink(integration::announceDeparture);
+                });
     }
 
     private void closeDiscordSrvPresence() {
         dependencies.players().vanish().setPublicDepartureSink(ignored -> { });
-        resources.close("DiscordSRV vanish presence hook", discordSrvPresence);
-        discordSrvPresence = null;
+        resources.close("DiscordSRV vanish presence hook", discordSrvPresence.getAndSet(null));
     }
 
     void closeModerationProviders() {

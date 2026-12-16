@@ -375,8 +375,14 @@ public final class JdbcFreezeStore implements FreezeStore {
             statement.setBytes(1, UuidBytes.toBytes(messageId));
             statement.setString(2, "freeze:" + messageId);
             statement.setString(3, eventType);
-            statement.setString(4, "{\"targetId\":\"" + playerId + "\",\"actorId\":\""
-                    + actorId + "\",\"reason\":\"" + escape(reason.trim()) + "\"}");
+            String targetName = JdbcPunishmentDiscordIdentity.currentUsername(connection, playerId)
+                    .map(name -> ",\"targetName\":\"" + escape(name) + "\"")
+                    .orElse("");
+            String actorName = JdbcPunishmentDiscordIdentity.currentUsername(connection, actorId)
+                    .map(name -> ",\"actorName\":\"" + escape(name) + "\"")
+                    .orElse("");
+            statement.setString(4, "{\"targetId\":\"" + playerId + "\"" + targetName + actorName
+                    + ",\"actorId\":\"" + actorId + "\",\"reason\":\"" + escape(reason.trim()) + "\"}");
             statement.setTimestamp(5, Timestamp.from(now));
             statement.setTimestamp(6, Timestamp.from(now));
             statement.executeUpdate();

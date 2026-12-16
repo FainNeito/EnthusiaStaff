@@ -6,7 +6,7 @@ current production tooling, rank limits, or recovery procedures.
 ## Suspected cheating
 
 1. Claim the report or open an investigation record.
-2. Spectate in vanish.
+2. Observe using authorized staff tools; vanish only if your rank permits it. Helpers remain visible.
 3. Capture point-in-time client evidence with `/client <player>`.
 4. Preserve relevant anticheat metadata and direct observations.
 5. Use freeze only when necessary to prevent evidence loss or evasion.
@@ -45,7 +45,7 @@ current production tooling, rank limits, or recovery procedures.
 3. Confirm restart/maintenance suppression.
 4. Allow automatic inheritance only at the configured confidence/state.
 5. Apply a separate evasion reason only when intent is established.
-6. Link every inherited sanction to the original case.
+6. Use the canonical verified-link/inheritance workflow and original case. Do not issue a duplicate sanction or independently punish suspected accounts based solely on a network association.
 
 ## Harassment or slur report
 
@@ -73,7 +73,7 @@ current production tooling, rank limits, or recovery procedures.
 2. Record operation, patch, profile, case, fence, lease, backend, and checksums.
 3. Do not reopen the inventory editor.
 4. Do not clear rows or locks manually.
-5. Follow [[Recovery and Troubleshooting]].
+5. Follow [Recovery and Troubleshooting](https://github.com/wsg138/EnthusiaStaff/wiki/Recovery-and-Troubleshooting).
 
 ## Database or network outage
 
@@ -100,3 +100,20 @@ current production tooling, rank limits, or recovery procedures.
 3. Do not create a replacement snapshot.
 4. Record session ID, backend, checksums, and reconnect/restart history.
 5. Escalate to owner recovery.
+
+
+## AI moderation alert or disputed classification
+
+1. Use the authorized [AI Moderation Review](https://github.com/wsg138/EnthusiaStaff/wiki/AI-Moderation-Review) queue while on duty.
+2. Read the available context; distinguish the model label from established conduct.
+3. If context is incomplete, record the limitation and defer for review.
+4. Submit an authorized correction only when justified. Do not treat it as an issued sanction or model-training action.
+5. If a separate rule violation is established, use the normal configured punishment/report workflow.
+
+## Discord or private web action has an uncertain result
+
+1. Record the actual target, platform and existing punishment/case/request reference.
+2. Check the existing status/history using the authorized interface; do not create a second submission.
+3. Distinguish database commit, approval, external enforcement and player notification.
+4. Escalate if the session expired or the effect remains ambiguous. Keep launch links and private evidence restricted.
+5. See [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform), [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API) and [Recovery and Troubleshooting](https://github.com/wsg138/EnthusiaStaff/wiki/Recovery-and-Troubleshooting).

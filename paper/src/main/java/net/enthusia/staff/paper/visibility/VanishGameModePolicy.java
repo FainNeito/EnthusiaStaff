@@ -41,10 +41,10 @@ final class VanishGameModePolicy {
         if (rank == StaffRank.ADMIN || rank == StaffRank.FOUNDER) {
             return true;
         }
-        if (rank == StaffRank.MOD || rank == StaffRank.DEVELOPER) {
-            return mode == GameMode.SURVIVAL || mode == GameMode.SPECTATOR;
-        }
-        return rank == StaffRank.HELPER && (mode == GameMode.SURVIVAL || mode == GameMode.SPECTATOR);
+        return switch (rank) {
+            case MOD, DEVELOPER, HELPER -> mode == GameMode.SURVIVAL || mode == GameMode.SPECTATOR;
+            case null, default -> false;
+        };
     }
 
     static GameMode reconcile(StaffRank rank, GameMode selected, boolean onDuty) {

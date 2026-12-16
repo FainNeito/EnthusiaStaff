@@ -23,8 +23,13 @@ final class DiscordEventRenderer {
     private static final int MAX_CONTENT_CHARACTERS = 1_800;
     private static final char BACKTICK = '`';
     private static final char REPLACEMENT_CHARACTER = '\uFFFD';
+    private static final String ACTOR = "actor";
     private static final String PUNISHMENTS = "punishments";
     private static final String REPORTS = "reports";
+    private static final String REASON_ID = "reasonId";
+    private static final java.util.Set<String> STORED_PLAYER_LABELS = java.util.Set.of(
+            ACTOR, "name", "targetName", "reporterName");
+    private static final int UUID_TEXT_LENGTH = 36;
     private static final String REQUEST_SUBMITTED = "PUNISHMENT_REQUEST_SUBMITTED";
     private static final String TARGET_ID = "targetId";
     private static final String STATE = "state";
@@ -40,7 +45,7 @@ final class DiscordEventRenderer {
             PUNISHMENTS, List.of(),
             REPORTS, List.of(),
             "logs-staffmode", List.of(
-                    "eventId", "staffId", TARGET_ID, "actorId", "actor", "name", "sessionId",
+                    "eventId", "staffId", TARGET_ID, "actorId", ACTOR, "name", "sessionId",
                     "rank", "active", "vanished", "staffMode", "server", "serverId",
                     "action", "detail", "reason", "ts", STATE
             ),
@@ -48,7 +53,7 @@ final class DiscordEventRenderer {
                     "caseId", TARGET_ID, "relatedPlayerId", "sourcePlayerId",
                     "sanctionId", "sourceSanctionId", "sanctionType",
                     "relationshipState", "confidencePolicyGrade", "trigger",
-                    "requestId", "requestRevision", "requesterId", "requiredRank", "reasonId",
+                    "requestId", "requestRevision", "requesterId", "requiredRank", REASON_ID,
                     "visibility", "reportId", "destination",
                     "errorCode", "status", STATE, "type", "serverId"
             )
@@ -109,7 +114,7 @@ final class DiscordEventRenderer {
         String playerLabel = PLAYER_FIELDS.get(field);
         if (playerLabel != null) {
             appendField(rendered, playerLabel, currentPlayerName(value));
-        } else if ("actor".equals(field) || "name".equals(field)) {
+        } else if (STORED_PLAYER_LABELS.contains(field)) {
             appendField(rendered, field, PlayerNames.display(value));
         } else {
             appendField(rendered, field, value);
@@ -155,7 +160,7 @@ final class DiscordEventRenderer {
                 .orElse(PlayerNames.UNKNOWN_PLAYER));
         String reason = firstText(payload, "publicReason", "reason");
         if (reason.isEmpty()) {
-            String reasonId = firstText(payload, "reasonId");
+            String reasonId = firstText(payload, REASON_ID);
             if (!reasonId.isEmpty()) {
                 reason = ReportReasonLabel.display(reasonId.substring(reasonId.indexOf('.') + 1));
             }
@@ -163,8 +168,8 @@ final class DiscordEventRenderer {
         appendField(rendered, "reason", reason);
         appendField(rendered, "outcome", truncateWithEllipsis(punishmentOutcome(payload), MAX_FIELD_CHARACTERS));
         String staff = REQUEST_SUBMITTED.equals(message.eventType())
-                ? staffLabel(payload, "requester") : staffLabel(payload, "actor");
-        appendField(rendered, "actor", truncateWithEllipsis(staff, MAX_FIELD_CHARACTERS));
+                ? staffLabel(payload, "requester") : staffLabel(payload, ACTOR);
+        appendField(rendered, ACTOR, truncateWithEllipsis(staff, MAX_FIELD_CHARACTERS));
         appendField(rendered, "ends", firstText(payload, "resultingExpiration"));
         appendPlayerAvatar(rendered, target);
         appendField(rendered, "when", message.createdAt().toString());
@@ -179,7 +184,7 @@ final class DiscordEventRenderer {
     }
 
     private Optional<PlayerIdentity> findPlayer(String rawId) {
-        if (rawId.length() != 36) {
+        if (rawId.length() != UUID_TEXT_LENGTH) {
             return Optional.empty();
         }
         try {
