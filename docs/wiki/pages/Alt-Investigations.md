@@ -8,10 +8,10 @@ Pending investigation-tools PR: `/alts <player>` and both player arguments in `/
 
 ## Quick navigation
 
-- General privacy: [[Privacy and Data Handling]]
-- Punishment behavior: [[Punishment System]]
-- Commands and permissions: [[Commands and Permissions]]
-- Feature status and source files: [[Staff Tools, Investigations, and Player-State Safety]]
+- General privacy: [Privacy and Data Handling](https://github.com/wsg138/EnthusiaStaff/wiki/Privacy-and-Data-Handling)
+- Punishment behavior: [Punishment System](https://github.com/wsg138/EnthusiaStaff/wiki/Punishment-System)
+- Commands and permissions: [Commands and Permissions](https://github.com/wsg138/EnthusiaStaff/wiki/Commands-and-Permissions)
+- Feature status and source files: [Staff Tools, Investigations, and Player State Safety](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Tools%2C-Investigations%2C-and-Player-State-Safety)
 
 ## The main rule
 
@@ -146,15 +146,8 @@ Canonical Java/Floodgate platform identity is owned by ES-P03 and consumed here;
 
 ## Related pages
 
-- [[Staff Handbook]]
-- [[Punishment System]]
-- [[Privacy and Data Handling]]
-- [[Commands and Permissions]]
-- [[Staff Tools, Investigations, and Player-State Safety]]
-## Player names
-
-Alt reviews show current known player names for network relationships and verified
-linked accounts, including known offline players and Bedrock name prefixes. An
-unresolved identity is explicitly labeled `Unknown player (UUID)` so unrelated
-unknown accounts remain distinguishable. Names describe players; relationship
-states, confidence, and verified-link evidence retain their existing meaning.
+- [Staff Handbook](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Handbook)
+- [Punishment System](https://github.com/wsg138/EnthusiaStaff/wiki/Punishment-System)
+- [Privacy and Data Handling](https://github.com/wsg138/EnthusiaStaff/wiki/Privacy-and-Data-Handling)
+- [Commands and Permissions](https://github.com/wsg138/EnthusiaStaff/wiki/Commands-and-Permissions)
+- [Staff Tools, Investigations, and Player State Safety](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Tools%2C-Investigations%2C-and-Player-State-Safety)

@@ -1,6 +1,6 @@
 # Build and Testing
 
-Use this page to build one exact revision and understand what each validation layer can actually prove. For review invariants use [[Code Review Guide]]. For current product status use [[Implementation Status]].
+Use this page to build one exact revision and understand what each validation layer can actually prove. For review invariants use [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide). For current product status use [Implementation Status](https://github.com/wsg138/EnthusiaStaff/wiki/Implementation-Status).
 
 ## Complete Java validation
 
@@ -77,11 +77,11 @@ java -jar staff-bot/build/libs/EnthusiaStaff-StaffBot-<version>.jar --smoke-test
 
 The smoke test can prove basic packaged startup/configuration wiring. It does not prove Discord authentication, guild/channel fencing, MariaDB, private authority/read connectivity, rate limits, reconnect behavior or destructive enforcement.
 
-See [[Staff Bot Runtime and Operations]].
+See [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations).
 
 ## Moderation web validation
 
-The staging browser moderation workspace has its own Node/Cloudflare validation:
+The browser moderation workspace has its own Node/Cloudflare validation for production and staging builds:
 
 ```bash
 cd moderation-web
@@ -91,7 +91,7 @@ npm run check
 
 The protected staging deployment additionally exercises signed first-use launches, unauthenticated rejection, browser session establishment, direct-read authorization/CORS and replay rejection.
 
-That evidence supports the recorded staging **read/simulation workspace**. It is not proof of production website launch or destructive moderation authority. See [[Website and Web API]].
+That evidence supports the recorded staging **read/simulation workspace**. It is not proof of production website launch or destructive moderation authority. Production-mode action tests, actual signed prepare/confirm/status, provider failures and exact deployed authority must be verified separately. See [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API).
 
 ## Public site/component validation
 
@@ -124,14 +124,17 @@ A passing unit test is not staging evidence. A skipped/unavailable runtime workf
 
 Persistence changes should exercise the applicable combination of clean schema creation, relevant upgrades, constraints/indexes, transaction rollback, idempotent replay, revisions, leases/fences, restart recovery, duplicate/out-of-order delivery and concurrent runtimes.
 
-Current merged `main` includes Flyway migrations through **`V20__discord_account_linking.sql`**.
+The highest merged migration at the current Wiki checkpoint is **`V31__discord_investigation_state.sql`**; V22/V23 are absent.
 
 Recent milestones:
 
 - V17 — website appeal workflow;
 - V18 — Cheat Tester session journal;
 - V19 — Discord moderation persistence;
-- V20 — Discord account linking.
+- V20 — Discord/Minecraft account linking;
+- V21, V24–V27 — vanish game mode, investigation flags, custom-duration drafts, vanish preference and Staff preferences;
+- V28–V30 — Policy v2 persistence, remedy and full-overturn foundations;
+- V31 — Discord investigation state.
 
 Applied migrations are immutable history. Do not use Flyway repair/history rewrites as a normal development shortcut.
 
@@ -209,15 +212,15 @@ python scripts/wiki/validate_wiki.py
 
 Before publishing also verify new pages are reachable, internal/source links are valid, headings/sidebar are readable, no secrets/private evidence are copied, no unmerged feature is described as available, reviewer findings are resolved, active PR overlap is rechecked, the branch is synchronized with newest legitimate `main`, and the final diff is documentation-only.
 
-[[Wiki Maintenance]] owns the full merge/publish procedure.
+[Wiki Maintenance](https://github.com/wsg138/EnthusiaStaff/wiki/Wiki-Maintenance) owns the full merge/publish procedure.
 
 ## Related pages
 
-- [[Code Review Guide]]
-- [[Developer Guide Index]]
-- [[Architecture]]
-- [[Discord Moderation Platform]]
-- [[Staff Bot Runtime and Operations]]
-- [[Website and Web API]]
-- [[Implementation Status]]
-- [[Wiki Maintenance]]
+- [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide)
+- [Developer Guide Index](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Guide-Index)
+- [Architecture](https://github.com/wsg138/EnthusiaStaff/wiki/Architecture)
+- [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform)
+- [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations)
+- [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API)
+- [Implementation Status](https://github.com/wsg138/EnthusiaStaff/wiki/Implementation-Status)
+- [Wiki Maintenance](https://github.com/wsg138/EnthusiaStaff/wiki/Wiki-Maintenance)

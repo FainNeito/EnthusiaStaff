@@ -1,51 +1,38 @@
 # EnthusiaStaff Wiki
 
-EnthusiaStaff is the distributed moderation and staff platform for the Enthusia Network. This Wiki is the human-facing guide to staff procedure, administration, operations, development, review, and recovery.
+EnthusiaStaff is the Enthusia Network's live staff and moderation platform. Choose the guide that matches what you are trying to do. The plugin is under active development; [Implementation Status](https://github.com/wsg138/EnthusiaStaff/wiki/Implementation-Status) distinguishes merged source, reported deployment and verified feature authority.
 
-> **Authority boundary:** merged implementation is not automatically permission to replace the currently approved production moderation authority. Check [[Implementation Status]] before treating a documented workflow as production-accepted.
+## Staff — start here
 
-## Choose what you are doing
+| I need to… | Guide |
+| --- | --- |
+| Learn staff expectations, judgment, evidence and escalation | [Staff Handbook](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Handbook) |
+| Find everyday commands and workflows | [Moderator Quick Start](https://github.com/wsg138/EnthusiaStaff/wiki/Moderator-Quick-Start) |
+| Get started as a Helper | [Helper Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Helper-Guide) |
+| Handle a player report or suspected cheating | [Reports and Evidence](https://github.com/wsg138/EnthusiaStaff/wiki/Reports-and-Evidence), [Incident Playbooks](https://github.com/wsg138/EnthusiaStaff/wiki/Incident-Playbooks) |
+| Issue or correct a punishment | [Punishment System](https://github.com/wsg138/EnthusiaStaff/wiki/Punishment-System) |
+| Enter Staff Mode or investigate a player | [Staff Mode Vanish and Freeze](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Mode-Vanish-and-Freeze), [Staff Tools, Investigations, and Player State Safety](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Tools%2C-Investigations%2C-and-Player-State-Safety) |
+| Moderate Discord or use the staff browser | [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform), [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API) |
+| Review AI moderation decisions | [AI Moderation Review](https://github.com/wsg138/EnthusiaStaff/wiki/AI-Moderation-Review) |
+| Check permissions or handle an error | [Rank Authority](https://github.com/wsg138/EnthusiaStaff/wiki/Rank-Authority), [Recovery and Troubleshooting](https://github.com/wsg138/EnthusiaStaff/wiki/Recovery-and-Troubleshooting) |
 
-| I am... | Start here | Then continue to... |
-| --- | --- | --- |
-| **Staff** | [[Staff Handbook]] | [[Moderator-Quick-Start]], [[Punishment System]], [[Reports and Evidence]], [[Discord Moderation Platform]], [[Staff-Mode-Vanish-and-Freeze]] |
-| **Administrator** | [[Commands and Permissions]] | [[Rank-Authority]], [[Configuration]], [[Integrations]], [[Discord Moderation Platform]], [[Website and Web API]] |
-| **Operator** | [[Installation]] | [[Implementation Status]], [[Staff Bot Runtime and Operations]], [[Recovery and Troubleshooting]], [[Shadow Mode and Cutover]] |
-| **Developer** | [[Developer Guide Index]] | [[Architecture]], [[Discord Moderation Platform]], [[Website and Web API]], [[Developer Code Guide]], [[Build and Testing]] |
-| **Code reviewer** | [[Code Review Guide]] | [[Architecture]], [[Discord Moderation Platform]], [[Website and Web API]], [[Build and Testing]] |
-| **Troubleshooter** | [[Recovery and Troubleshooting]] | the affected feature hub, [[Staff Bot Runtime and Operations]], [[Protocol and Network Traffic]], or a focused safety page |
+## Operators and administrators
 
-## Quick answers
+Start with [Installation](https://github.com/wsg138/EnthusiaStaff/wiki/Installation), [Configuration](https://github.com/wsg138/EnthusiaStaff/wiki/Configuration) and [Implementation Status](https://github.com/wsg138/EnthusiaStaff/wiki/Implementation-Status). Use [Commands and Permissions](https://github.com/wsg138/EnthusiaStaff/wiki/Commands-and-Permissions) and [Rank Authority](https://github.com/wsg138/EnthusiaStaff/wiki/Rank-Authority) for authority; [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations) and [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API) for Discord/web operation; [Recovery and Troubleshooting](https://github.com/wsg138/EnthusiaStaff/wiki/Recovery-and-Troubleshooting) for incidents.
 
-- **What is actually merged and how proven is it?** [[Implementation Status]]
-- **How does Discord moderation work now?** [[Discord Moderation Platform]]
-- **How do I run or recover StaffBot?** [[Staff Bot Runtime and Operations]]
-- **What is the public site versus the moderation web/API?** [[Website and Web API]]
-- **Where does a feature live in source?** [[Developer Code Guide]]
-- **What should I verify in a PR?** [[Code Review Guide]]
-- **How do I build and validate it?** [[Build and Testing]]
-- **How do Paper and Velocity communicate?** [[Protocol and Network Traffic]]
-- **How should a failure be recovered?** [[Recovery and Troubleshooting]]
-- **How is the Wiki maintained and published?** [[Wiki Maintenance]]
+## Contributors and reviewers
+
+Start with [Developer Guide Index](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Guide-Index), then [Architecture](https://github.com/wsg138/EnthusiaStaff/wiki/Architecture), [Development Setup](https://github.com/wsg138/EnthusiaStaff/wiki/Development-Setup), [Developer Code Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Code-Guide), [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide) and [Build and Testing](https://github.com/wsg138/EnthusiaStaff/wiki/Build-and-Testing). The [repository documentation index](https://github.com/wsg138/EnthusiaStaff/blob/main/docs/README.md) separates current references from historical records.
 
 ## Feature hubs
 
-Use a feature hub when you need the plain-language purpose, current limitations, important source paths, and links to focused procedures.
+- [Core Platform and Infrastructure](https://github.com/wsg138/EnthusiaStaff/wiki/Core-Platform-and-Infrastructure) — modules, database, identity and network/runtime health.
+- [Moderation, Punishments, and Reports](https://github.com/wsg138/EnthusiaStaff/wiki/Moderation%2C-Punishments%2C-and-Reports) — policy, cases, sanctions, reports, evidence and AI review.
+- [Staff Tools, Investigations, and Player State Safety](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Tools%2C-Investigations%2C-and-Player-State-Safety) — Staff Mode, vanish, inspection, inventory, flags and recovery.
+- [Integrations, Migration, and Release Readiness](https://github.com/wsg138/EnthusiaStaff/wiki/Integrations%2C-Migration%2C-and-Release-Readiness) — providers, Discord, site/API and subsystem acceptance.
 
-- [[Core Platform and Infrastructure]] — runtime artifacts, architecture, MariaDB, protocol, lifecycle, configuration, identity, health.
-- [[Moderation, Punishments, and Reports]] — cases, sanctions, punishment workflows, history, reports, evidence, appeals, automod.
-- [[Staff Tools, Investigations, and Player-State Safety]] — staff mode, vanish, freeze, inventory, confiscation, economy, alts, inspector, staff tools.
-- [[Integrations, Migration, and Release Readiness]] — providers, StaffBot/Discord, website/API surfaces, LiteBans migration, shadow/cutover, acceptance and release evidence.
+The sidebar provides more focused pages. [Wiki Maintenance](https://github.com/wsg138/EnthusiaStaff/wiki/Wiki-Maintenance) explains how to update and publish this Wiki.
 
-The hubs intentionally avoid being package-worker logs. Exact orchestration history belongs in `ai-agents/`; the Wiki describes the product and the evidence needed to trust it.
+## Source of truth
 
-## Information authority
-
-When sources disagree, use this order:
-
-1. [`ENTHUSIASTAFF-GOALS.md`](https://github.com/wsg138/EnthusiaStaff/blob/main/ENTHUSIASTAFF-GOALS.md) for intended finished behavior, with approved focused specifications defining newer extensions where applicable.
-2. Current merged code, configuration, tests, migrations, and runtime evidence for implemented behavior.
-3. [Requirements matrix](https://github.com/wsg138/EnthusiaStaff/blob/main/reports/REQUIREMENTS-MATRIX.md) and current legitimate review evidence for exact proof/blockers; reconcile them with live `main` when one has not yet caught up with a recent merge.
-4. This Wiki for readable staff, operator, developer, and reviewer guidance.
-
-A class, command, test, merged PR, or successful staging run by itself does not establish broader production readiness. See [[Build and Testing]] for what each validation layer can and cannot prove.
+[Product goals](https://github.com/wsg138/EnthusiaStaff/blob/main/ENTHUSIASTAFF-GOALS.md) describe intended behavior. Merged code, configuration, migrations and tests establish implementation. Exact-artifact runtime records establish only the scope actually verified. The Wiki is not a substitute for live authority or a place to publish private evidence.

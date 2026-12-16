@@ -1,148 +1,42 @@
 # Remaining Development Map
 
-Use this page to understand **what product work remains** without turning the Wiki into a package/worker dashboard.
+EnthusiaStaff is live and under active development. This map is not a package-worker dashboard or a declaration that the entire project is pre-release. [Implementation Status](https://github.com/wsg138/EnthusiaStaff/wiki/Implementation-Status) tracks merged source; [current roadmap](https://github.com/wsg138/EnthusiaStaff/blob/main/docs/current-roadmap.md), open issues and PRs track assigned work.
 
-## Quick answer
+## Remaining areas
 
-EnthusiaStaff now has substantial merged Minecraft, Discord, linking, website/API and staging-web implementation. The remaining work is increasingly about **finishing migrations/integrations and proving the complete system**, not building the original Discord runtime from scratch.
+| Area | Work and evidence still needed |
+| --- | --- |
+| Minecraft moderation | Reconcile active guided punishment, approval, stale GUI/worker and exact-sanction fixes; preserve Policy v1 authority while Policy v2 remains disabled/shadow. |
+| Reports and AI | Complete scoped report delivery/case-integration work; verify current AI service, staff review, provider/privacy and failure behavior. |
+| Staff Mode and tools | Continue exact restoration/recovery, inventory and client/provider/Folia acceptance; preserve current rank and visibility rules. |
+| Discord and identity | Verify configured moderation, investigation and inheritance behavior; finish outstanding unlink/relink, broader combined actions, role/chat/console parity and migration work. |
+| Web | Verify private production action capabilities, public site/appeal/account route deployment, authentication and actual end-to-end outcomes. |
+| Providers and infrastructure | Finish scoped provider integrations and exact release/topology/upgrade/recovery/load acceptance. |
 
-The broad release path remains:
+These are themes, not permission to duplicate an active package or claim an open PR has merged.
 
-1. finish correctness/safety gaps in merged product areas;
-2. complete outstanding provider/DiscordSRV replacement work;
-3. finish active Discord evidence/cross-platform/console/role-sync work;
-4. finish the expanded website appeal lifecycle that is still unmerged;
-5. run representative distributed Java/Bedrock/provider/Discord/web validation;
-6. run destructive/load/process-recovery acceptance;
-7. preserve/reconcile historical LiteBans migration evidence and complete remaining Discord-specific migration/cutover work;
-8. perform final release/no-fix audit on one pinned candidate.
+## What already exists
 
-Use [[Implementation Status]] for the merged-main picture. Active PRs are development context, not current behavior.
+The merged repository includes Paper/Velocity, standalone StaffBot, the transition authority bridge, provider-neutral contracts, V31 as the highest schema version, Discord moderation/identity/investigation state, configured console/chat/role paths, signed private browser actions, public website account and appeal routes, AI moderation review and Staff Mode/player-state workflows. Details belong in the focused hubs rather than this roadmap.
 
-## What remains by product area
+LiteBans has been removed from the current network according to the [current feature reference](https://github.com/wsg138/EnthusiaStaff/blob/main/docs/feature-reference.md); retain old migration/cutover evidence as historical. DiscordSRV retirement and each replacement integration remain component-specific decisions.
 
-| Area | Main remaining themes | Start here |
-| --- | --- | --- |
-| Core/runtime | complete configuration/reload/lifecycle acceptance, full topology/provider/classloader/Folia evidence | [[Core Platform and Infrastructure]] |
-| Moderation | remaining provider/report/evidence details and representative staff/runtime acceptance | [[Moderation, Punishments, and Reports]] |
-| Discord/StaffBot | console replacement, role-sync parity/provider migration, expanded evidence/cases/alerts, cross-platform moderation, final production authority/cutover | [[Discord Moderation Platform]] |
-| Website/API | expanded appeal lifecycle currently in development plus production deployment/security/operations acceptance | [[Website and Web API]] |
-| Player-state tools | inventory/offline/recovery safety, freeze coverage, vanish integrations, alts and representative Cheat Tester/runtime acceptance | [[Staff Tools, Investigations, and Player-State Safety]] |
-| Integrations/release | provider implementations, historical LiteBans migration/rollback evidence, DiscordSRV retirement, Java/Bedrock/Folia/load/process-kill and complete release evidence | [[Integrations, Migration, and Release Readiness]] |
+## Release discipline
 
-These are product categories, not work assignments.
+- Resolve active ownership and migration collisions before editing a shared surface.
+- Keep current merged, deployed and accepted behavior distinct.
+- Review authorization and durable state/transaction boundaries before presentation.
+- Validate the exact candidate across relevant Java/Bedrock/Folia, Discord, website, provider, upgrade, restart, recovery and failure scenarios.
+- Preserve single-authority cutover and safe rollback boundaries.
+- Use supported provider contracts; do not add competing direct SQL or duplicate enforcement paths.
+- Treat private evidence, credentials and identity data as restricted; record only sanitized acceptance evidence.
+- Reconcile an affected component when a later change invalidates its earlier proof.
 
-## Discord: merged versus remaining
+## Start here
 
-### Merged now
-
-Current `main` already includes:
-
-- standalone Java 25/JDA StaffBot runtime;
-- Discord moderation/read commands and signed interaction flow;
-- linked-staff actor resolution and central authorization;
-- Discord punishment execution/reconciliation for warn/mute/kick/ban/restriction scopes;
-- Discord/Minecraft account-linking runtime with V20 persistence and `/link`/`/unlink` paths;
-- DiscordSRV link import/mirroring transition support;
-- StaffBot health/deployment/recovery support;
-- provider-neutral `discord-platform-api` managed-role contracts;
-- staging browser moderation workspace and private StaffBot read bridge.
-
-Do not list those as future foundations anymore.
-
-### Still separate/in development
-
-Current active work includes, but is not limited to:
-
-- authenticated Discord-to-Minecraft command bridge replacing DiscordSRV console;
-- expanded Discord evidence/case/note/linked-alt/evasion alert workflows;
-- broader cross-platform Discord/Minecraft moderation integration;
-- managed-role provider/consumer migrations and DiscordSRV role-sync parity;
-- final migration/cutover/production-authority acceptance.
-
-See [[Discord Moderation Platform]].
-
-## Website/web: merged versus remaining
-
-Merged `main` includes:
-
-- synchronized `components/enthusia-site/` public site component;
-- Velocity public punishment/search/case API projections;
-- punishment-code claim/revalidation;
-- appeal eligibility/submission/reviewer list/decision/accept paths;
-- V17 appeal workflow persistence;
-- staging Cloudflare moderation web workspace;
-- signed one-time launches, secure browser sessions and private StaffBot read API.
-
-Active draft work expands the website appeal lifecycle further. Those draft endpoints/workflows are not current `main` and must stay labeled development-only until merged.
-
-Production public-site/API acceptance and the staging moderation workspace's production-hardening/cutover questions are separate from source presence.
-
-See [[Website and Web API]].
-
-## Durable dependency principles
-
-Regardless of current development ordering:
-
-- domain/persistence correctness precedes production authority;
-- StaffBot command visibility/Discord roles never replace authoritative linked-staff checks;
-- account linking must preserve one-use/replay/ownership/history guarantees across restart/migration;
-- external Discord effects need ambiguity-aware reconciliation rather than blind retries;
-- managed-role consumers should use the provider-neutral contract rather than direct JDA;
-- provider behavior must use supported provider contracts, not invented APIs or raw SQL;
-- public/browser APIs expose only approved projections and never become implicit moderation writers;
-- exact-candidate validation follows the code/config/artifacts being accepted;
-- Java/Bedrock/provider/Discord/web acceptance must use the exact candidate;
-- destructive/load/process-kill acceptance comes before production cutover;
-- LiteBans has been removed from the current network; preserve its migration/shadow/cutover material as historical rollback and audit evidence;
-- Discord production authority remains separately gated even though enforcement code exists;
-- changes after acceptance invalidate affected evidence.
-
-## Repository/component model
-
-`wsg138/EnthusiaStaff:main` is the aggregate platform repository. It contains the Java runtime modules plus synchronized/external-style components such as `components/enthusia-site/`.
-
-Current deployment boundaries include:
-
-- Paper plugin;
-- transition authority bridge plugin;
-- Velocity plugin;
-- StaffBot standalone application;
-- public site/Pages Functions;
-- staging moderation-web Worker/static assets.
-
-When a component also exists as a standalone repository, release confidence requires deliberate parity/revision reconciliation.
-
-## Broad release gates
-
-Release confidence still requires the applicable combination of:
-
-- clean build/test/static/runtime-artifact checks;
-- MariaDB migration/recovery tests;
-- exact-candidate private runtime checks;
-- representative Velocity + multiple Paper backends + providers;
-- Java/Bedrock/Geyser/Floodgate behavior;
-- Folia scheduler/ownership behavior where supported;
-- StaffBot Discord identity/hierarchy/reconnect/rate-limit/reconciliation tests;
-- website authentication/replay/privacy/session checks;
-- destructive workflow interruption/recovery and load/saturation;
-- preserved LiteBans migration/shadow evidence where legacy rollback or audit review requires it;
-- subsystem-specific DiscordSRV/Discord authority transition evidence;
-- explicit owner-authorized cutover/rollback acceptance;
-- final release audit.
-
-See [[Build and Testing]] for what each evidence layer proves.
-
-## Where to continue
-
-- Current state: [[Implementation Status]]
-- Developer routing: [[Developer Guide Index]]
-- Source map: [[Developer Code Guide]]
-- Review: [[Code Review Guide]]
-- Discord: [[Discord Moderation Platform]]
-- StaffBot ops: [[Staff Bot Runtime and Operations]]
-- Website/API: [[Website and Web API]]
-- Release/cutover: [[Integrations, Migration, and Release Readiness]]
-- LiteBans: [[LiteBans Migration]] and [[Shadow Mode and Cutover]]
-
-General Wiki pages should explain durable product state, not copy transient package-worker history.
+- [Developer Guide Index](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Guide-Index) and [Developer Code Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Code-Guide) — source navigation
+- [Build and Testing](https://github.com/wsg138/EnthusiaStaff/wiki/Build-and-Testing) and [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide) — evidence and review
+- [Moderation, Punishments, and Reports](https://github.com/wsg138/EnthusiaStaff/wiki/Moderation%2C-Punishments%2C-and-Reports) and [AI Moderation Review](https://github.com/wsg138/EnthusiaStaff/wiki/AI-Moderation-Review) — moderation
+- [Staff Tools, Investigations, and Player State Safety](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Tools%2C-Investigations%2C-and-Player-State-Safety) — staff and recovery
+- [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform) and [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API) — Discord/web
+- [Integrations, Migration, and Release Readiness](https://github.com/wsg138/EnthusiaStaff/wiki/Integrations%2C-Migration%2C-and-Release-Readiness) — provider and cutover boundaries

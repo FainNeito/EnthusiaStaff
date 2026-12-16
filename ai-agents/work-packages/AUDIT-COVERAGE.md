@@ -1,6 +1,6 @@
 # Audit coverage ledger
 
-This ledger accounts for all 99 IDs in `reports/PROJECT-COMPLETION-AUDIT.md`. It does not replace the audit evidence. It explains whether each item is implemented by a package, preserved as an audited-good foundation, deferred to validation/acceptance, or handled by the final no-fix audit.
+This ledger accounts for all 99 IDs in [August 5 historical audit](../../docs/history/archive/project-completion-audit-2026-08-05/ORIGINAL-AUDIT.md). It does not replace the audit evidence. It explains whether each item is implemented by a package, preserved as an audited-good foundation, deferred to validation/acceptance, or handled by the final no-fix audit.
 
 Validation invariants:
 

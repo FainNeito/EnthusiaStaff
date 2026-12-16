@@ -2,9 +2,9 @@
 
 EnthusiaStaff writes legacy Discord **webhook notification** intent to MariaDB in the same durable workflow as the originating action. Velocity leases due rows, renders a bounded staff-facing projection, sends it to an approved HTTPS route, and records delivery or retry/dead-letter state. Discord notification failure never rolls back a valid moderation/report/staff action.
 
-> This page describes the webhook-notification subsystem only. The standalone interactive StaffBot, account linking and Discord punishment/reconciliation runtime are now merged and documented in [[Discord Moderation Platform]] and [[Staff Bot Runtime and Operations]]. Do not use this page as the StaffBot architecture guide.
+> This page describes the webhook-notification subsystem only. The standalone interactive StaffBot, account linking and Discord punishment/reconciliation runtime are now merged and documented in [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform) and [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations). Do not use this page as the StaffBot architecture guide.
 
-For the source-oriented webhook contract and full event matrix, see [`docs/discord-delivery.md`](../../../docs/discord-delivery.md).
+For the source-oriented webhook contract and full event matrix, see [`docs/discord-delivery.md`](https://github.com/wsg138/EnthusiaStaff/blob/main/docs/discord-delivery.md).
 
 ## Safety defaults
 
@@ -76,16 +76,18 @@ A failed attempt receives bounded exponential backoff. Repeated destination fail
 Webhook delivery and StaffBot solve different problems:
 
 - **Webhook delivery:** one-way durable notification projection from Velocity.
-- **StaffBot:** interactive Discord gateway, staff read/moderation UX, linked staff authority, account linking support, Discord punishment/reconciliation and private moderation-web read services.
+- **StaffBot:** interactive Discord gateway, staff read/moderation UX, linked staff authority, account linking support, Discord punishment/reconciliation and private moderation-web read/action services. StaffBot also has curated punishment notification paths; verify the exact active notification owner and do not send duplicate notifications from both systems.
 
 A failure in one subsystem should not be treated as proof that the other is unavailable. Keep their credentials, retry semantics, runtime ownership and acceptance evidence separate.
 
 ## Go deeper
 
-- [[Discord Moderation Platform]] — interactive Discord product/status.
-- [[Staff Bot Runtime and Operations]] — StaffBot deployment/config/recovery.
-- [[Website and Web API]] — moderation-web and private read bridge.
-- [[Protocol and Network Traffic]] — at-least-once transport principles.
-- [[Privacy and Data Handling]] — sensitive-data rules.
-- [[Developer Code Guide]] — source trace.
-- [[Code Review Guide]] — privacy/retry/idempotency review.
+- [Discord Moderation Platform](https://github.com/wsg138/EnthusiaStaff/wiki/Discord-Moderation-Platform) — interactive Discord product/status.
+- [Staff Bot Runtime and Operations](https://github.com/wsg138/EnthusiaStaff/wiki/Staff-Bot-Runtime-and-Operations) — StaffBot deployment/config/recovery.
+- [Website and Web API](https://github.com/wsg138/EnthusiaStaff/wiki/Website-and-Web-API) — moderation-web and private read bridge.
+- [Protocol and Network Traffic](https://github.com/wsg138/EnthusiaStaff/wiki/Protocol-and-Network-Traffic) — at-least-once transport principles.
+- [Privacy and Data Handling](https://github.com/wsg138/EnthusiaStaff/wiki/Privacy-and-Data-Handling) — sensitive-data rules.
+- [Developer Code Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Developer-Code-Guide) — source trace.
+- [Code Review Guide](https://github.com/wsg138/EnthusiaStaff/wiki/Code-Review-Guide) — privacy/retry/idempotency review.
+
+Current merged StaffBot punishment notification work includes [curated embeds with player identity](https://github.com/wsg138/EnthusiaStaff/pull/860). Do not equate that projection with a raw moderation record or with actual enforcement confirmation. Private report notification expansions still need their own review/acceptance.

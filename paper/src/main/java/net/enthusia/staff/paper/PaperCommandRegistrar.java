@@ -131,6 +131,9 @@ final class PaperCommandRegistrar {
     void register() {
         ConsoleCommandAuthority.install(plugin());
         configureEstaff();
+        plugin().getServer().getPluginManager().registerEvents(
+                new net.enthusia.staff.paper.staff.StaffDutyCommandGate(dependencies.players().staffMode(),
+                        () -> moderationSettings.current().requireStaffModeForPunishments()), plugin());
         registerAccountLinkCommands();
         registerPunishmentCommands();
         registerStaffApiCommands();
@@ -190,7 +193,8 @@ final class PaperCommandRegistrar {
         AuthorizationPolicy punishmentAuthorization = new ActiveDutyAuthorizationPolicy(
                 authorization(),
                 dependencies.players().staffMode()::authorityActiveOrUnrestricted,
-                () -> moderationSettings.current().requireStaffModeForPunishments()
+                () -> moderationSettings.current().requireStaffModeForPunishments(),
+                ActiveDutyAuthorizationPolicy.punishOffDutyPermission(plugin().getServer())
         );
         PunishmentGuiController punishmentGui = new PunishmentGuiController(
                 new PunishmentGuiController.Dependencies(
@@ -443,7 +447,9 @@ final class PaperCommandRegistrar {
     private AuthorizationPolicy activeAuthorization() {
         return new ActiveDutyAuthorizationPolicy(
                 authorization(),
-                dependencies.players().staffMode()::authorityActiveOrUnrestricted
+                dependencies.players().staffMode()::authorityActiveOrUnrestricted,
+                ActiveDutyAuthorizationPolicy.punishOffDutyPermission(
+                        dependencies.environment().plugin().getServer())
         );
     }
 
