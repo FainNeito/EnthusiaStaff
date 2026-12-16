@@ -56,7 +56,8 @@ final class FakeBaseCommandRouter {
             return usage(staff);
         }
         Player target = plugin.getServer().getPlayerExact(args[2]);
-        if (target == null || !target.isOnline()) {
+        // getPlayerExact resolves an online player. Re-check probe targets on their own scheduler.
+        if (target == null) {
             staff.sendMessage(StaffMessageStyle.style(Component.text("That player is not online on this backend.", NamedTextColor.RED)));
             return true;
         }
@@ -135,7 +136,8 @@ final class FakeBaseCommandRouter {
 
     private boolean usage(Player staff) {
         staff.sendMessage(StaffMessageStyle.style(Component.text(
-                "Usage: " + commandPrefix + " create <player> [schematic] | ore <player> [ore] | extend/clear/teleport <player> | status",
+                "Usage: " + commandPrefix + " create <player> [schematic] | ore <player> [ore] | extend/clear/teleport <player> | status"
+                        + "\nCreate centers the base at your feet. The named player sees it; ore stays near them.",
                 NamedTextColor.YELLOW
         )));
         return true;
