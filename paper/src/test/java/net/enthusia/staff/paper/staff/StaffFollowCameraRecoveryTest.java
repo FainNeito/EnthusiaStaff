@@ -154,7 +154,7 @@ class StaffFollowCameraRecoveryTest {
 
         harness = follow();
         harness.finishSuccessfulFlow();
-        harness.actor.lastSpectator = null;
+        harness.actor.observeClientCamera(null);
         harness.actor.gameMode = GameMode.CREATIVE;
         tick(harness, 8);
         assertEquals(GameMode.CREATIVE, harness.actor.gameMode);
@@ -184,7 +184,7 @@ class StaffFollowCameraRecoveryTest {
     void crossRegionRecoveryUsesOneTargetProbeAndRejectsStaleAuthority() {
         var harness = follow();
         harness.finishSuccessfulFlow();
-        harness.actor.lastSpectator = null;
+        harness.actor.observeClientCamera(null);
         harness.ownsTarget = false;
         harness.target.location = new Location(harness.world(), 4, 70, 30);
         tick(harness, 10);
@@ -203,7 +203,7 @@ class StaffFollowCameraRecoveryTest {
     void crossRegionProbeCannotOverrideNewerOwnedPosition() {
         var harness = follow();
         harness.finishSuccessfulFlow();
-        harness.actor.lastSpectator = null;
+        harness.actor.observeClientCamera(null);
         harness.ownsTarget = false;
         harness.target.location = new Location(harness.world(), 48, 70, 30);
         tick(harness, 8);
@@ -304,7 +304,7 @@ class StaffFollowCameraRecoveryTest {
             harness.target.tracked = tracked;
             harness.finishSuccessfulFlow();
             for (int i = 0; i < 200 && !harness.actor.recurring.isEmpty(); i++) {
-                harness.actor.lastSpectator = null;
+                harness.actor.observeClientCamera(null);
                 harness.actor.runRecurring();
             }
             assertTrue(harness.actor.recurring.isEmpty());
