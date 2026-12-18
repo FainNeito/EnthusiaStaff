@@ -61,6 +61,10 @@ commands:
     description: Change, revoke, or overturn a punishment while retaining audit history
     usage: /removepunishment <player|case> <action> [expiration] <reason> [CONFIRM]
     permission: enthusiastaff.remove
+  recoverimportedban:
+    description: Founder-only recovery of one verified LiteBans import
+    usage: /recoverimportedban preview <case-id> <reason>
+    permission: enthusiastaff.sanction.recover-litebans
   unban:
     description: End the latest active ban through the central sanction-change workflow
     usage: /unban <player|case> <reason> [CONFIRM]
@@ -204,6 +208,8 @@ permissions:
   enthusiastaff.history.view-sensitive:
     default: false
   enthusiastaff.sanction.reduce:
+    default: false
+  enthusiastaff.sanction.recover-litebans:
     default: false
   enthusiastaff.sanction.end:
     default: false

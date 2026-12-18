@@ -353,6 +353,10 @@ final class LiteBansTargetImporter {
         if (conflict != null) {
             return ImportResult.rejected(conflict);
         }
+        // A Founder decision on an imported ban is authoritative, even if the source changes.
+        if (hasFounderRecovery(connection, current.sanctionId())) {
+            return ImportResult.rejected("FOUNDER_RECOVERY_RETAINED");
+        }
         LegacyProjection projection = project(legacy, now);
         try (PreparedStatement sanction = connection.prepareStatement("""
                 UPDATE sanctions
@@ -379,6 +383,21 @@ final class LiteBansTargetImporter {
         updateMappingSeen(connection, runId, legacy, checksum, now);
         insertReconciliationAudit(connection, runId, mapping.caseId(), targetId, current, projection, now);
         return ImportResult.reconciled();
+    }
+
+    private static boolean hasFounderRecovery(Connection connection, UUID sanctionId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                SELECT 1 FROM sanction_events
+                WHERE sanction_id = ? AND event_type = 'END_EARLY'
+                    AND origin_runtime = ? AND idempotency_key LIKE 'litebans-recovery:%'
+                LIMIT 1
+                """)) {
+            statement.setBytes(1, UuidBytes.toBytes(sanctionId));
+            statement.setString(2, net.enthusia.staff.domain.sanction.ExactSanctionChangeRequest.RECOVERY_ORIGIN);
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next();
+            }
+        }
     }
 
     private static LockedMapping lockMapping(Connection connection, LegacySanction legacy) throws SQLException {

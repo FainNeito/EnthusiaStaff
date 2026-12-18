@@ -43,6 +43,7 @@ final class AllFeatureSurfaceContractTest {
             "warn",
             "kick",
             "ipban",
+            "recoverimportedban",
             "removepunishment",
             "unban",
             "unmute",

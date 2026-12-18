@@ -2,6 +2,7 @@ package net.enthusia.staff.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.security.SecureRandom;
@@ -14,7 +15,17 @@ import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
+import net.enthusia.staff.common.IdempotencyKey;
+import net.enthusia.staff.domain.auth.Actor;
+import net.enthusia.staff.domain.auth.StaffRank;
+import net.enthusia.staff.domain.sanction.ExactSanctionChangeRequest;
+import net.enthusia.staff.domain.sanction.ExactSanctionChangeResult;
+import net.enthusia.staff.domain.sanction.SanctionActionLimits;
+import net.enthusia.staff.domain.sanction.SanctionChangeAction;
+import net.enthusia.staff.domain.sanction.SanctionStatus;
+import net.enthusia.staff.persistence.UuidBytes;
 import javax.crypto.spec.SecretKeySpec;
 import net.enthusia.staff.common.security.HmacTokenService;
 import net.enthusia.staff.common.security.NetworkIdentityProtector;
@@ -127,6 +138,111 @@ class LiteBansMigrationIntegrationTest {
                     config, LEGACY_PREFIX, 100, MigrationMode.SHADOW
             );
             assertDeletedSourceDetected(deletedSource);
+            verifyFounderRecovery(runtime, config, protector, 1, "Cheating");
+            verifyFounderRecovery(runtime, config, protector, 3, "UUID-only ban");
+        }
+    }
+
+    private static void verifyFounderRecovery(
+            MariaDbRuntime runtime, DatabaseConfig config, NetworkIdentityProtector protector,
+            int legacyId, String expectedReason
+    ) throws SQLException {
+        setFixtureMode("SHADOW_MIGRATION");
+        // Restore the original source fixture, then make this source ban permanent.
+        if (legacyId == 1) {
+            try (var connection = sourceConnection(); var statement = connection.createStatement()) {
+                statement.executeUpdate("""
+                        INSERT INTO legacy_bans VALUES
+                        (1, NULL, '203.0.113.25', 'Cheating', 'LegacyMod', NULL, %d, -1, TRUE, TRUE)
+                        """.formatted(ISSUED_AT.toEpochMilli()));
+            }
+        } else {
+            try (var connection = sourceConnection(); var statement = connection.createStatement()) {
+                statement.executeUpdate("UPDATE legacy_bans SET until = -1 WHERE id = 3");
+            }
+        }
+        runtime.liteBansMigrationService(protector).execute(config, LEGACY_PREFIX, 100, MigrationMode.SHADOW);
+        UUID sanctionId;
+        long revision;
+        try (var connection = sourceConnection(); var statement = connection.createStatement();
+             var row = statement.executeQuery("""
+                     SELECT s.sanction_id, s.revision FROM sanctions s
+                     JOIN migration_mappings m ON m.case_id = s.case_id
+                     WHERE m.source_table = 'legacy_bans' AND m.external_id = '%d'
+                     """.formatted(legacyId))) {
+            assertTrue(row.next());
+            sanctionId = UuidBytes.fromBytes(row.getBytes(1));
+            revision = row.getLong(2);
+        }
+        Actor founder = new Actor(UUID.randomUUID(), "Founder", StaffRank.FOUNDER);
+        var recovery = new ExactSanctionChangeRequest(new IdempotencyKey("litebans-recovery:test-" + legacyId),
+                sanctionId, revision, founder, SanctionChangeAction.END_EARLY, Optional.empty(),
+                "Owner reviewed the isolated import", Optional.empty(), Optional.empty(),
+                ExactSanctionChangeRequest.RECOVERY_ORIGIN, false, true);
+        var limits = SanctionActionLimits.defaults();
+        var store = runtime.sanctionMutationStore();
+        assertEquals("MODE_BLOCKED", assertInstanceOf(ExactSanctionChangeResult.Rejected.class,
+                store.applyExact(recovery, limits)).code());
+        setFixtureMode("ACTIVE");
+        var stale = new ExactSanctionChangeRequest(new IdempotencyKey("litebans-recovery:stale-" + legacyId),
+                sanctionId, revision + 1, founder, SanctionChangeAction.END_EARLY, Optional.empty(),
+                "Stale preview", Optional.empty(), Optional.empty(),
+                ExactSanctionChangeRequest.RECOVERY_ORIGIN, false, true);
+        assertEquals("STALE_SANCTION_STATE", assertInstanceOf(ExactSanctionChangeResult.Rejected.class,
+                store.applyExact(stale, limits)).code());
+        var ordinary = new ExactSanctionChangeRequest(new IdempotencyKey("ordinary:end"),
+                sanctionId, revision, founder, SanctionChangeAction.END_EARLY, Optional.empty(),
+                "Owner reviewed the isolated import", Optional.empty(), Optional.empty(), "paper", true);
+        assertEquals("HIERARCHY_DENIED", assertInstanceOf(ExactSanctionChangeResult.Rejected.class,
+                store.applyExact(ordinary, limits)).code());
+        setMappingState(legacyId, "UNVERIFIED");
+        assertEquals("NOT_VERIFIED_IMPORT", assertInstanceOf(ExactSanctionChangeResult.Rejected.class,
+                store.applyExact(recovery, limits)).code());
+        setMappingState(legacyId, "IMPORTED");
+        var applied = assertInstanceOf(ExactSanctionChangeResult.Applied.class, store.applyExact(recovery, limits));
+        assertEquals(SanctionStatus.ENDED_EARLY, applied.resultingStatus());
+        assertEquals(applied.previousExpiration(), applied.resultingExpiration());
+        assertFalse(applied.replayed());
+        assertTrue(assertInstanceOf(ExactSanctionChangeResult.Applied.class, store.applyExact(recovery, limits)).replayed());
+        setFixtureMode("SHADOW_MIGRATION");
+        try (var connection = sourceConnection(); var statement = connection.prepareStatement(
+                "UPDATE legacy_bans SET until = ? WHERE id = ?")) {
+            statement.setLong(1, Instant.parse("2030-01-01T00:00:00Z").toEpochMilli());
+            statement.setInt(2, legacyId);
+            assertEquals(1, statement.executeUpdate());
+        }
+        runtime.liteBansMigrationService(protector).execute(config, LEGACY_PREFIX, 100, MigrationMode.SHADOW);
+        try (var connection = sourceConnection(); var statement = connection.createStatement();
+             var row = statement.executeQuery("""
+                     SELECT c.actor_name, c.actor_rank, c.public_reason, s.status,
+                         (SELECT COUNT(*) FROM audit_events WHERE idempotency_key = 'litebans-recovery:test-%d')
+                     FROM cases c JOIN sanctions s ON s.case_id = c.case_id
+                     JOIN migration_mappings m ON m.case_id = c.case_id
+                     WHERE m.source_table = 'legacy_bans' AND m.external_id = '%d'
+                     """.formatted(legacyId, legacyId))) {
+            assertTrue(row.next());
+            assertEquals("LegacyMod", row.getString(1));
+            assertEquals("SYSTEM", row.getString(2));
+            assertEquals(expectedReason, row.getString(3));
+            assertEquals("ENDED_EARLY", row.getString(4));
+            assertEquals(1, row.getInt(5));
+        }
+    }
+
+    private static void setMappingState(int legacyId, String state) throws SQLException {
+        try (var connection = sourceConnection(); var statement = connection.prepareStatement(
+                "UPDATE migration_mappings SET mapping_state=? WHERE source_table='legacy_bans' AND external_id=?")) {
+            statement.setString(1, state);
+            statement.setString(2, Integer.toString(legacyId));
+            assertEquals(1, statement.executeUpdate());
+        }
+    }
+
+    private static void setFixtureMode(String mode) throws SQLException {
+        try (var connection = sourceConnection(); var statement = connection.prepareStatement(
+                "UPDATE operational_state SET mode=? WHERE singleton_id=1")) {
+            statement.setString(1, mode);
+            statement.executeUpdate();
         }
     }
 
