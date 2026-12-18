@@ -113,9 +113,7 @@ final class JdbcExactSanctionMutationStore implements SanctionMutationStore {
             return applyInTransaction(connection, request, limits);
         } catch (SQLException | JsonProcessingException exception) {
             rollback(connection, exception);
-            ExactSanctionChangeResult.Applied replay = replayAfterConflict(
-                    request.idempotencyKey().value()
-            );
+            ExactSanctionChangeResult.Applied replay = replayAfterConflict(request);
             if (replay != null) {
                 return replay;
             }
@@ -136,10 +134,7 @@ final class JdbcExactSanctionMutationStore implements SanctionMutationStore {
             ExactSanctionChangeRequest request,
             SanctionActionLimits limits
     ) throws SQLException, JsonProcessingException {
-        ExactSanctionChangeResult.Applied replay = replay(
-                connection,
-                request.idempotencyKey().value()
-        );
+        ExactSanctionChangeResult.Applied replay = replay(connection, request);
         if (replay != null) {
             return rollbackAndReturn(connection, replay);
         }
@@ -170,15 +165,19 @@ final class JdbcExactSanctionMutationStore implements SanctionMutationStore {
         }
         if (row.revision() != request.expectedRevision()) {
             connection.rollback();
-            ExactSanctionChangeResult.Applied committed = replayAfterConflict(
-                    request.idempotencyKey().value()
-            );
+            ExactSanctionChangeResult.Applied committed = replayAfterConflict(request);
             return Optional.of(committed == null
                     ? new ExactSanctionChangeResult.Rejected(
                             "STALE_SANCTION_STATE",
                             "The sanction changed after command validation; review its current state and retry"
                     )
                     : committed);
+        }
+        if (request.importedBanRecovery()) {
+            return ImportedBanRecoveryGuard.verify(connection, row)
+                    ? Optional.empty()
+                    : Optional.of(rollbackAndReturn(connection, new ExactSanctionChangeResult.Rejected(
+                            "NOT_VERIFIED_IMPORT", "This is not one verified, active LiteBans import")));
         }
         if (!StaffHierarchy.mayMutate(
                 request.actor().rank(),
@@ -380,20 +379,27 @@ final class JdbcExactSanctionMutationStore implements SanctionMutationStore {
         }
     }
 
-    private ExactSanctionChangeResult.Applied replay(Connection connection, String key)
+    private ExactSanctionChangeResult.Applied replay(Connection connection, ExactSanctionChangeRequest request)
             throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("""
                 SELECT event.case_id, event.sanction_id, event.subject_id, event.event_type,
                     event.previous_status, event.resulting_status, event.previous_expiration,
                     event.resulting_expiration, event.occurred_at, event.linked_appeal_id,
-                    event.linked_punishment_request_id
+                    event.linked_punishment_request_id, event.actor_id, event.origin_runtime
                 FROM sanction_events event
                 WHERE event.idempotency_key = ?
                 """)) {
-            statement.setString(1, key);
+            statement.setString(1, request.idempotencyKey().value());
             try (ResultSet result = statement.executeQuery()) {
                 if (!result.next()) {
                     return null;
+                }
+                if (request.importedBanRecovery()
+                        && (!request.sanctionId().equals(UuidBytes.fromBytes(result.getBytes("sanction_id")))
+                            || !request.actor().id().equals(UuidBytes.fromBytes(result.getBytes("actor_id")))
+                            || !ExactSanctionChangeRequest.RECOVERY_ORIGIN.equals(result.getString("origin_runtime"))
+                            || !SanctionChangeAction.END_EARLY.name().equals(result.getString("event_type")))) {
+                    throw new SQLException("imported ban recovery idempotency collision");
                 }
                 return new ExactSanctionChangeResult.Applied(
                         new CaseId(result.getString(CASE_ID_COLUMN)),
@@ -413,9 +419,9 @@ final class JdbcExactSanctionMutationStore implements SanctionMutationStore {
         }
     }
 
-    private ExactSanctionChangeResult.Applied replayAfterConflict(String key) {
+    private ExactSanctionChangeResult.Applied replayAfterConflict(ExactSanctionChangeRequest request) {
         try (Connection connection = dataSource.getConnection()) {
-            return replay(connection, key);
+            return replay(connection, request);
         } catch (SQLException exception) {
             return null;
         }

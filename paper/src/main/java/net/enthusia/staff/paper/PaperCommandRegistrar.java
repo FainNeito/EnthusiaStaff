@@ -32,6 +32,7 @@ import net.enthusia.staff.paper.command.ClientCommand;
 import net.enthusia.staff.paper.command.EstaffCommand;
 import net.enthusia.staff.paper.command.FreezeCommand;
 import net.enthusia.staff.paper.command.HistoryCommand;
+import net.enthusia.staff.paper.command.ImportedBanRecoveryCommand;
 import net.enthusia.staff.paper.command.InspectCommand;
 import net.enthusia.staff.paper.command.InventoryCommand;
 import net.enthusia.staff.paper.command.PolicyV2ShadowAccess;
@@ -255,6 +256,13 @@ final class PaperCommandRegistrar {
                 plugin(), writeMode(), changes, players, cases, activeAuthorization, workers(), changeGui
         );
         SANCTION_CHANGE_COMMANDS.forEach(name -> bindCompleting(name, command, command));
+        var recovery = new ImportedBanRecoveryCommand(new ImportedBanRecoveryCommand.Dependencies(
+                plugin(), clock(), dependencies.players().staffMode()::authorityActive, writeMode(),
+                storage(PaperStorageBindings::caseReviewStore), changes,
+                () -> moderationSettings.current().sanctionActionLimits(), workers()
+        ));
+        bindCompleting("recoverimportedban", recovery, (sender, route, alias, args) -> List.of());
+        plugin().getServer().getPluginManager().registerEvents(recovery, plugin());
     }
 
     private void registerReportCommands() {
