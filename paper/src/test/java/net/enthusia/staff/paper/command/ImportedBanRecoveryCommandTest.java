@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Proxy;
+import java.time.Instant;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.Set;
 import java.util.UUID;
 import net.enthusia.staff.domain.OperationalMode;
@@ -30,6 +32,39 @@ class ImportedBanRecoveryCommandTest {
         }
         assertFalse(ImportedBanRecoveryCommand.canUse(sender(CommandSender.class, Set.of(OWNER, RECOVERY)),
                 id -> true, OperationalMode.ACTIVE));
+    }
+
+    @Test
+    void queuedWriteUsesCurrentAuthorityRatherThanThePreviewPermissions() {
+        var permissions = new AtomicReference<>(Set.of(OWNER, RECOVERY));
+        var session = UUID.randomUUID();
+        var now = Instant.parse("2026-12-18T08:18:15Z");
+        var expiry = now.plusSeconds(90);
+        assertTrue(ImportedBanRecoveryCommand.mayApplyQueued(OperationalMode.ACTIVE, true, session,
+                session, now, expiry, () -> permissions.get()::contains));
+        permissions.set(Set.of(OWNER));
+        assertFalse(ImportedBanRecoveryCommand.mayApplyQueued(OperationalMode.ACTIVE, true, session,
+                session, now, expiry, () -> permissions.get()::contains));
+        permissions.set(Set.of("enthusiastaff.identity.admin", RECOVERY));
+        assertFalse(ImportedBanRecoveryCommand.mayApplyQueued(OperationalMode.ACTIVE, true, session,
+                session, now, expiry, () -> permissions.get()::contains));
+        assertFalse(ImportedBanRecoveryCommand.mayApplyQueued(OperationalMode.ACTIVE, true, session,
+                session, now, expiry, () -> null));
+    }
+
+    @Test
+    void queuedWriteRequiresSameDutySessionActiveModeAndUnexpiredConfirmation() {
+        var session = UUID.randomUUID();
+        var now = Instant.parse("2026-12-18T08:18:15Z");
+        var expiry = now.plusSeconds(90);
+        assertFalse(ImportedBanRecoveryCommand.mayApplyQueued(OperationalMode.ACTIVE, true, session,
+                UUID.randomUUID(), now, expiry, () -> Set.of(OWNER, RECOVERY)::contains));
+        assertFalse(ImportedBanRecoveryCommand.mayApplyQueued(OperationalMode.ACTIVE, false, session,
+                session, now, expiry, () -> Set.of(OWNER, RECOVERY)::contains));
+        assertFalse(ImportedBanRecoveryCommand.mayApplyQueued(OperationalMode.ACTIVE, true, session,
+                session, expiry, expiry, () -> Set.of(OWNER, RECOVERY)::contains));
+        assertFalse(ImportedBanRecoveryCommand.mayApplyQueued(OperationalMode.SHADOW_MIGRATION, true, session,
+                session, now, expiry, () -> Set.of(OWNER, RECOVERY)::contains));
     }
 
     private static CommandSender sender(Class<? extends CommandSender> type, Set<String> permissions) {

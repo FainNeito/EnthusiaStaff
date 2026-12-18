@@ -8,6 +8,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.logging.Level;
@@ -26,6 +27,7 @@ import net.enthusia.staff.domain.sanction.SanctionChangeAction;
 import net.enthusia.staff.domain.sanction.SanctionStatus;
 import net.enthusia.staff.paper.auth.PaperStaffRankResolver;
 import net.kyori.adventure.text.Component;
+import net.luckperms.api.LuckPermsProvider;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -48,7 +50,7 @@ public final class ImportedBanRecoveryCommand implements CommandExecutor, Listen
     }
 
     public record Dependencies(
-            JavaPlugin plugin, Clock clock, Predicate<UUID> onDuty,
+            JavaPlugin plugin, Clock clock, Predicate<UUID> onDuty, Function<UUID, UUID> sessionId,
             Supplier<OperationalMode> mode, Supplier<CaseReviewStore> reviews,
             Supplier<SanctionChangeService> changes, Supplier<SanctionActionLimits> limits,
             ExecutorService workers
@@ -101,6 +103,11 @@ public final class ImportedBanRecoveryCommand implements CommandExecutor, Listen
             return;
         }
         UUID founder = player.getUniqueId();
+        UUID session = dependencies.sessionId().apply(founder);
+        if (session == null) {
+            send(player, "Staff Mode changed. Run the preview again.");
+            return;
+        }
         pending.remove(founder);
         submit(player, () -> {
             CaseReviewStore reviews = dependencies.reviews().get();
@@ -121,14 +128,14 @@ public final class ImportedBanRecoveryCommand implements CommandExecutor, Listen
             }
             SanctionReview ban = bans.getFirst();
             responses.execute(player, () -> {
-                if (!authorized(player)) {
+                if (!authorized(player) || !session.equals(dependencies.sessionId().apply(founder))) {
                     return;
                 }
                 Instant now = dependencies.clock().instant();
                 pending.values().removeIf(value -> !value.expiresAt().isAfter(now));
                 String code = UUID.randomUUID().toString();
                 pending.put(founder, new Pending(ban.sanctionId(), ban.revision(), reason,
-                        code, now.plusSeconds(CONFIRMATION_SECONDS)));
+                        code, now.plusSeconds(CONFIRMATION_SECONDS), session));
                 send(player, "Review only: " + ban.type().name() + " in case " + id.value()
                         + ", sanction " + ban.sanctionId()
                         + ". Expiration: " + ban.expirationAt().map(Instant::toString).orElse("permanent")
@@ -143,6 +150,7 @@ public final class ImportedBanRecoveryCommand implements CommandExecutor, Listen
         Pending approval = pending.get(founder);
         if (approval == null || !approval.code().equals(code)
                 || !approval.expiresAt().isAfter(dependencies.clock().instant())
+                || !approval.session().equals(dependencies.sessionId().apply(founder))
                 || !pending.remove(founder, approval)) {
             send(player, "No matching unexpired preview. Run the preview again.");
             return;
@@ -150,9 +158,11 @@ public final class ImportedBanRecoveryCommand implements CommandExecutor, Listen
         Actor actor = new Actor(founder, player.getName(), StaffRank.FOUNDER);
         submit(player, () -> {
             SanctionChangeService changes = dependencies.changes().get();
-            if (changes == null || !dependencies.onDuty().test(founder)
-                    || !approval.expiresAt().isAfter(dependencies.clock().instant())) {
-                send(player, "Staff authority, storage, or confirmation expired. Nothing was changed.");
+            if (changes == null || !mayApplyQueued(dependencies.mode().get(),
+                    dependencies.onDuty().test(founder), approval.session(),
+                    dependencies.sessionId().apply(founder), dependencies.clock().instant(), approval.expiresAt(),
+                    () -> livePermissions(founder))) {
+                send(player, "Recovery authority, storage, or confirmation expired. Nothing was changed.");
                 return;
             }
             var request = new ExactSanctionChangeRequest(
@@ -168,6 +178,31 @@ public final class ImportedBanRecoveryCommand implements CommandExecutor, Listen
                 send(player, "No change: " + noChange.message());
             }
         });
+    }
+
+    static boolean mayApplyQueued(OperationalMode mode, boolean onDuty, UUID approvedSession, UUID currentSession,
+            Instant now, Instant expiresAt, Supplier<Predicate<String>> livePermissions) {
+        if (mode != OperationalMode.ACTIVE || !onDuty || approvedSession == null
+                || !approvedSession.equals(currentSession) || !now.isBefore(expiresAt)) {
+            return false;
+        }
+        Predicate<String> permissions = livePermissions.get();
+        return permissions != null && permissions.test(PERMISSION)
+                && PaperStaffRankResolver.resolveIdentity(permissions).orElse(null) == StaffRank.FOUNDER;
+    }
+
+    // LuckPerms lookup stays off the player scheduler; do not read Bukkit attachments from a worker.
+    private static Predicate<String> livePermissions(UUID founder) {
+        try {
+            var user = LuckPermsProvider.get().getUserManager().getUser(founder);
+            if (user == null) {
+                return null;
+            }
+            var permissions = user.getCachedData().getPermissionData();
+            return permission -> permissions.checkPermission(permission).asBoolean();
+        } catch (IllegalStateException | NoClassDefFoundError unavailable) {
+            return null;
+        }
     }
 
     private void submit(Player player, Runnable work) {
@@ -189,6 +224,6 @@ public final class ImportedBanRecoveryCommand implements CommandExecutor, Listen
         responses.send(sender, Component.text(message));
     }
 
-    private record Pending(UUID sanctionId, long revision, String reason, String code, Instant expiresAt) {
+    private record Pending(UUID sanctionId, long revision, String reason, String code, Instant expiresAt, UUID session) {
     }
 }

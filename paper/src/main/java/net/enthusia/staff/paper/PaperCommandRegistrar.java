@@ -257,7 +257,8 @@ final class PaperCommandRegistrar {
         );
         SANCTION_CHANGE_COMMANDS.forEach(name -> bindCompleting(name, command, command));
         var recovery = new ImportedBanRecoveryCommand(new ImportedBanRecoveryCommand.Dependencies(
-                plugin(), clock(), dependencies.players().staffMode()::authorityActive, writeMode(),
+                plugin(), clock(), dependencies.players().staffMode()::authorityActive,
+                dependencies.players().staffMode()::activeSessionId, writeMode(),
                 storage(PaperStorageBindings::caseReviewStore), changes,
                 () -> moderationSettings.current().sanctionActionLimits(), workers()
         ));
