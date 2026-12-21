@@ -51,7 +51,7 @@ class PolicyV2V28MigrationIntegrationTest {
             assertTrue(tableExists("policy_v2_cases"));
             assertTrue(tableExists("policy_v2_remedy_enforcement"));
             assertTrue(tableExists("policy_v2_full_overturns"));
-            assertEquals("32", latestMigrationVersion());
+            assertEquals("33", latestMigrationVersion());
             assertTrue(tableExists("discord_investigation_cases"));
             assertEquals(1, legacyCaseCount());
             assertEquals(0, policyV2CaseCount());

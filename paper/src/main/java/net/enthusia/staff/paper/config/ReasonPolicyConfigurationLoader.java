@@ -271,6 +271,14 @@ public final class ReasonPolicyConfigurationLoader {
         for (int index = 0; index < ladder.size(); index++) {
             steps.add(parseStep(ladder.get(index), index, path + ".ladder[" + index + "]"));
         }
+        // Existing installations retain the progressive YAML across upgrades.
+        if ("evasion.ban".equals(id) || "evasion.network-identity-ban".equals(id)) {
+            var permanent = steps.stream().filter(step -> step.sanctions().size() == 1
+                    && step.sanctions().getFirst().type().isBan()
+                    && step.sanctions().getFirst().length().isPermanent()).findFirst()
+                    .orElseThrow(() -> invalid(path + " requires a permanent ban step"));
+            steps = List.of(new PunishmentStep(0, permanent.label(), permanent.sanctions()));
+        }
         boolean publicByDefault = bool(node, PUBLIC_DEFAULT_FIELD, defaults.publicByDefault(), path);
         requirePublicDefault(publicByDefault, path + ".public-default");
         return new ReasonPolicy(
