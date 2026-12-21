@@ -1,8 +1,8 @@
 --- a/reason-policies.yml
 +++ b/reason-policies.yml
 @@ -1,4 +1,4 @@
--version: "2026-10-10.1"
-+version: "2026-10-10.1-frontier.1"
+-version: "2026-12-20.1"
++version: "2026-12-20.1-frontier.1"
  defaults:
    decay-eligible: true
    public-default: true

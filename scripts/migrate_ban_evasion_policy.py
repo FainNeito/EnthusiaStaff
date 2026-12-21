@@ -16,7 +16,7 @@ import sys
 import tempfile
 
 LEGACY_VERSION = b'version: "2026-09-26.1"\n'
-CANDIDATE_VERSION = b'version: "2026-10-10.1"\n'
+CANDIDATE_VERSION = b'version: "2026-12-20.1"\n'
 OLD_BLOCK = b'''  - id: evasion.ban
     family: evasion
     display-name: Ban evasion
@@ -51,10 +51,30 @@ def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+PRIOR_VERSION = b'version: "2026-10-10.1"\n'
+OLD_IDENTITY = b'''    family: evasion
+    display-name: Ban evasion requiring a network identity ban
+    severity: 80
+    required-rank: FOUNDER
+    ladder:
+      - { label: "30 day network identity ban", sanctions: [{ type: NETWORK_IDENTITY_BAN, duration: 30d }] }
+      - { label: "60 day network identity ban", sanctions: [{ type: NETWORK_IDENTITY_BAN, duration: 60d }] }
+      - { label: "90 day network identity ban", sanctions: [{ type: NETWORK_IDENTITY_BAN, duration: 90d }] }
+      - { label: "Permanent network identity ban", sanctions: [{ type: NETWORK_IDENTITY_BAN, duration: permanent }] }'''
+NEW_IDENTITY = b'''    family: evasion
+    display-name: Ban evasion requiring a network identity ban
+    severity: 80
+    required-rank: FOUNDER
+    ladder:
+      - { label: "Permanent network identity ban", sanctions: [{ type: NETWORK_IDENTITY_BAN, duration: permanent }] }'''
+
+
 def validate_candidate(candidate: bytes) -> None:
     """Require the exact approved candidate version, reason count and ban ladder."""
     if not candidate.startswith(CANDIDATE_VERSION):
-        raise MigrationRejected("candidate version is not the pinned 2026-10-10.1")
+        raise MigrationRejected("candidate version is not the pinned 2026-12-20.1")
+    if candidate.count(NEW_IDENTITY) != 1 or OLD_IDENTITY in candidate:
+        raise MigrationRejected("candidate network identity ladder is not permanent")
     if candidate.count(NEW_BLOCK) != 1 or OLD_BLOCK in candidate:
         raise MigrationRejected("candidate ban-evasion ladder is not the approved permanent ban")
     if candidate.count(b"\n  - id: ") != EXPECTED_REASONS:
@@ -76,10 +96,16 @@ def prepare(installed: bytes, candidate: bytes) -> tuple[bytes, bool]:
     validate_candidate(candidate)
     if installed == candidate:
         return installed, True
-    validate_legacy(installed)
-    proposed = installed.replace(LEGACY_VERSION, CANDIDATE_VERSION, 1).replace(
-        OLD_BLOCK, NEW_BLOCK, 1
-    )
+    if installed.startswith(PRIOR_VERSION):
+        proposed = installed.replace(PRIOR_VERSION, CANDIDATE_VERSION, 1)
+    else:
+        validate_legacy(installed)
+        proposed = installed.replace(LEGACY_VERSION, CANDIDATE_VERSION, 1).replace(
+            OLD_BLOCK, NEW_BLOCK, 1
+        )
+    if installed.count(OLD_IDENTITY) != 1:
+        raise MigrationRejected("installed network identity ladder differs")
+    proposed = proposed.replace(OLD_IDENTITY, NEW_IDENTITY, 1)
     if proposed != candidate:
         raise MigrationRejected("other policy content differs; refusing to overwrite customization")
     return proposed, False
