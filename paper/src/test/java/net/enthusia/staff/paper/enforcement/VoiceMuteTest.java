@@ -60,7 +60,7 @@ class VoiceMuteTest {
     void registersMicrophoneOnlyAndBlocksUnknownSource() {
         var hook = new VoiceMute(id -> CachedMuteStatus.CLEAR);
         var cancelled = new AtomicBoolean();
-        var registration = (EventRegistration) Proxy.newProxyInstance(EventRegistration.class.getClassLoader(),
+        var registration = (EventRegistration) Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(),
                 new Class<?>[]{EventRegistration.class}, (proxy, method, args) -> {
                     assertEquals(MicrophonePacketEvent.class, args[0]);
                     Consumer<MicrophonePacketEvent> handler = (Consumer<MicrophonePacketEvent>) args[1];
@@ -88,7 +88,7 @@ class VoiceMuteTest {
     }
 
     private static <T> T stub(Class<T> type, Function<String, Object> answer) {
-        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type},
+        return type.cast(Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(), new Class<?>[]{type},
                 (proxy, method, args) -> answer.apply(method.getName())));
     }
 }

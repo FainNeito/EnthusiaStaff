@@ -11,6 +11,7 @@ import org.bukkit.plugin.Plugin;
 
 /** Optional API boundary. The audio thread must never query storage or Bukkit. */
 final class VoiceMute implements VoicechatPlugin, AutoCloseable {
+    private static final Function<UUID, CachedMuteStatus> DISABLED = ignored -> CachedMuteStatus.CLEAR;
     private volatile Function<UUID, CachedMuteStatus> lookup;
 
     VoiceMute(Function<UUID, CachedMuteStatus> lookup) {
@@ -40,7 +41,7 @@ final class VoiceMute implements VoicechatPlugin, AutoCloseable {
 
     void microphone(MicrophonePacketEvent event) {
         var active = lookup;
-        if (active == null) {
+        if (active == DISABLED) {
             return;
         }
         var sender = event.getSenderConnection();
@@ -52,6 +53,6 @@ final class VoiceMute implements VoicechatPlugin, AutoCloseable {
     @Override
     public void close() {
         // Voicechat has no unregister method. Release the listener and ignore future callbacks.
-        lookup = null;
+        lookup = DISABLED;
     }
 }
