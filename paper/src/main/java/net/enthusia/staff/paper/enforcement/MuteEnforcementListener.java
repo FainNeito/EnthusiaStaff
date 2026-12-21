@@ -66,6 +66,7 @@ public final class MuteEnforcementListener implements Listener, AutoCloseable {
     private final MuteRefreshGate refreshes;
     private final ConcurrentHashMap<UUID, Entry> cache = new ConcurrentHashMap<>();
     private ScheduledTask refreshTask;
+    private AutoCloseable voiceMute;
 
     public MuteEnforcementListener(
             JavaPlugin plugin,
@@ -105,6 +106,13 @@ public final class MuteEnforcementListener implements Listener, AutoCloseable {
     }
 
     public void start() {
+        if (plugin.getServer().getPluginManager().isPluginEnabled("voicechat")) {
+            try {
+                voiceMute = VoiceMute.install(plugin, this::voiceStatus);
+            } catch (RuntimeException | LinkageError failure) {
+                plugin.getLogger().log(Level.WARNING, "Simple Voice Chat mute enforcement unavailable", failure);
+            }
+        }
         refreshTask = plugin.getServer().getAsyncScheduler().runAtFixedRate(
                 plugin,
                 ignored -> queueOnlineRefresh(),
@@ -281,6 +289,34 @@ public final class MuteEnforcementListener implements Listener, AutoCloseable {
         refresh(playerId);
     }
 
+    private CachedMuteStatus voiceStatus(UUID playerId) {
+        Entry entry = cache.get(playerId);
+        Instant now = clock.instant();
+        if (mode.get() == OperationalMode.SHADOW_MIGRATION) {
+            return CachedMuteStatus.CLEAR;
+        }
+        if (entry == null || !entry.validUntil().isAfter(now)) {
+            return CachedMuteStatus.UNVERIFIED;
+        }
+        return voiceStatus(entry.active(), now);
+    }
+
+    static CachedMuteStatus voiceStatus(List<ActiveSanction> sanctions, Instant now) {
+        CachedMuteStatus status = CachedMuteStatus.CLEAR;
+        for (ActiveSanction mute : sanctions) {
+            if (mute.expiresAt().isPresent() && !mute.expiresAt().get().isAfter(now)) {
+                continue;
+            }
+            if (mute.type() == SanctionType.MUTE) {
+                return CachedMuteStatus.MUTED;
+            }
+            if (mute.type() == SanctionType.PUBLIC_MUTE) {
+                status = CachedMuteStatus.PUBLIC_MUTED;
+            }
+        }
+        return status;
+    }
+
     public CachedMuteStatus cachedStatus(UUID playerId) {
         if (playerId == null) {
             throw new IllegalArgumentException("playerId must be present");
@@ -349,6 +385,13 @@ public final class MuteEnforcementListener implements Listener, AutoCloseable {
 
     @Override
     public void close() {
+        if (voiceMute != null) {
+            try {
+                voiceMute.close();
+            } catch (Exception failure) {
+                plugin.getLogger().log(Level.WARNING, "Voice mute cleanup failed", failure);
+            }
+        }
         refreshes.close();
         discordMutes.close();
         if (refreshTask != null) {

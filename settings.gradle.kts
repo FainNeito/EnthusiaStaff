@@ -11,6 +11,10 @@ dependencyResolutionManagement {
         mavenCentral()
         maven("https://repo.papermc.io/repository/maven-public/")
         maven("https://repo.polar.top/repository/polar/")
+        exclusiveContent {
+            forRepository { maven("https://maven.maxhenkel.de/repository/public/") }
+            filter { includeModule("de.maxhenkel.voicechat", "voicechat-api") }
+        }
     }
 }
 

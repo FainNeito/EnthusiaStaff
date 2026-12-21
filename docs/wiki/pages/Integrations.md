@@ -146,6 +146,9 @@ These integrations remain narrowly scoped:
 - CombatLogX informs safe Staff Mode transitions;
 - Polar automation stays off unless a supported reliable event/API exists;
 - Simple Voice Chat failure must not corrupt text sanction state.
+- On Paper with Simple Voice Chat installed, MUTE and PUBLIC_MUTE suppress outgoing microphone packets for proximity and groups. Listening remains available. Shadow migration skips voice enforcement.
+- A missing or stale mute record temporarily blocks speaking until Staff verifies it. The audio thread reads cached sanctions only. Unmute takes effect on cache refresh and timed mutes use the exact expiry instant.
+- Check startup for the microphone registration log. If the voice service is unavailable, text moderation continues and the hook requires a normal server restart after the integration is restored.
 
 Missing/incompatible providers should not silently widen behavior.
 
