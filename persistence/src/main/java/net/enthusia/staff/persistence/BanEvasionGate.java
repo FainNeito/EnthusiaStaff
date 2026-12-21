@@ -12,6 +12,7 @@ import java.util.UUID;
 
 /** A login restriction on the original case, never a new sanction against a bystander. */
 public final class BanEvasionGate {
+    private static final int EXPECTED_ROWS = 1;
     private static final String ACTIVE = """
              JOIN cases c ON c.case_id=s.case_id AND c.target_id=s.target_id
              WHERE c.exact_reason_id IN ('evasion.ban','evasion.network-identity-ban')
@@ -123,20 +124,7 @@ public final class BanEvasionGate {
                         temporary++;
                         if (apply) extend(c, target, now);
                     }
-                    try (var q = c.prepareStatement("SELECT 1 FROM ban_evasion_addresses WHERE sanction_id=? AND hmac_key_version=?")) {
-                        q.setBytes(1, target.sanction());
-                        q.setInt(2, keyVersion);
-                        try (var rows = q.executeQuery()) {
-                            if (rows.next()) continue;
-                        }
-                        if (apply) {
-                            bindLast(c, target.sanction(), target.owner(), target.issued());
-                            try (var rows = q.executeQuery()) {
-                                if (rows.next()) continue;
-                            }
-                        }
-                        unbound++;
-                    }
+                    if (!hasBinding(c, target, keyVersion, apply)) unbound++;
                 }
                 c.commit();
                 return new Report(targets.size(), temporary, unbound);
@@ -149,6 +137,24 @@ public final class BanEvasionGate {
         }
     }
 
+    private static boolean hasBinding(Connection c, Target target, int keyVersion, boolean apply)
+            throws SQLException {
+        try (var q = c.prepareStatement("SELECT 1 FROM ban_evasion_addresses WHERE sanction_id=? AND hmac_key_version=?")) {
+            q.setBytes(1, target.sanction());
+            q.setInt(2, keyVersion);
+            try (var rows = q.executeQuery()) {
+                if (rows.next()) return true;
+            }
+            if (apply) {
+                bindLast(c, target.sanction(), target.owner(), target.issued());
+                try (var rows = q.executeQuery()) {
+                    if (rows.next()) return true;
+                }
+            }
+            return false;
+        }
+    }
+
     private static void extend(Connection c, Target target, Instant now) throws SQLException {
         try (var q = c.prepareStatement("""
                 UPDATE sanctions SET expiration_at=NULL, revision=revision+1
@@ -156,7 +162,7 @@ public final class BanEvasionGate {
                 """)) {
             q.setBytes(1, target.sanction());
             q.setTimestamp(2, Timestamp.from(now));
-            if (q.executeUpdate() != 1) throw new SQLException("Active ban changed");
+            if (q.executeUpdate() != EXPECTED_ROWS) throw new SQLException("Active ban changed");
         }
         try (var q = c.prepareStatement("""
                 INSERT INTO sanction_events(event_id,sanction_id,event_type,actor_id,occurred_at,reason,
@@ -173,7 +179,7 @@ public final class BanEvasionGate {
             q.setString(6, "permanent-evasion:" + UuidBytes.fromBytes(target.sanction()));
             q.setTimestamp(7, target.expiry());
             q.setBytes(8, target.sanction());
-            if (q.executeUpdate() != 1) throw new SQLException("Missing sanction audit event");
+            if (q.executeUpdate() != EXPECTED_ROWS) throw new SQLException("Missing sanction audit event");
         }
     }
 }

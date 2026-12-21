@@ -25,6 +25,9 @@ import net.enthusia.staff.domain.ports.ModerationStore;
 import net.enthusia.staff.domain.sanction.SanctionSpec;
 
 public final class JdbcModerationStore implements ModerationStore {
+    private static final java.util.Set<String> EVASION_REASONS =
+            java.util.Set.of("evasion.ban", "evasion.network-identity-ban");
+
     private static final int PROTOCOL_VERSION = 1;
 
     private final DataSource dataSource;
@@ -304,7 +307,7 @@ public final class JdbcModerationStore implements ModerationStore {
                 }
             }
             sanction.executeBatch();
-            if ("evasion.ban".equals(plan.reasonId()) || "evasion.network-identity-ban".equals(plan.reasonId())) {
+            if (EVASION_REASONS.contains(plan.reasonId())) {
                 for (int i = 0; i < identifiers.size(); i++) {
                     var spec = plan.sanctions().get(i);
                     if (spec.type().isBan()) {

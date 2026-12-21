@@ -52,29 +52,34 @@ class BanEvasionGateTest {
             q.execute("UPDATE alt_relationships SET relationship_state='SAME_NETWORK'");
             assertTrue(gate.blocked(visitor, ip, now));
             q.execute("DELETE FROM alt_relationships");
-            q.execute("UPDATE cases SET state='FULLY_OVERTURNED'");
-            assertFalse(gate.blocked(visitor, ip, now));
-            q.execute("UPDATE cases SET state='OPEN'");
-            q.execute("UPDATE sanctions SET inherited_from=target_id");
-            assertEquals(0, gate.upgrade(now, true, 1).active());
-            q.execute("UPDATE sanctions SET inherited_from=NULL,expiration_at=DATEADD(DAY,-1,NOW())");
-            assertEquals(0, gate.upgrade(now, true, 1).active());
-            assertFalse(gate.blocked(visitor, ip, now));
-            q.execute("UPDATE sanctions SET expiration_at=NULL");
-            q.execute("DELETE FROM ban_evasion_addresses");
-            q.execute("INSERT INTO network_identity_tokens VALUES (" + a + ",1,X'00',DATEADD(HOUR,-1,NOW()))");
-            assertEquals(0, gate.upgrade(now, true, 1).unbound());
-            assertTrue(gate.blocked(visitor, ip, now));
-            assertEquals(1, gate.upgrade(now, true, 2).unbound());
-            try (var rs = q.executeQuery("SELECT COUNT(*) FROM sanction_events WHERE case_id=1 AND previous_expiration IS NOT NULL")) {
-                assertTrue(rs.next());
-                assertEquals(1, rs.getInt(1));
-            }
-            var distinct = new byte[32];
-            distinct[0] = 1;
-            assertFalse(gate.blocked(visitor, new ProtectedNetworkIdentity(1, distinct, 1, new byte[29]), now));
-            q.execute("UPDATE sanctions SET status='REVOKED'");
-            assertFalse(gate.blocked(visitor, ip, now));
+            verifyLifecycle(q, gate, visitor, ip, now, a);
         }
+    }
+
+    private static void verifyLifecycle(java.sql.Statement q, BanEvasionGate gate, UUID visitor,
+                                        ProtectedNetworkIdentity ip, Instant now, String a) throws java.sql.SQLException {
+        q.execute("UPDATE cases SET state='FULLY_OVERTURNED'");
+        assertFalse(gate.blocked(visitor, ip, now));
+        q.execute("UPDATE cases SET state='OPEN'");
+        q.execute("UPDATE sanctions SET inherited_from=target_id");
+        assertEquals(0, gate.upgrade(now, true, 1).active());
+        q.execute("UPDATE sanctions SET inherited_from=NULL,expiration_at=DATEADD(DAY,-1,NOW())");
+        assertEquals(0, gate.upgrade(now, true, 1).active());
+        assertFalse(gate.blocked(visitor, ip, now));
+        q.execute("UPDATE sanctions SET expiration_at=NULL");
+        q.execute("DELETE FROM ban_evasion_addresses");
+        q.execute("INSERT INTO network_identity_tokens VALUES (" + a + ",1,X'00',DATEADD(HOUR,-1,NOW()))");
+        assertEquals(0, gate.upgrade(now, true, 1).unbound());
+        assertTrue(gate.blocked(visitor, ip, now));
+        assertEquals(1, gate.upgrade(now, true, 2).unbound());
+        try (var rs = q.executeQuery("SELECT COUNT(*) FROM sanction_events WHERE case_id=1 AND previous_expiration IS NOT NULL")) {
+            assertTrue(rs.next());
+            assertEquals(1, rs.getInt(1));
+        }
+        var distinct = new byte[32];
+        distinct[0] = 1;
+        assertFalse(gate.blocked(visitor, new ProtectedNetworkIdentity(1, distinct, 1, new byte[29]), now));
+        q.execute("UPDATE sanctions SET status='REVOKED'");
+        assertFalse(gate.blocked(visitor, ip, now));
     }
 }
