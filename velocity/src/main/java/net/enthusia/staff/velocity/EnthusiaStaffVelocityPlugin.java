@@ -81,6 +81,7 @@ import net.enthusia.staff.domain.runtime.OperationalStateSnapshot;
 import net.enthusia.staff.domain.sanction.ActiveSanction;
 import net.enthusia.staff.domain.sanction.SanctionType;
 import net.enthusia.staff.domain.website.PunishmentCodeDisplay;
+import net.enthusia.staff.persistence.BanEvasionGate;
 import net.enthusia.staff.persistence.JdbcPolicyV2Store;
 import net.enthusia.staff.persistence.MariaDb;
 import net.enthusia.staff.persistence.MariaDbRuntime;
@@ -1349,18 +1350,28 @@ public final class EnthusiaStaffVelocityPlugin {
         directory.recordSeen(playerId, event.getPlayer().getUsername(), PlayerPlatform.JAVA, loaded.serverId(), now);
         NetworkIdentityStore identityStore = networkIdentityStore;
         NetworkIdentityProtector protector = networkIdentityProtector;
-        if (identityStore == null || !loaded.altInheritanceEnabled()) {
-            return;
+        boolean active = current == OperationalMode.ACTIVE;
+        if (identityStore == null || (!active && !loaded.altInheritanceEnabled())) return;
+        if (loaded.altInheritanceEnabled()) {
+            identityStore.observeConnectedAlts(playerId, now, !active);
         }
-        boolean suppressEvidence = current != OperationalMode.ACTIVE;
-        // Verified Discord peers and manual high-confidence alts work even with IP matching disabled.
-        identityStore.observeConnectedAlts(playerId, now, suppressEvidence);
-        if (protector == null) {
-            return;
-        }
-        byte[] rawAddress = event.getPlayer().getRemoteAddress().getAddress().getAddress();
+        if (protector == null) return;
+        var address = event.getPlayer().getRemoteAddress().getAddress();
+        byte[] rawAddress = address.getAddress();
         try {
-            identityStore.observeAndInherit(playerId, protector.protect(rawAddress), now, suppressEvidence);
+            boolean external = !address.isAnyLocalAddress() && !address.isLoopbackAddress()
+                    && !address.isLinkLocalAddress() && !address.isSiteLocalAddress()
+                    && !address.isMulticastAddress()
+                    && !(rawAddress.length == 16 && (rawAddress[0] & 0xfe) == 0xfc)
+                    && !(rawAddress.length == 4 && rawAddress[0] == 100 && (rawAddress[1] & 0xc0) == 64);
+            if (!external && !loaded.altInheritanceEnabled()) return;
+            var identity = protector.protect(rawAddress);
+            if (active && external && new BanEvasionGate(databaseRuntime.dataSource()).blocked(playerId, identity, now)) {
+                event.setResult(ResultedEvent.ComponentResult.denied(Component.text(
+                        "This network address is restricted for ban evasion. Appeal at " + appealsUrl())));
+                return;
+            }
+            identityStore.observeAndInherit(playerId, identity, now, !active || !loaded.altInheritanceEnabled());
         } finally {
             java.util.Arrays.fill(rawAddress, (byte) 0);
         }
@@ -2357,6 +2368,7 @@ public final class EnthusiaStaffVelocityPlugin {
                 return;
             }
             switch (operation) {
+                case "evasion-bans" -> evasionBans(source, arguments);
                 case "reload" -> executeReload(source, arguments);
                 case "verify" -> executeVerify(source, arguments);
                 case "migration" -> executeMigration(source, arguments);
@@ -2365,6 +2377,26 @@ public final class EnthusiaStaffVelocityPlugin {
                 case "website" -> executeWebsite(source, arguments);
                 default -> showStatus(source);
             }
+        }
+
+        private void evasionBans(CommandSource source, String[] arguments) {
+            if (source != proxy.getConsoleCommandSource()) return;
+            if (arguments.length != 2 || !List.of("preview", "apply").contains(arguments[1])) {
+                source.sendMessage(Component.text("Usage: estaff evasion-bans preview|apply"));
+                return;
+            }
+            boolean apply = "apply".equals(arguments[1]);
+            submitCutover(source, () -> {
+                var runtime = databaseRuntime;
+                if (runtime == null || authorityMode.get() != OperationalMode.ACTIVE
+                        || networkIdentityProtector == null) {
+                    source.sendMessage(Component.text("Active authority and network identity required."));
+                    return;
+                }
+                var report = new BanEvasionGate(runtime.dataSource()).upgrade(Instant.now(), apply,
+                        configuration.networkIdentityHmacKeyVersion());
+                source.sendMessage(Component.text((apply ? "Applied " : "Preview ") + report));
+            });
         }
 
         private void executeVerify(CommandSource source, String[] arguments) {

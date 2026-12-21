@@ -304,6 +304,16 @@ public final class JdbcModerationStore implements ModerationStore {
                 }
             }
             sanction.executeBatch();
+            if ("evasion.ban".equals(plan.reasonId()) || "evasion.network-identity-ban".equals(plan.reasonId())) {
+                for (int i = 0; i < identifiers.size(); i++) {
+                    var spec = plan.sanctions().get(i);
+                    if (spec.type().isBan()) {
+                        if (!spec.length().isPermanent()) throw new SQLException("Temporary ban evasion plan");
+                        BanEvasionGate.bindLast(connection, UuidBytes.toBytes(identifiers.get(i)),
+                                UuidBytes.toBytes(plan.targetId()), plan.issuedAt());
+                    }
+                }
+            }
             event.executeBatch();
             warning.executeBatch();
         }
