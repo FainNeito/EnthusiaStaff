@@ -25,6 +25,8 @@ dependencies {
     compileOnly("net.dmulloy2:ProtocolLib:5.4.0")
     compileOnly("net.luckperms:api:5.4")
     compileOnly("top.polar:api:2.0.0")
+    compileOnly("de.maxhenkel.voicechat:voicechat-api:2.6.27")
+    testImplementation("de.maxhenkel.voicechat:voicechat-api:2.6.27")
     testImplementation(integrationContractsProject)
     testRuntimeOnly(files(integrationContractMainOutput))
     testImplementation("io.papermc.paper:paper-api:26.2.build.122-stable")
