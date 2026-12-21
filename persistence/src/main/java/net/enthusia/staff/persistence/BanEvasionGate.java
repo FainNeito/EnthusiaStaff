@@ -103,20 +103,26 @@ public final class BanEvasionGate {
     public record Report(int active, int temporary, int unbound) {}
     private record Target(byte[] sanction, byte[] owner, Instant issued, Timestamp expiry) {}
 
+    private static java.util.List<Target> activeTargets(Connection c, Instant now, boolean apply)
+            throws SQLException {
+        var targets = new ArrayList<Target>();
+        try (var q = c.prepareStatement(
+                "SELECT s.sanction_id,s.target_id,s.issued_at,s.expiration_at FROM sanctions s "
+                + ACTIVE + " ORDER BY s.sanction_id" + (apply ? " FOR UPDATE" : ""))) {
+            q.setTimestamp(1, Timestamp.from(now));
+            try (var rows = q.executeQuery()) {
+                while (rows.next()) targets.add(new Target(rows.getBytes(1), rows.getBytes(2),
+                        rows.getTimestamp(3).toInstant(), rows.getTimestamp(4)));
+            }
+        }
+        return targets;
+    }
+
     public Report upgrade(Instant now, boolean apply, int keyVersion) {
         try (Connection c = db.getConnection()) {
             c.setAutoCommit(false);
             try {
-                var targets = new ArrayList<Target>();
-                try (var q = c.prepareStatement(
-                        "SELECT s.sanction_id,s.target_id,s.issued_at,s.expiration_at FROM sanctions s "
-                        + ACTIVE + " ORDER BY s.sanction_id" + (apply ? " FOR UPDATE" : ""))) {
-                    q.setTimestamp(1, Timestamp.from(now));
-                    try (var rows = q.executeQuery()) {
-                        while (rows.next()) targets.add(new Target(rows.getBytes(1), rows.getBytes(2),
-                                rows.getTimestamp(3).toInstant(), rows.getTimestamp(4)));
-                    }
-                }
+                var targets = activeTargets(c, now, apply);
                 int temporary = 0;
                 int unbound = 0;
                 for (Target target : targets) {

@@ -52,12 +52,12 @@ class BanEvasionGateTest {
             q.execute("UPDATE alt_relationships SET relationship_state='SAME_NETWORK'");
             assertTrue(gate.blocked(visitor, ip, now));
             q.execute("DELETE FROM alt_relationships");
-            verifyLifecycle(q, gate, visitor, ip, now, a);
+            verifyLifecycle(q, gate, visitor, ip, now);
         }
     }
 
     private static void verifyLifecycle(java.sql.Statement q, BanEvasionGate gate, UUID visitor,
-                                        ProtectedNetworkIdentity ip, Instant now, String a) throws java.sql.SQLException {
+                                        ProtectedNetworkIdentity ip, Instant now) throws java.sql.SQLException {
         q.execute("UPDATE cases SET state='FULLY_OVERTURNED'");
         assertFalse(gate.blocked(visitor, ip, now));
         q.execute("UPDATE cases SET state='OPEN'");
@@ -68,7 +68,7 @@ class BanEvasionGateTest {
         assertFalse(gate.blocked(visitor, ip, now));
         q.execute("UPDATE sanctions SET expiration_at=NULL");
         q.execute("DELETE FROM ban_evasion_addresses");
-        q.execute("INSERT INTO network_identity_tokens VALUES (" + a + ",1,X'00',DATEADD(HOUR,-1,NOW()))");
+        q.execute("INSERT INTO network_identity_tokens SELECT target_id,1,X'00',DATEADD(HOUR,-1,NOW()) FROM cases WHERE case_id=1");
         assertEquals(0, gate.upgrade(now, true, 1).unbound());
         assertTrue(gate.blocked(visitor, ip, now));
         assertEquals(1, gate.upgrade(now, true, 2).unbound());
