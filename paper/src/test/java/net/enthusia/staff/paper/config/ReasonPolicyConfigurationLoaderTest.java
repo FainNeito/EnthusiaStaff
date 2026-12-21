@@ -26,7 +26,7 @@ class ReasonPolicyConfigurationLoaderTest {
         Map<String, ReasonPolicy> policies = loaded.policies().stream()
                 .collect(Collectors.toMap(ReasonPolicy::id, Function.identity()));
 
-        assertEquals("2026-10-10.1", loaded.version());
+        assertEquals("2026-12-20.1", loaded.version());
         assertEquals(85, policies.size());
         assertTrue(loaded.aliases().isEmpty());
         assertTrue(loaded.removedReasons().isEmpty());
@@ -48,7 +48,8 @@ class ReasonPolicyConfigurationLoaderTest {
         assertEquals(SanctionType.NETWORK_BAN, banEvasion.steps().getFirst().sanctions().getFirst().type());
         assertTrue(banEvasion.steps().getFirst().sanctions().getFirst().length().isPermanent());
         ReasonPolicy networkIdentityBan = policies.get("evasion.network-identity-ban");
-        assertEquals(4, networkIdentityBan.steps().size());
+        assertEquals(1, networkIdentityBan.steps().size());
+        assertTrue(networkIdentityBan.steps().getFirst().sanctions().getFirst().length().isPermanent());
         assertTrue(networkIdentityBan.steps().stream()
                 .flatMap(step -> step.sanctions().stream())
                 .allMatch(spec -> spec.type() == SanctionType.NETWORK_IDENTITY_BAN));
@@ -182,6 +183,20 @@ class ReasonPolicyConfigurationLoaderTest {
                           - type: WARNING
                             duration: instant
                 """.formatted(metadata.stripIndent());
+    }
+
+    @Test
+    void installedProgressiveEvasionPoliciesUsePermanentStep() throws Exception {
+        try (var in = policyResource()) {
+            String installed = new String(in.readAllBytes(), StandardCharsets.UTF_8)
+                    .replace("      - { label: \"Permanent ban\", sanctions: [{ type: NETWORK_BAN, duration: permanent }] }",
+                            "      - { label: \"30 days\", sanctions: [{ type: NETWORK_BAN, duration: 30d }] }\n"
+                            + "      - { label: \"Permanent ban\", sanctions: [{ type: NETWORK_BAN, duration: permanent }] }");
+            var policy = load(installed).policies().stream().filter(it -> it.id().equals("evasion.ban"))
+                    .findFirst().orElseThrow();
+            assertEquals(1, policy.steps().size());
+            assertTrue(policy.steps().getFirst().sanctions().getFirst().length().isPermanent());
+        }
     }
 
     private static ReasonPolicyConfigurationLoader.LoadedPolicies load(String source) {

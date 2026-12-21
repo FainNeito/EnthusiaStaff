@@ -21,7 +21,9 @@ class PolicyMigrationTests(unittest.TestCase):
         cls.candidate = CANDIDATE.read_bytes()
         cls.installed = cls.candidate.replace(
             migration.CANDIDATE_VERSION, migration.LEGACY_VERSION, 1
-        ).replace(migration.NEW_BLOCK, migration.OLD_BLOCK, 1)
+        ).replace(migration.NEW_BLOCK, migration.OLD_BLOCK, 1).replace(
+            migration.NEW_IDENTITY, migration.OLD_IDENTITY, 1
+        )
         if cls.installed == cls.candidate:
             raise ValueError("generated legacy policy unexpectedly equals candidate")
 
@@ -51,6 +53,13 @@ class PolicyMigrationTests(unittest.TestCase):
         self.assertFalse(current)
         self.assertEqual(self.candidate, proposed)
         self.assertEqual(85, self.candidate.count(b"\n  - id: "))
+
+    def test_previous_release_and_custom_identity(self):
+        previous = self.installed.replace(migration.LEGACY_VERSION, migration.PRIOR_VERSION).replace(
+            migration.OLD_BLOCK, migration.NEW_BLOCK)
+        self.assertEqual((self.candidate, False), migration.prepare(previous, self.candidate))
+        with self.assertRaises(migration.MigrationRejected):
+            migration.prepare(previous.replace(b"30 day network identity", b"custom identity"), self.candidate)
 
     def test_dry_run_never_writes_policy_or_backup(self):
         status, output, error = self.run_cli()

@@ -3,6 +3,7 @@ plugins {
 }
 
 dependencies {
+    testImplementation("com.h2database:h2:2.3.232")
     api(project(":domain"))
 
     implementation("com.zaxxer:HikariCP:6.3.3")
