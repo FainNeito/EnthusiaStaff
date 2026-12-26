@@ -1922,6 +1922,9 @@ public final class StaffModeManager implements Listener {
                 }
                 String restoredChecksum = codec.verifiedRestorationChecksum(
                         player, session.serverId(), session.snapshot(), session.checksum());
+                // Closing the session retires the only other copy of these items, so the restored
+                // player must reach disk first. Otherwise a crash before autosave would lose them.
+                player.saveData();
                 if (!submit(() -> completeRestoration(
                         playerId, session, loaded, restoredChecksum, exitAudit, reason, restorationAttempt))) {
                     retainRecoveryAfterRuntimeExit(playerId);
